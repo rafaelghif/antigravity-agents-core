@@ -2,7 +2,7 @@
 
 - **Status**: `draft` | `ready-for-tickets` | `accepted` | `superseded by <spec>`
 - **Feature Slug**: `<feature-slug>`
-- **DDR / PRD Source**: `docs/discovery/<feature-slug>.md` (or PRD link)
+- **DDR / PRD Source**: `.agents/memory/discovery/<feature-slug>.md` (or PRD link)
 - **Quality Bar**: `production` (industrial standard; MVP/stub/hardcoded shortcuts forbidden; inapplicable gates marked `N/A — <reason>`)
 - **Verification Command**: `<exact command verified from repo>`
 - **Readiness Verdict**: `NOT READY` | `READY FOR TICKETS`

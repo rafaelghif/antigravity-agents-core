@@ -4,7 +4,7 @@ Operational taxonomy, trigger conditions, and quality gates for the 20 skills in
 
 Platform contract:
 - Skills load from `.agents/skills/<skill-folder>/SKILL.md` (one level deep) and `~/.gemini/config/skills/`.
-- `name` and `description` frontmatter drive progressive disclosure; `description` must stay under 1,024 characters.
+- `name` and `description` frontmatter drive progressive disclosure; `description` must stay `<= 125` characters (`INV-010`, well below the 1,024-char platform ceiling).
 
 ---
 
@@ -29,10 +29,10 @@ User Request / PRD / Ticket
    │                                                  ├─► domain-modeling (CONTEXT.md §6-7 + ADR)
    │                                                  └─► codebase-design (seams, Design It Twice)
    │
-   ├─ Multi-session feature / PRD ─────────────────► to-spec (audits PRD/DDR -> specs/<slug>.md)
+   ├─ Multi-session feature / PRD ─────────────────► to-spec (audits PRD/DDR -> .agents/memory/specs/<slug>.md)
    │                                                  └─► to-tickets -> implement (per ticket)
    │
-   ├─ Ticket / single slice ───────────────────────► implement (Phase 0 Ambiguity Gate -> Reuse -> TDD)
+   ├─ Ticket / single slice ───────────────────────► implement (Ambiguity Gate -> Reuse -> TDD -> Risk-Tiered Review)
    │
    ├─ Bug / regression ────────────────────────────► diagnosing-bugs -> tdd / safe-refactor
    │
@@ -60,17 +60,17 @@ User Request / PRD / Ticket
 | Skill | Use when | Primary artifact |
 | :--- | :--- | :--- |
 | [`index-project`](../../.agents/skills/index-project/SKILL.md) | Repo is unindexed or `CONTEXT.md` is still a template | Grounded `CONTEXT.md` (stack, commands, shared UI, shared utils, seams) |
-| [`discover`](../../.agents/skills/discover/SKILL.md) | Requirements, PRDs, UI states, or architecture are incomplete or need stress-testing (pairs with built-in `/grill-me`) | Confirmed `docs/discovery/<slug>.md` with `DEC/OQ/ASM` IDs |
-| [`domain-modeling`](../../.agents/skills/domain-modeling/SKILL.md) | Domain terms, invariants, state machines, or 3-Gate ADRs need recording/reconciliation | `CONTEXT.md` §6–7, `docs/adr/NNNN-*.md` |
+| [`discover`](../../.agents/skills/discover/SKILL.md) | Requirements, PRDs, UI states, or architecture are incomplete or need stress-testing (pairs with built-in `/grill-me`) | Confirmed `.agents/memory/discovery/<slug>.md` with `DEC/OQ/ASM` IDs |
+| [`domain-modeling`](../../.agents/skills/domain-modeling/SKILL.md) | Domain terms, invariants, state machines, or 3-Gate ADRs need recording/reconciliation | `CONTEXT.md` §6–7, `.agents/memory/adr/NNNN-*.md` |
 | [`codebase-design`](../../.agents/skills/codebase-design/SKILL.md) | Module interfaces, depth, or public test seams need design | Design-It-Twice comparison |
-| [`research`](../../.agents/skills/research/SKILL.md) | External docs, library APIs, or current best practices need live verification | Verified primary-source synthesis |
-| [`to-spec`](../../.agents/skills/to-spec/SKILL.md) | Confirmed DDR or PRD must become an unambiguous, repo-grounded spec | `specs/<slug>.md` with readiness verdict |
+| [`research`](../../.agents/skills/research/SKILL.md) | Pre-work primary-docs verification for library versions, schemas, scaling, security, perf, and KISS design | Verified primary-source synthesis |
+| [`to-spec`](../../.agents/skills/to-spec/SKILL.md) | Confirmed DDR or PRD must become an unambiguous, repo-grounded spec | `.agents/memory/specs/<slug>.md` with readiness verdict |
 
 ### Execution
 
 | Skill | Use when | Primary artifact |
 | :--- | :--- | :--- |
-| [`to-tickets`](../../.agents/skills/to-tickets/SKILL.md) | Readiness-passed spec needs repo-grounded vertical slices and a Wave DAG | `docs/sprint/SPRINT.md`, `docs/sprint/tickets/<NN>-<slug>.md` |
+| [`to-tickets`](../../.agents/skills/to-tickets/SKILL.md) | Readiness-passed spec needs repo-grounded vertical slices and a Wave DAG | `.agents/memory/sprint/SPRINT.md`, `.agents/memory/sprint/tickets/<NN>-<slug>.md` |
 | [`implement`](../../.agents/skills/implement/SKILL.md) | Ticket or feature slice is ready for ambiguity audit, reuse mapping, TDD, and delivery | Tested production code, synced ticket/board |
 | [`wave-execute`](../../.agents/skills/wave-execute/SKILL.md) | Active Wave has `>= 2` independent `ready` tickets with disjoint files | Parallel worktree execution + integrated review |
 | [`tdd`](../../.agents/skills/tdd/SKILL.md) | Behavioral increment built test-first at a public seam | Failing test → complete production code → refactor |
@@ -87,5 +87,5 @@ User Request / PRD / Ticket
 | [`code-review`](../../.agents/skills/code-review/SKILL.md) | Diff, branch, or PR audit (spec fidelity, shared UI/DRY, security, test integrity) | Ranked findings + verdict |
 | [`pr`](../../.agents/skills/pr/SKILL.md) | Writing a structured pull request description | Visual summary, door reversibility, test evidence |
 | [`diagnosing-bugs`](../../.agents/skills/diagnosing-bugs/SKILL.md) | Reproducing bugs/regressions and isolating shared root cause | Reproduction loop + root-cause fix |
-| [`handoff`](../../.agents/skills/handoff/SKILL.md) | Ending or switching a session mid-sprint | `.scratch/handoff.md` + synced sprint board |
-| [`self-learn`](../../.agents/skills/self-learn/SKILL.md) | Distilling lessons from human feedback, `search_web`, `/browsing`, reviews, or failures | Verified procedural rules in `docs/learnings/LESSONS.md` |
+| [`handoff`](../../.agents/skills/handoff/SKILL.md) | Ending or switching a session mid-sprint | `.agents/memory/sprint/HANDOFF.md` (`<= 450` tok) + synced sprint board |
+| [`self-learn`](../../.agents/skills/self-learn/SKILL.md) | Closed-loop distillation of repeatable lessons from feedback, research, reviews, or failures | Verified rules in `.agents/memory/LESSONS.md` or promoted tests/hooks |

@@ -1,36 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="Antigravity Agent Core Logo">
   <defs>
-    <linearGradient id="aac-grad" x1="16" y1="20" x2="112" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#818CF8" />
-      <stop offset="55%" stop-color="#38BDF8" />
-      <stop offset="100%" stop-color="#F8FAFC" />
+    <linearGradient id="aac-bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131826" />
+      <stop offset="100%" stop-color="#090C14" />
     </linearGradient>
-    <linearGradient id="aac-orbit" x1="12" y1="88" x2="116" y2="38" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366F1" />
-      <stop offset="100%" stop-color="#38BDF8" />
+    <linearGradient id="aac-border" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.55" />
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#1E293B" stop-opacity="0.7" />
     </linearGradient>
+    <linearGradient id="aac-pillar-left" x1="26" y1="22" x2="62" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="55%" stop-color="#CBD5E1" />
+      <stop offset="100%" stop-color="#64748B" />
+    </linearGradient>
+    <linearGradient id="aac-pillar-right" x1="66" y1="22" x2="102" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+    <linearGradient id="aac-core" x1="64" y1="62" x2="64" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0F2FE" />
+      <stop offset="45%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <radialGradient id="aac-glow" cx="64" cy="76" r="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
+    </radialGradient>
   </defs>
-  <!-- Outer Delta Frame -->
-  <path
-    d="M64 16L108 98H20L64 16Z"
-    stroke="url(#aac-grad)"
-    stroke-width="10"
-    stroke-linejoin="round"
-  />
-  <!-- Floating Isometric Core -->
-  <polygon
-    points="64,53 74,59 74,71 64,77 54,71 54,59"
-    fill="url(#aac-grad)"
-  />
-  <!-- Ascending Orbital Ring -->
-  <ellipse
-    cx="64"
-    cy="66"
-    rx="50"
-    ry="16"
-    transform="rotate(-24 64 66)"
-    stroke="url(#aac-orbit)"
-    stroke-width="6"
-    stroke-linecap="round"
-  />
+
+  <!-- Obsidian Squircle Monolith Base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#aac-bg)" stroke="url(#aac-border)" stroke-width="2" />
+
+  <!-- Subtle Core Ambient Light -->
+  <circle cx="64" cy="76" r="34" fill="url(#aac-glow)" />
+
+  <!-- Left Architectural Monolith Blade -->
+  <path d="M60.5 24 L27 100 H44.5 L60.5 61.5 V24 Z" fill="url(#aac-pillar-left)" />
+
+  <!-- Right Architectural Monolith Blade (Precision Split Apex) -->
+  <path d="M67.5 24 L101 100 H83.5 L67.5 61.5 V24 Z" fill="url(#aac-pillar-right)" />
+
+  <!-- Levitating Keystone Core -->
+  <polygon points="64,67 74,80 64,93 54,80" fill="url(#aac-core)" />
+  <polygon points="64,67 74,80 64,77.5 54,80" fill="#F8FAFC" fill-opacity="0.55" />
+
+  <!-- Precision Baseline Horizon Tick -->
+  <rect x="52" y="99" width="24" height="3" rx="1.5" fill="#38BDF8" fill-opacity="0.45" />
 </svg>

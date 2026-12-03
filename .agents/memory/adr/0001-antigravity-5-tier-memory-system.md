@@ -12,9 +12,9 @@ Google Antigravity enforces strict context isolation per session. Relying on raw
 We adopt a **5-Tier Memory Architecture** within the repository:
 
 1. **Tier 1 (Ephemeral Working Context)**: Managed via Antigravity's progressive disclosure. Only skill names/descriptions load initially; detailed procedures load on-demand via `view_file`.
-2. **Tier 2 (Unconditional Directives)**: [AGENTS.md](../../AGENTS.md) (~6 KB, loaded as an always-on rule) plus the modular catalog in [.agents/rules/](../../.agents/rules). Rules use `trigger: model_decision` (path + description injected up front, body read on demand) except `testing.md` (`trigger: glob`) and `release-audit.md` (`trigger: manual`).
-3. **Tier 3 (Domain & Architectural Knowledge)**: Living [CONTEXT.md](../../CONTEXT.md) and immutable ADRs under `docs/adr/`.
-4. **Tier 4 (Session Bridge Handoff)**: Compact `.scratch/handoff.md` written by the exiting agent via [handoff](../../.agents/skills/handoff/SKILL.md) and rehydrated by reading that file (or `@`-mentioning it) in the next session.
+2. **Tier 2 (Unconditional Directives)**: [AGENTS.md](../../../AGENTS.md) (~4.5 KB, loaded as an always-on rule) plus the modular catalog in [.agents/rules/](../../../.agents/rules). Rules use `trigger: glob`, `trigger: model_decision`, and `trigger: manual`.
+3. **Tier 3 (Domain & Architectural Knowledge)**: Living [CONTEXT.md](../../../CONTEXT.md) and immutable ADRs under `.agents/memory/adr/`.
+4. **Tier 4 (Session Bridge Handoff)**: Compact `.agents/memory/sprint/HANDOFF.md` / `.scratch/handoff.md` written by the exiting agent via [handoff](../../../.agents/skills/handoff/SKILL.md) and rehydrated by reading that file in the next session.
 5. **Tier 5 (External Task Graph)**: Issue trackers (Gitea / GitHub) via MCP as the durable source of truth.
 
 ## Consequences

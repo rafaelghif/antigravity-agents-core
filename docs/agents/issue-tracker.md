@@ -25,7 +25,7 @@ Credentials live in `.agents/mcp.env` (copy from `.agents/mcp.env.example`), kee
 
 When enterprise teams track sprints outside GitHub:
 
-- **Jira (Atlassian MCP / CLI)**: Configure the official Atlassian MCP server in gitignored `.agents/mcp_config.json` with credentials in `.agents/mcp.env` (`ATLASSIAN_API_TOKEN`, `ATLASSIAN_EMAIL` — never in `args` or committed files). Map `docs/sprint/tickets/<NN>-<slug>.md` IDs to Jira keys (`PROJ-123`) in `docs/sprint/SPRINT.md`.
+- **Jira (Atlassian MCP / CLI)**: Configure the official Atlassian MCP server in gitignored `.agents/mcp_config.json` with credentials in `.agents/mcp.env` (`ATLASSIAN_API_TOKEN`, `ATLASSIAN_EMAIL` — never in `args` or committed files). Map `.agents/memory/sprint/tickets/<NN>-<slug>.md` IDs to Jira keys (`PROJ-123`) in `.agents/memory/sprint/SPRINT.md`.
 - **Linear (Linear MCP / GraphQL)**: Read `LINEAR_API_KEY` from `.agents/mcp.env`; sync ticket `Status` (`blocked`, `ready`, `in-progress`, `in-review`, `done`) with Linear workflow states at Wave transitions.
 - **GitLab Issues (`glab` CLI / MCP)**: Use `glab issue view <id>` / `glab mr create` reading `GITLAB_TOKEN` from `.agents/mcp.env`.
 
@@ -34,4 +34,4 @@ When enterprise teams track sprints outside GitHub:
 For local or solo development without network connectivity:
 
 - Store issue files under `.scratch/tickets/` as markdown files.
-- Promote resolved tickets into `docs/sprint/tickets/` when the work becomes part of a committed sprint.
+- Promote resolved tickets into `.agents/memory/sprint/tickets/` when the work becomes part of a committed sprint.

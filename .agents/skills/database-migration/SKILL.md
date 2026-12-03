@@ -1,31 +1,24 @@
 ---
 name: database-migration
-description: Plans and executes zero-downtime Expand-Migrate-Contract database schema and API contract migrations with rollback verification. Use when adding or modifying database tables, columns, indexes, or versioned API schemas.
+description: Plans zero-downtime Expand-Migrate-Contract schema and API migrations with rollback verification.
 ---
 
-# Database Migration
+# Database Migration (Expand → Migrate → Contract)
 
-Evolve database schemas and external contracts without downtime or data loss using the **Expand → Migrate → Contract** workflow.
+Evolve database schemas and external contracts with zero downtime or data loss. Follow `.agents/rules/database-migrations.md` for lock/statement timeouts and `CONCURRENTLY` rules.
 
 ## Decision tree
 
-1. **Is the database engine and migration tool known from workspace manifests?**
-   - **No** → Pause and call `ask_question` to confirm the database stack before generating migrations.
+1. **Are the DB engine and migration tool verified from workspace manifests?**
+   - **No** → Call `ask_question` before generating migrations.
    - **Yes** → Proceed to step 2.
-2. **Is the migration purely additive (new table, new nullable column, or new index)?**
-   - **Yes** → Execute **Step 1 (Expand)** and **Step 4 (Verify Rollback)**.
-   - **No (renaming, splitting, changing types, or dropping columns)** → Execute all 4 steps below across separate deployments.
+2. **Is the migration purely additive (new table, nullable column, or non-blocking index)?**
+   - **Yes** → Run **Step 1 (Expand)** and **Step 4 (Verify Rollback)**, then stop.
+   - **No (rename, split, type change, drop)** → Execute all 4 steps across separate deployments.
 
 ## Migration workflow
 
-1. **Expand (Backwards-compatible addition)**:
-   - Add new columns as nullable (or with safe defaults) so running application instances continue to operate without error.
-   - Create indexes non-blockingly on large tables (e.g., `CREATE INDEX CONCURRENTLY`).
-2. **Dual-write & idempotent backfill**:
-   - Update writers to write both old and new columns within the same transaction.
-   - Backfill existing rows idempotently in bounded batches.
-   - Switch readers to read from the new column (with fallback to the old column).
-3. **Contract (Cleanup)**:
-   - After all readers and writers use the new column exclusively, remove the legacy column in a separate follow-up migration.
-4. **Verify forward and rollback paths**:
-   - Apply the migration (`up`), test rollback (`down`), re-apply (`up`), and run integration tests via `run_command`.
+1. **Expand**: Add nullable columns or constant non-volatile defaults; create indexes non-blockingly (`CREATE INDEX CONCURRENTLY` outside transactions).
+2. **Dual-Write & Backfill**: Write both old and new columns atomically; backfill existing rows idempotently in throttled cursor batches; switch readers with fallback.
+3. **Contract**: Drop legacy columns/constraints only after all running instances use the new schema.
+4. **Verify Rollback & Stop**: Run `up` → `down` → `up` plus integration tests via `run_command` (`exit 0`), then stop.

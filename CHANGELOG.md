@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-03
+
+### Added
+
+- **100% Docs Isolation (`.agents/memory/` vs `docs/`)**:
+  - Separated all project-owned agent workflow and memory artifacts (`LESSONS.md`, `discovery/`, `specs/`, `sprint/`, `domains/`, `adr/`) into `.agents/memory/`, keeping `docs/` 100% exclusive to application/system documentation.
+  - Excluded `.agents/memory/**` from `package.json` `files` so `npm` / `npx` / GitHub Packages tarballs never ship AAC's own sprint or lesson records, and guaranteed `bin/cli.mjs` `init`/`upgrade`/`uninstall` never overwrite or delete project `.agents/memory/` files.
+  - Added automatic legacy fallback (`docs/sprint/*`, `docs/learnings/LESSONS.md`) in `SessionStart` (`lifecycle-session-bootstrap`) for seamless migration from `v6.4.0`.
+- **Clean Target `CONTEXT.md` Template & Auto-Index Trigger**:
+  - Added `.agents/skills/index-project/resources/context-template.md` and updated `bin/cli.mjs` `init` to generate target `CONTEXT.md` from this clean template instead of copying AAC's own indexed `CONTEXT.md`, ensuring `SessionStart` immediately prompts `/index-project` in target repos.
+- **Mandatory Pre-Work Research-First Grounding Gate**:
+  - Upgraded `AGENTS.md`, `/research`, `/index-project`, `/implement`, and `/codebase-design` with an explicit pre-work gate: verify exact installed library versions in manifests and run primary-docs `search_web` (`2026`) before designing or coding new features, schemas, library/SDK integrations, security controls, or scaling/perf architectures—evaluating simplicity (KISS), schema/index optimization, scalability, maintainability/upgradability (narrow seams), and security.
+- **Closed-Loop Self-Learning (`/self-learn`)**:
+  - Upgraded `/self-learn` and `SessionStart` with active lesson count reporting, zero-bloat grep-filtered reads (`rg -i`), closed-loop write triggers across `/implement` and `/diagnosing-bugs`, and a 3-level Promotion Ladder (`Executable Test/Hook > CONTEXT.md Invariant > LESSONS.md`).
+- **Compact Cross-Session Continuity & Beads-Style DAG Query (`validate-board.mjs --next`)**:
+  - Added `--next` flag to `.agents/skills/to-tickets/scripts/validate-board.mjs` outputting compact JSON (`boardStatus`, `done`, `total`, `inProgress`, `ready`, `blocked`) for instant next-session task lookup without reading full boards.
+  - Streamlined `ticket-template.md` (`-53.6%`), `sprint-board-template.md` (`-55.6%`), and `handoff-template.md` (`<= 450` tokens with `Next-Session Read Budget` `Read ONLY` scope and `Active Contract Delta`).
+- **Modern Brand Identity (`assets/logo.svg`, `assets/banner.png`)**:
+  - Redesigned the logo and README banner with an original **Minimalist Precision Monolith** split-apex `A` geometric mark and levitating keystone core on an obsidian grid lockup.
+
+### Changed
+
+- **Token Optimization (`-53.0%` Always-On Workspace Footprint) & Single-Subagent Multi-Lens Review**:
+  - Reduced `AGENTS.md` from `10,026 B` to `< 4,500 B`, tightened all 20 skill descriptions and 5 subagent descriptions to `<= 125` chars (`-51.9%` skill pointer footprint), tightened all 8 scoped rules (`-23.9%`), and eliminated forced `--help` pre-runs.
+  - Replaced 3× parallel Tier 2 cold-start review subagents with a unified **Single-Subagent Multi-Lens Review** (`Tier 0`: 0 subagents; `Tier 1`: 1 `adversarial-reviewer` `flash`; `Tier 2`: 1 `adversarial-reviewer` `inherit` executing Core + Security + Architecture lenses in one context window). Repositioned `security-auditor` and `architecture-planner` as opt-in / `> 10`-file PR specialists.
+- **Worktree-Local `Stop` Diff-Fingerprint Cache**:
+  - Upgraded `quality-gate-stop-sensor` in `.agents/hooks.json` to hash `(HEAD + runTc + runLint + dirty non-.md files)` (capped at `5 MB` raw hash per file) into `git rev-parse --git-path aac-stop-cache.json`, skipping redundant test re-runs on unchanged dirty trees (`AAC_STOP_NO_CACHE=1` to bypass).
+- **Release Pipeline Parity (`.github/workflows/publish-package.yml`, `install.sh`, `install.ps1`)**:
+  - Bumped all lockstep release surfaces to `v6.5.0` and added release-tag verification to `publish-gpr` matching `publish-npm`, plus documented GitHub Packages installation in `README.md`.
+
+### Fixed
+
+- **Antigravity-Native `PostToolUse` Contract (`.agents/hooks.json`)**:
+  - Replaced legacy Claude Code `{ decision: "block", hookSpecificOutput }` return shape in `post-edit-backpressure` with Antigravity's native `{ overwriteResult }` feedback on invalid JSON/JS syntax and `{}` fast-path on valid/non-JS/JSON files.
+- **Multi-Edit Secret/Mock Guard Coverage (`.agents/hooks.json`)**:
+  - Updated `production-no-mock-guard` to inspect `edit_file`'s `Edits[]` array alongside single-edit payload fields so multi-edit tool calls cannot bypass secret, mock, or test-tampering checks.
+- **Per-Root `SessionStart` Sprint Done Handling (`.agents/hooks.json`)**:
+  - Evaluated `Board Status: DONE` per workspace root so completed sprints stop nagging on every session start while preserving `.scratch/handoff.md` WIP detection and multi-root support.
+
 ## [6.4.0] - 2026-11-18
 
 ### Added

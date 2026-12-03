@@ -1,44 +1,39 @@
 ---
 name: to-spec
-description: Audits a Discovery Decision Record or PRD and expands it into an industrial-grade, repo-grounded specification (specs/<slug>.md) with configurability, logging, security, performance, reusable assets, and requirement-to-test traceability. Use before slicing multi-session tickets.
+description: Converts a DDR or PRD into a validated .agents/memory/specs/<slug>.md with Mermaid diagrams and ops contracts.
 ---
 
-# To Spec (Industrial-Grade Grounded Specification)
+# To Spec (Grounded Technical Specification)
 
-Convert a confirmed Discovery Decision Record (`docs/discovery/<slug>.md`) or PRD into an unambiguous specification at `specs/<feature-slug>.md` using [resources/spec-template.md](resources/spec-template.md).
+Expand a confirmed Discovery Decision Record (`.agents/memory/discovery/<slug>.md`) or PRD into `.agents/memory/specs/<feature-slug>.md` using [resources/spec-template.md](resources/spec-template.md).
 
 ## Decision tree
 
-1. **Does a confirmed DDR (`docs/discovery/<slug>.md`) or explicit PRD exist?**
-   - **No** → Stop and run `/discover` (or built-in `/grill-me`) first.
+1. **Does a confirmed DDR or clear PRD exist?**
+   - **No** → Run `/discover` (or built-in `/grill-me`) first.
    - **Yes** → Proceed to step 2.
-2. **Are any requirements, UI states, auth/tenancy rules, config/env keys, logging rules, performance targets, or data contracts ambiguous or conflicting with `CONTEXT.md`?**
-   - **Yes** → **STOP (Anti-Yes-Man Gate).** Cite exact gaps (`PRD/DDR` vs `path:line`) and call `ask_question`. Never invent defaults.
+2. **Are any behavior-changing requirements, UI states, auth/tenancy rules, config keys, performance targets, or contracts ambiguous or conflicting with `CONTEXT.md`?**
+   - **Yes** → **STOP (Anti-Yes-Man Gate).** Cite gaps (`PRD/DDR` vs `path:line`) and call `ask_question`.
    - **No** → Proceed to step 3.
-3. **Have you researched any unfamiliar external API/architecture patterns (`search_web`) and verified reusable repo assets in `CONTEXT.md`?**
+3. **Are reusable assets in `CONTEXT.md` and any unfamiliar external APIs (`search_web`) verified?**
    - **No** → Run `/index-project` or `/research` first.
-   - **Yes** → Write `specs/<feature-slug>.md` and validate it with the black-box validator script.
+   - **Yes** → Write `.agents/memory/specs/<feature-slug>.md` and validate once.
 
 ## Workflow
 
-1. **Ground Against Codebase**: Read DDR/PRD and `CONTEXT.md` end-to-end. Verify exact `path:symbol` for shared UI widgets/components, theme tokens, API clients, schemas, config loaders, and structured loggers.
-2. **Classify Facts (`KNOWN` / `OPEN` / `ASSUMED` / `N/A`)**: Copy numbers, schemas, and commands verbatim. Inapplicable sections get `N/A — <reason>`, never silent omission or fake metrics.
-3. **Specify Industrial Contracts**:
-   - Functional `REQ-###` (Given/When/Then), `INV-###` / `ST-###`, and UI state matrix (`loading`, `empty`, `validation error`, `server/offline error`, `disabled`, disposal).
-   - **Architecture & Design Diagrams (Mermaid)**: `C4Context`/`C4Container` (component & trust boundaries), `erDiagram` (scoped tables with `PK`/`FK`), `sequenceDiagram` (auth/payment/distributed flows), and `stateDiagram-v2` (from `[*]`). Mark inapplicable diagrams `N/A — <reason>`.
-   - Security & credential hygiene (`SEC-###`: auth/BOLA, strict parsing, idempotency, secret isolation).
-   - Configurability (typed startup-validated keys), structured logging (`traceId`, `<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, and performance/complexity budgets (`NFR-###`, verified via `/perf-audit`).
-   - Traceability Matrix mapping every requirement to a public seam and automated test.
-4. **Validate via Black-Box Script**:
+1. **Ground Against Repo**: Read DDR/PRD and `CONTEXT.md` once; cite verified `path:symbol` reusable assets, config loaders, and loggers.
+2. **Classify Facts (`KNOWN` / `OPEN` / `ASSUMED` / `N/A`)**: Copy schemas, numbers, and commands verbatim; mark inapplicable sections `N/A — <reason>`.
+3. **Specify Contracts**:
+   - Functional `REQ-###` (Given/When/Then), `INV-###`/`ST-###`, and UI state matrix.
+   - **Mermaid Diagrams**: `C4Context`/`C4Container`, `erDiagram` (`PK`/`FK`), `sequenceDiagram`, and `stateDiagram-v2` (from `[*]`), or `N/A — <reason>`.
+   - Security (`SEC-###`), startup-validated config, structured logging (`<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, performance budgets (`NFR-###`, `/perf-audit`), and §9 Traceability Matrix covering 100% of IDs.
+4. **Validate**:
    ```bash
-   node .agents/skills/to-spec/scripts/validate-spec.mjs --help
-   node .agents/skills/to-spec/scripts/validate-spec.mjs specs/<feature-slug>.md
+   node .agents/skills/to-spec/scripts/validate-spec.mjs .agents/memory/specs/<feature-slug>.md
    ```
+   *(Pass `--help` only if inspecting options.)*
 
 ## Route next
 
-- `READY FOR TICKETS` (multi-slice) → `/to-tickets`.
-- `READY FOR TICKETS` (single slice) → `/implement`.
-- `NOT READY` → resolve blockers via `ask_question` or `/discover`.
-
-Use [resources/spec-example.md](resources/spec-example.md) as a provenance shape reference only—never copy its domain facts.
+- `READY FOR TICKETS` (multi-session) → `/to-tickets`; (single slice) → `/implement`; `NOT READY` → resolve via `ask_question` or `/discover`.
+- Reference [resources/spec-example.md](resources/spec-example.md) for provenance shape only—never copy its domain facts.

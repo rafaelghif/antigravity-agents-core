@@ -5,8 +5,8 @@
 - **Decision Owners**: `<names or roles>`
 - **Reversibility**: `easy` | `costly` | `irreversible`
 - **Supersedes**: `<ADR-MMMM or None>`
-- **DDR Source**: `docs/discovery/<feature-slug>.md#DEC-###`
-- **Related Spec**: `specs/<feature-slug>.md`
+- **DDR Source**: `.agents/memory/discovery/<feature-slug>.md#DEC-###`
+- **Related Spec**: `.agents/memory/specs/<feature-slug>.md`
 - **Related IDs**: `INV-###`, `ST-###`, `NFR-###`, `SEC-###`, `ERR-###`
 
 > Provenance rule: cite `DEC-###`, spec IDs, `path:line`, or verified primary URLs. Never invent rejected options or round numeric targets; mark unknowns `OPEN`.
@@ -42,4 +42,4 @@ Chosen option, exact trade-off rationale, and why the closest alternative lost (
 ## Validation & Follow-Up
 
 - [ ] Test seam, benchmark, or migration rehearsal proving the choice (`Source: spec §8`).
-- [ ] Update `CONTEXT.md`, affected specs, `docs/sprint/SPRINT.md`, and supersede any replaced ADR.
+- [ ] Update `CONTEXT.md`, affected specs, `.agents/memory/sprint/SPRINT.md`, and supersede any replaced ADR.

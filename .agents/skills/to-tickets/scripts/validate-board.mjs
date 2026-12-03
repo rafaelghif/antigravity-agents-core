@@ -3,11 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
-if (args.includes('--help') || args.includes('-h') || args.length === 0) {
+const emitNext = args.includes('--next');
+const positional = args.filter((a) => !a.startsWith('-'));
+
+if (args.includes('--help') || args.includes('-h') || positional.length === 0) {
   console.log(`validate-board.mjs - Validates Sprint Board (SPRINT.md) and ticket files.
 
 Usage:
-  node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path>
+  node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path> [--next]
+
+Options:
+  --next  Validate DAG and emit compact JSON (~120 tok) of ready/in-progress/blocked tickets for instant session resume
 
 Checks:
   - Ticket files referenced in SPRINT.md exist
@@ -19,7 +25,7 @@ Checks:
   process.exit(args.includes('--help') || args.includes('-h') ? 0 : 1);
 }
 
-const boardPath = path.resolve(args[0]);
+const boardPath = path.resolve(positional[0]);
 if (!fs.existsSync(boardPath)) {
   console.error(`FAIL: Board not found at ${boardPath}`);
   process.exit(1);
@@ -36,11 +42,14 @@ if (!ticketRefs.length) {
 
 const edges = new Map();
 const ticketFiles = new Map();
+const ticketRelPaths = new Map();
 const ticketStatuses = new Map();
+const ticketMeta = new Map();
 
 for (const [, id, rel] of ticketRefs) {
   const tPath = path.resolve(boardDir, rel);
   ticketFiles.set(id, tPath);
+  ticketRelPaths.set(id, path.relative(process.cwd(), tPath).replace(/\\/g, '/'));
   if (!fs.existsSync(tPath)) {
     errors.push(`Ticket #${id} references missing file: ${rel}`);
     continue;
@@ -50,7 +59,18 @@ for (const [, id, rel] of ticketRefs) {
   const status = statusMatch ? statusMatch[1].toLowerCase() : 'unknown';
   ticketStatuses.set(id, status);
 
-  const blockedMatch = tText.match(/\*\*Blocked by\*\*:\s*(.+)/i);
+  const waveMatch = tText.match(/\*\*Wave\*\*:\s*`?([^`\n|]+)`?/i);
+  const riskMatch = tText.match(/\*\*Risk(?:\s+Tier)?\*\*:\s*`?([^`\n|]+)`?/i);
+  const verifyMatch = tText.match(/\*\*Verification Command\*\*:\s*`([^`]+)`/i);
+  ticketMeta.set(id, {
+    id: `#${id}`,
+    file: ticketRelPaths.get(id),
+    wave: waveMatch ? waveMatch[1].trim() : undefined,
+    risk: riskMatch ? riskMatch[1].trim() : undefined,
+    verify: verifyMatch ? verifyMatch[1].trim() : undefined,
+  });
+
+  const blockedMatch = tText.match(/\*\*Blocked by\*\*:\s*([^|\n]+)/i);
   const deps = blockedMatch && !/None/i.test(blockedMatch[1])
     ? [...blockedMatch[1].matchAll(/#(\d+)/g)].map((m) => m[1])
     : [];
@@ -106,6 +126,25 @@ if (errors.length) {
   console.error(`FAIL (${errors.length} issue(s)) in ${boardPath}:`);
   for (const e of errors) console.error(`- ${e}`);
   process.exit(1);
+}
+
+if (emitNext) {
+  const inProgress = [];
+  const ready = [];
+  const blocked = [];
+  let doneCount = 0;
+  for (const [id, st] of ticketStatuses.entries()) {
+    if (st === 'done') doneCount++;
+    else if (st === 'in-progress' || st === 'in-review') inProgress.push({ ...ticketMeta.get(id), status: st });
+    else if (st === 'ready') ready.push(ticketMeta.get(id));
+    else if (st === 'blocked') {
+      const waitingOn = (edges.get(id) || []).filter((d) => ticketStatuses.get(d) !== 'done').map((d) => `#${d}`);
+      blocked.push({ id: `#${id}`, waitingOn });
+    }
+  }
+  const boardStatus = doneCount === ticketStatuses.size ? 'DONE' : (inProgress.length ? 'IN_PROGRESS' : (ready.length ? 'READY' : 'BLOCKED'));
+  console.log(JSON.stringify({ boardStatus, done: doneCount, total: ticketStatuses.size, inProgress, ready, blocked }));
+  process.exit(0);
 }
 
 console.log(`PASS: ${path.basename(boardPath)} (${ticketFiles.size} tickets) validated with acyclic DAG.`);

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '6.4.0';
+const VERSION = '6.5.0';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 
@@ -235,8 +235,13 @@ function runInstallOrUpgrade() {
 
   const dstContext = path.join(targetDir, 'CONTEXT.md');
   if (!fs.existsSync(dstContext)) {
-    atomicWrite(dstContext, fs.readFileSync(path.join(packageRoot, 'CONTEXT.md')));
-    console.log(`${dryRun ? '[dry-run] ' : ''}✔ Created CONTEXT.md`);
+    const contextTemplatePath = path.join(packageRoot, '.agents', 'skills', 'index-project', 'resources', 'context-template.md');
+    if (!fs.existsSync(contextTemplatePath)) {
+      console.error(`❌ Aborting: missing clean CONTEXT.md template at ${contextTemplatePath}. Refusing to copy AAC's own CONTEXT.md into target repository.`);
+      process.exit(1);
+    }
+    atomicWrite(dstContext, fs.readFileSync(contextTemplatePath));
+    console.log(`${dryRun ? '[dry-run] ' : ''}✔ Created clean CONTEXT.md template (run /index-project to index this repository)`);
   } else {
     console.log('🔒 Preserved user-defined CONTEXT.md');
   }
@@ -291,7 +296,7 @@ function runUninstall() {
     }
   }
   if (!dryRun) fs.rmSync(manifestPath, { force: true });
-  console.log('✅ Uninstall complete (CONTEXT.md and user modifications preserved).');
+  console.log('✅ Uninstall complete (CONTEXT.md, .agents/memory/, and user modifications preserved).');
 }
 
 if (cmd === 'init' || cmd === 'upgrade') runInstallOrUpgrade();

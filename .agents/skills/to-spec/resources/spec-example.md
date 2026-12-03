@@ -2,7 +2,7 @@
 
 > **Do not copy these domain facts.** This file exists only to show the required detail level and provenance discipline. The refund domain below is fictional. When writing a real spec, every value, ID, seam, and command must come from the confirmed Discovery Decision Record (DDR), the repository, or a live primary source.
 
-This example shows how a DDR decision becomes a traceable specification. The DDR lives at `docs/discovery/refund-authorization.md` and the spec lives at `specs/refund-authorization.md`.
+This example shows how a DDR decision becomes a traceable specification. The DDR lives at `.agents/memory/discovery/refund-authorization.md` and the spec lives at `.agents/memory/specs/refund-authorization.md`.
 
 ## 1. How the excerpt maps upstream decisions
 

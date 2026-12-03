@@ -1,28 +1,23 @@
 ---
 name: safe-refactor
-description: Restructures code in atomic behavior-preserving steps verified by characterization and regression tests. Use when refactoring code, eliminating duplication, or consolidating shared UI/helpers without changing external behavior.
+description: Restructures code in atomic behavior-preserving steps backed by characterization and regression tests.
 ---
 
 # Safe Refactor
 
-Restructure internal code and eliminate duplication while preserving 100% of observable external behavior at every step.
+Restructure internals and eliminate duplication while keeping 100% of observable external behavior identical.
 
 ## Decision tree
 
-1. **Are you trying to change observable behavior and restructure code in the same step?**
-   - **Yes** → Separate into two passes/commits: land the behavior-preserving refactor first, then apply the behavioral change.
+1. **Are you changing observable behavior and refactoring in the same step?**
+   - **Yes** → Split into two passes/commits: land the behavior-preserving refactor first, then apply the behavioral change.
    - **No** → Proceed to step 2.
-2. **Do passing automated tests cover the public seam of the code being refactored?**
-   - **No** → Write characterization tests at the public seam and confirm they pass before changing internals.
-   - **Yes** → Proceed to workflow below.
+2. **Do passing public-seam tests cover the target code?**
+   - **No** → Add characterization tests at the public seam and confirm green first.
+   - **Yes** → Execute the workflow below.
 
 ## Workflow
 
-1. **Baseline & Caller Check**:
-   - Search all callers of target symbols (`rg -n` via `run_command` or search tool).
-   - Run the typechecker and test suite via `run_command` to verify a green baseline.
-2. **Atomic Transformations**:
-   - Extract duplicated UI/helpers/validators into existing shared modules.
-   - Collapse shallow pass-through wrappers and replace boolean flag clusters with discriminated unions.
-3. **Bracketed Verification**:
-   - Run typecheck and tests immediately after each transformation. If a step breaks and cannot be fixed cleanly, revert only your own edit (via `edit_file` or `git stash push -- <file>`, never `git checkout -- .`) and take a smaller step.
+1. **Baseline**: Check callers (`rg -n`) and confirm typecheck + tests pass once.
+2. **Atomic Steps**: Consolidate duplicated UI/helpers, collapse shallow wrappers, or replace boolean flag clusters with sum types strictly within the requested scope.
+3. **Verify & Stop**: Run focused checks per step; if a step fails cleanly revert only your edit (`edit_file` or `git stash push -- <file>`). Run full verification once at the end (`exit 0`) and stop—no scope creep.

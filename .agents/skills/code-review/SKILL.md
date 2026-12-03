@@ -1,33 +1,28 @@
 ---
 name: code-review
-description: Audits diffs, branches, or completed tickets across specification fidelity, configurability, structured logging, security/credential hygiene, performance optimization, shared UI/DRY reuse, modularity, and test integrity. Use after implementing a ticket or reviewing a PR.
+description: Runs risk-tiered, single-subagent multi-lens review (Tier 0 none, Tier 1 flash, Tier 2 inherit) via review-rubric.
 ---
 
-# Code Review (Industrial 2-Axis & Post-Ticket Audit)
+# Code Review (Risk-Tiered, Max 1 Review Subagent)
 
-Audit the diff (`git diff` or branch diff) against **Specification Fidelity** and **Industrial Engineering Standards** using [references/review-rubric.md](references/review-rubric.md).
+Audit diffs against [references/review-rubric.md](references/review-rubric.md) using **at most 1 independent review subagent** by default—eliminating 3× cold-start token waste while keeping multi-lens high-severity recall.
 
 ## Decision tree
 
-1. **Is the target diff (`git status` / `git diff`) resolved and non-empty?**
-   - **No** → Inspect `git status` and `git diff` via `run_command`, or ask the user for the base ref.
-   - **Yes** → Proceed to step 2.
-2. **Are you reviewing your own ticket implementation or a multi-module diff?**
-   - **Yes** → Run `node .agents/skills/implement/scripts/audit-diff.mjs` first, then delegate read-only audits via `invoke_subagent` to `adversarial-reviewer` (and `security-auditor` / `architecture-planner` when auth, secrets, schemas, or module boundaries change).
-   - **No** → Execute the review workflow below directly.
+1. **Is the target diff resolved and non-empty?**
+   - **No** → Inspect `git status -sb` / `git diff` via `run_command` or ask for the base ref.
+   - **Yes** → Classify risk tier (step 2).
+2. **What is the change risk tier?**
+   - **Tier 0** (docs, config-only, localized `< 50` LOC fix, no auth/schema/API impact) → Confirm `audit-diff.mjs` + repo tests passed once. **0 review subagents.**
+   - **Tier 1** (standard feature/ticket or multi-file diff) → Confirm `audit-diff.mjs` + tests passed once, then invoke **1** read-only `adversarial-reviewer` (`Model: "flash"`, Lens 1: Spec, DRY, Production & Test Integrity). Pass verification output so it skips re-running tests.
+   - **Tier 2** (auth/RBAC/tenancy, secrets/crypto, DB migrations, SSRF/path guards, or core seams) → Invoke **1** read-only `adversarial-reviewer` (`Model: "inherit"`) explicitly requesting **Multi-Lens Audit** (Lens 1 Core + Lens 2 Security + Lens 3 Architecture in one context window). Only add `security-auditor` or `architecture-planner` if explicitly requested or PR spans `> 10` cross-cutting high-risk files.
+   - **External PR review** → Execute the direct workflow below without spawning subagents unless diff spans `> 10` high-risk files.
 
-## Review workflow
+## Direct review workflow
+1. Capture `git diff` and check unchanged callers (`rg -n`) for modified exports/props/schemas.
+2. Audit against [references/review-rubric.md](references/review-rubric.md) (applying Security & Architecture lenses when touched).
+3. Report ranked findings (`🔴 Blocking`, `🟡 Structural`, `🟢 Nit`) with verified `file:line` citations and concrete fixes, ending with `APPROVE`, `APPROVE WITH NITS`, or `REQUEST CHANGES`.
 
-1. **Inspect Diff & Sibling Callers**:
-   - Capture `git diff` via `run_command`.
-   - For every modified exported symbol, widget/component prop, or schema, run `rg -n` to confirm unchanged callers remain valid.
-2. **Audit Against [references/review-rubric.md](references/review-rubric.md)**:
-   - Specification & ambiguity fidelity (zero invented endpoints/fields/assumptions).
-   - Configurability & structured logging (`traceId`, `<REDACTED>` secrets/PII, zero hardcoded URLs/magic constants, zero stray `print`/`console.log`).
-   - Security & credential leak hygiene (zero embedded secrets, BOLA/IDOR `tenant_id` scoping, atomic locks, SSRF/path guards).
-   - Performance & resource lifecycle (zero N+1, optimal data structures, virtualization/pagination, isolate/worker offload, `dispose()`/`close()`).
-   - Shared UI & DRY reuse (`Reuse → Extend → Compose → Create`, design tokens).
-   - Modularity, maintainability & test integrity (zero `.skip`, `skip: true`, SUT mocks, weak assertions, or production fakes).
-3. **Report Ranked Findings**:
-   - Group by `🔴 Blocking`, `🟡 Structural`, and `🟢 Nit` with exact verified `file:line` citations and concrete fixes.
-   - Conclude with **`APPROVE`**, **`APPROVE WITH NITS`**, or **`REQUEST CHANGES`**.
+## Stop & loop control
+- Never re-run passing `audit-diff.mjs` or tests on an unchanged diff.
+- Cap fix-and-recheck loops at `2` rounds (message the existing reviewer to check only remediated items; never reopen resolved findings without new evidence). Stop immediately on `APPROVE` or `APPROVE WITH NITS`.

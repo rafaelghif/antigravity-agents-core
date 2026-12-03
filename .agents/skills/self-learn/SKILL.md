@@ -1,37 +1,26 @@
 ---
 name: self-learn
-description: Distills durable procedural rules from human corrections, search_web research, /browsing observations, code-review findings, and test failures into git-tracked docs/learnings/LESSONS.md without bloating AGENTS.md. Use after user feedback, tricky debugging, or external research (pairs with built-in /learn).
+description: Closed-loop procedural memory distilling repeatable lessons into .agents/memory/LESSONS.md or tests/hooks.
 ---
 
-# Self-Learn (Multi-Source Procedural Memory Distillation)
+# Self-Learn (Closed-Loop Procedural Memory)
 
-Turn transient discoveries, human feedback ("teguran"), and failure trajectories into concise, verified, non-redundant rules in `docs/learnings/LESSONS.md` (maximum `50` active lessons) so every future session and teammate inherits the insight automatically via `SessionStart`.
+Turn painful mistakes, user corrections, review findings, and research pitfalls into durable, low-token engineering memory in `.agents/memory/LESSONS.md` (`<= 50` active entries)—without bloating `AGENTS.md`. Pairs with built-in `/learn` for personal IDE-level persistence.
+
+## Read trigger (zero-bloat retrieval)
+- `SessionStart` surfaces `.agents/memory/LESSONS.md` (with active count).
+- **Do NOT read the entire file on unrelated tasks.** Before editing a high-risk or familiar subsystem (hooks, auth, DB, build, CI, CLI), filter matching rules by scope/keyword (`rg -i "<area>" .agents/memory/LESSONS.md`) or scan the short table once.
 
 ## Decision tree
-
-1. **Did a durable insight emerge from any verified source below?**
-   - `human-feedback`: User correction, preference, or premise pushback.
-   - `web-research`: Primary documentation or `2026` best practices via `search_web` / `/research`.
-   - `browsing`: Live DOM/network/UI verification discovery via `/browsing`.
-   - `code-review`: `🔴 Blocking` or `🟡 Structural` finding from `adversarial-reviewer`, `security-auditor`, or `architecture-planner`.
-   - `test-failure`: Root cause of a non-trivial bug, CI regression, or `Stop`/`PostToolUse` hook failure.
-   - **No (one-off typo or ephemeral WIP note)** → Do not pollute `docs/learnings/LESSONS.md`; keep ephemeral notes in `.scratch/handoff.md`.
+1. **Did a durable, repeatable rule emerge from `human-feedback`, `web-research`, `browsing`, `code-review` (`🔴`/`🟡`), or `test-failure` / bug root cause?**
+   - **No (one-off typo or ephemeral WIP note)** → Skip; keep WIP notes in `.scratch/handoff.md`.
    - **Yes** → Proceed to step 2.
-2. **Is this already enforced deterministically by a hook, test, or `CONTEXT.md` invariant?**
-   - **Yes (and identical)** → Do not duplicate; cross-link the existing rule/test ID.
-   - **No (or an important nuance/gotcha was missed)** → Distill and persist using the workflow below.
-
----
+2. **Follow the Promotion Ladder (prefer executable guards over prose)**:
+   - **Level 1 (Best)**: Can it be enforced mechanically by a unit test, validator script, linter rule, or hook? → Add the test/guard directly, and record `promoted to <path>` if replacing an older lesson.
+   - **Level 2**: Is it a domain invariant or architecture constraint? → Promote to `CONTEXT.md` §6 (`/domain-modeling`) or `.agents/memory/adr/`.
+   - **Level 3**: Is it a tactical repeatable pitfall/fix? → Distill into `.agents/memory/LESSONS.md` below.
 
 ## Distillation workflow
-
-1. **Verify Before Writing**:
-   - Cite the exact verified source (`URL`, `path:line`, test/hook output, or user directive). Never store unverified guesses or secrets (`<REDACTED>`).
-2. **Distill Into Actionable Rule (`<= 2` lines)**:
-   - Format: `| ID | Source | Scope / Trigger | Falsifiable Rule & Fix | Provenance | Status |`
-   - Prefer **executable guardrails** (test case, validator check, or hook regex) over passive prose whenever possible.
-3. **Deduplicate, Supersede & Prune (`<= 50` Active Cap)**:
-   - Search `docs/learnings/LESSONS.md` before appending. Merge overlapping rules or mark obsolete rules `superseded by L-###` so the file stays token-lean.
-   - If the insight represents a domain invariant or costly architectural decision, also promote it to `CONTEXT.md` §6 (`/domain-modeling`) or `docs/adr/NNNN-*.md`.
-4. **Pair with Built-In `/learn`**:
-   - When the user wants personal/IDE-level persistence outside the repository, also recommend `/learn`.
+1. **Verify**: Cite exact provenance (`URL`, `path:line`, test/hook output, or user directive). Zero secret literals (`<REDACTED>`).
+2. **Distill (`<= 2` lines)**: Append `| ID | Source | Scope / Trigger | Falsifiable Rule & Fix | Provenance | Status |`. Keep `Scope / Trigger` grep-friendly (exact filename, tool, or subsystem).
+3. **Prune (`<= 50` Active Cap)**: Search `.agents/memory/LESSONS.md` first; merge overlaps, mark mechanically enforced items `promoted`, or mark obsolete entries `superseded by L-###`.

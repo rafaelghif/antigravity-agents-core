@@ -1,16 +1,16 @@
 ---
 trigger: manual
-description: "Pre-release production readiness and deep security/architecture audit rubric."
+description: "Pre-release production readiness, supply-chain, security, and ops audit rubric."
 ---
 
 # Release & Production Readiness Audit Rubric
 
-> Activation: `trigger: manual` (`@`-mention in Antigravity App/IDE, or explicitly request a release audit in CLI).
+> Activation: `trigger: manual` (`@`-mention in Antigravity App/IDE or explicit release audit request).
 
-1. **Zero Production Fakes**: Confirm zero `mock*`, `fake*`, `dummy*`, or deferred `TODO` stubs exist in production paths.
-2. **DRY & Shared UI Compliance**: Confirm no duplicate UI primitives, parallel formatters/fetchers, or hardcoded theme values were introduced.
-3. **Schema & Migration Safety**: Confirm migrations follow Expand-Migrate-Contract, create indexes `CONCURRENTLY` outside transactions, and have tested rollback paths.
-4. **Security & Tenant Isolation**: Confirm boundary input parsing, `tenant_id`/owner query scoping (BOLA/IDOR), and secret redaction (`<REDACTED>`).
+1. **Zero Production Fakes**: Confirm zero `mock*`, `fake*`, `dummy*`, or `TODO` stubs exist in production paths.
+2. **DRY & Shared UI**: Confirm zero duplicate UI primitives, parallel formatters/fetchers, or hardcoded theme values.
+3. **Migration Safety**: Confirm Expand-Migrate-Contract compliance, `CONCURRENTLY` indexes outside transactions, and verified rollbacks.
+4. **Security & Tenancy**: Confirm strict boundary parsing, data-layer `tenant_id`/owner checks (BOLA/IDOR), and `<REDACTED>` secret hygiene.
 5. **Concurrency & Idempotency**: Confirm mutating endpoints enforce idempotency keys and atomic DB locks/versions.
-6. **Public Seam & Performance Verification**: Confirm build, typecheck, lint, full test suite, and `NFR-###` checks (`/perf-audit`) pass via `run_command` with exit code `0` and zero test tampering.
-7. **Supply Chain, Secret Scanning & Ops Compliance**: Confirm pinned lockfiles, SBOM/license & dependency audit (`npm audit --omit=dev` / `pip-audit` / `govulncheck`), CI `gitleaks` secret scan, updated `OpenAPI`/contract docs, and active Runbook + rollback SOP.
+6. **Verification & Performance**: Confirm build, typecheck, lint, full tests (`exit 0`, zero tampering), and `NFR-###` targets (`/perf-audit`) pass.
+7. **Supply Chain & Ops**: Confirm pinned lockfiles, SBOM/license & dependency audit (`npm audit --omit=dev` / `pip-audit` / `govulncheck`), CI `gitleaks` scan, updated `OpenAPI`/contract docs, and active Runbook + rollback SOP.

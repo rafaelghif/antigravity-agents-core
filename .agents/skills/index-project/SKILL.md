@@ -1,38 +1,31 @@
 ---
 name: index-project
-description: Scans and indexes any multi-language repository (Node/TS, Dart/Flutter, Go, Python, Rust, JVM, Swift) into CONTEXT.md with verified stack versions, config/logging seams, verification commands, shared UI primitives/widgets, design tokens, utilities, and module boundaries. Use when starting on an unindexed repo, when CONTEXT.md is still a template, or after structural changes.
+description: Indexes repo into CONTEXT.md with verified library versions, commands, config/logging seams, and shared code.
 ---
 
-# Index Project (Multi-Language Codebase Reconnaissance)
+# Index Project (Codebase Reconnaissance)
 
-Populate `CONTEXT.md` strictly with verified file paths, exported symbols, config/logging seams, and runnable commands so downstream planning and coding never guess or duplicate existing code.
+Populate `CONTEXT.md` strictly with verified file paths, exact installed library versions, exported symbols, config/logging seams, and manifest commands so downstream work never hallucinates imports, versions, or helpers.
 
 ## Decision tree
 
-1. **Does `CONTEXT.md` already have verified, non-template entries matching current manifests?**
-   - **Yes (and no major refactor occurred)** → Read `CONTEXT.md` and spot-check only the directories touched by the current task.
-   - **No (template placeholders or stale paths)** → Run the indexing workflow below.
-2. **Is the codebase large (>100 source files)?**
-   - **Yes** → Run the black-box scanner script first, then delegate deep symbol extraction to `codebase-investigator` via `invoke_subagent`, and verify key files with `read_file`.
-   - **No** → Run the black-box scanner script, then read key manifests/primitives directly.
+1. **Does `CONTEXT.md` already have verified, non-template entries matching current manifests (`package.json`, `pubspec.yaml`, `go.mod`, `Cargo.toml`, `pyproject.toml`)?**
+   - **Yes (no structural or dependency drift)** → Read `CONTEXT.md` and spot-check only the directories relevant to the current task. **Stop.**
+   - **No (template placeholders, stale paths, or new dependencies/workspaces)** → Run the indexing workflow below.
+2. **Does the repo have `> 100` source files?**
+   - **Yes** → Run `scan-repo.mjs` first, then delegate broad symbol mapping to `codebase-investigator` (`flash`), and verify key files with `read_file`.
+   - **No** → Run `scan-repo.mjs` and read key manifests/primitives directly.
 
 ## Indexing workflow
 
-1. **Run the Black-Box Scanner First**:
-   - Inspect script options via `--help`, then execute:
-     ```bash
-     node .agents/skills/index-project/scripts/scan-repo.mjs --help
-     node .agents/skills/index-project/scripts/scan-repo.mjs
-     ```
-2. **Verify Manifests, Config & Logging Seams**:
-   - Read the detected manifests (`package.json`, `pubspec.yaml`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `tsconfig.json`, `analysis_options.yaml`).
-   - Locate and read the startup configuration module (`.env` loader, `--dart-define` / config class) and structured logger helper.
-3. **Inspect Shared UI / Widgets & Design Tokens (or mark `N/A`)**:
-   - Read barrel files, shared widget/component folders (`components/`, `widgets/`, `ui/`, `shared/`), and theme/token files (`ThemeData`, `AppColors`, `tailwind.config.*`, `globals.css`).
-   - Record **exact file paths, exported symbols, and key props/variants**.
-4. **Inspect Shared Utilities, API Clients, Schemas & State Holders**:
-   - Read existing HTTP/API clients, auth/session guards, boundary validators, formatters, and shared hooks/providers/BLoCs.
-5. **Write `CONTEXT.md` (and Optional Hub+Spoke Domain Files) & Verify Every Path**:
-   - Populate Sections 1–5 of `CONTEXT.md` using only observed paths/symbols; preserve domain invariants in Sections 6–7.
-   - When `scan-repo.mjs` reports `layoutMode: hub-and-spoke` (`> 1` workspace or `> 100` files), keep `CONTEXT.md` concise as the **Index Hub** (linking per-workspace/domain spokes at `docs/domains/<domain>.md`) so root context stays token-efficient. Single-package repos keep `single-context` inside `CONTEXT.md`.
-   - Confirm every file path cited in `CONTEXT.md` exists on disk.
+1. **Run the Scanner**:
+   ```bash
+   node .agents/skills/index-project/scripts/scan-repo.mjs
+   ```
+   *(Pass `--help` only if inspecting flags like `--root` or `--json`.)*
+2. **Verify Manifests, Installed Versions, Config & Logging**: Read detected manifests (record exact framework/library versions), startup config loader, and structured logger helper.
+3. **Inspect Shared UI & Utilities (or mark `N/A`)**: Record exact file paths, exports, and key props/variants from shared UI, theme/token, API client, schema, and helper folders.
+4. **Write `CONTEXT.md` (and Hub+Spoke Domain Files if Monorepo)**:
+   - Follow [resources/context-template.md](resources/context-template.md) structure; populate Sections 1–5 with observed facts only and preserve domain invariants in Sections 6–7.
+   - Keep `docs/` 100% exclusive to application/system documentation. When `scan-repo.mjs` reports `layoutMode: hub-and-spoke` (`> 1` workspace or `> 100` files), keep `CONTEXT.md` concise as the Hub linking `.agents/memory/domains/<domain>.md`. Single-package repos stay `single-context`.
+   - Verify every cited path exists on disk and stop.

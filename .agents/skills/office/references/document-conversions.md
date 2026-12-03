@@ -11,7 +11,7 @@ When exporting engineering reports, sprint summaries, or architecture specificat
 ### Markdown to DOCX via Pandoc
 If `pandoc` is available in the environment:
 ```bash
-pandoc specs/my-spec.md -o .scratch/my-spec.docx --toc
+pandoc .agents/memory/specs/my-spec.md -o .scratch/my-spec.docx --toc
 ```
 
 ### Python-Based Generation

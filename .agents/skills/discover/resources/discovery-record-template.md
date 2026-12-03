@@ -3,7 +3,7 @@
 - **Feature Slug**: `<feature-slug>`
 - **Date**: `YYYY-MM-DD`
 - **Status**: `draft` | `confirmed` | `superseded`
-- **Next Artifact**: `specs/<feature-slug>.md` or `docs/sprint/SPRINT.md`
+- **Next Artifact**: `.agents/memory/specs/<feature-slug>.md` or `.agents/memory/sprint/SPRINT.md`
 
 > Provenance rule: cite `DEC-###`, `path:line`, or a live primary-source URL (`/research` / `search_web`). Unknowns stay `OQ-###` (`open`); inapplicable areas use `N/A — <reason>`.
 

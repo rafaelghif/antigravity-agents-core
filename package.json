@@ -1,6 +1,6 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "6.4.0",
+  "version": "6.5.0",
   "description": "LLM-native engineering rules, multi-language skills, sandboxed subagents, and lifecycle hooks for Google Antigravity",
   "publishConfig": {
     "access": "public"
@@ -40,6 +40,8 @@
   "files": [
     "bin/",
     ".agents/",
+    "!.agents/memory/",
+    "!.agents/memory/**",
     "!.agents/mcp_config.json",
     "!.agents/mcp.env",
     "AGENTS.md",

@@ -1,16 +1,11 @@
 ---
 trigger: model_decision
-description: "Apply when designing or modifying system topology, module boundaries, external integrations, or shared interfaces."
+description: "Apply when designing or changing module boundaries, external I/O seams, resilience policies, or shared interfaces."
 ---
 
 # Architecture, Module Seams & Resilience
 
-1. **Discovery Before Topology Changes**: Inspect existing manifests, `tsconfig.json`, and `CONTEXT.md` first. Never impose rigid folder templates, monorepo tools (Turborepo, Nx, Lerna), scoped `@repo/*` packages, or `@/*` path aliases unless already used in the repo or explicitly approved via `ask_question`. Default to plain relative imports (`./`, `../`) for greenfield projects.
-2. **Deep Modules Over Shallow Wrappers**: Expose small, stable public interfaces that encapsulate validation, edge cases, and state coordination internally. Do not create 1:1 `IFoo` interfaces or pass-through service/repository wrappers that add indirection without leverage. Place abstract interfaces/seams only at true external I/O boundaries (DB, HTTP, filesystem, queue, clock).
-3. **Resilience & Consistency**:
-   - Every external dependency call requires an explicit timeout and bounded retry policy with exponential backoff and jitter.
-   - Add a Circuit Breaker only where dependency failure can amplify across high-volume/user-facing request paths.
-   - Define explicit fallback or fail-fast degradation behavior. Use single-DB transactions for strong consistency and Transactional Outbox / Saga patterns across distributed boundaries.
-4. **End-to-End Traceability & Blast-Radius Mapping**:
-   - Trace payloads from ingress parsing → domain state transition → persistence → egress DTO (never leak internal entity fields).
-   - Before changing any shared function, component prop, type, or schema, search every caller across the codebase (`rg -n` via `run_command` or search tool) and verify all sibling consumers remain compatible.
+1. **Respect Repo Topology**: Inspect manifests, `tsconfig.json`, and `CONTEXT.md` first. Never introduce unrequested monorepo orchestrators, scoped `@repo/*` packages, or `@/*` path aliases; default to relative imports (`./`, `../`) unless already configured or approved via `ask_question`.
+2. **Deep Modules Over Shallow Wrappers**: Expose small, stable interfaces encapsulating validation, edge cases, and state coordination. Avoid 1:1 `IFoo` wrappers on pure domain logic; place abstract seams only at external I/O boundaries (DB, HTTP, filesystem, queue, clock).
+3. **Resilience & Consistency**: Require explicit timeouts and bounded exponential backoff with jitter on external calls. Add circuit breakers only where failures can amplify on high-volume user-facing paths. Define fallback or fail-fast degradation; use single-DB transactions locally and Outbox/Saga across distributed boundaries.
+4. **Traceability & Blast Radius**: Trace ingress parsing → domain transition → persistence → egress DTO (never leak internal entity fields). Before changing shared functions, props, types, or schemas, search all callers (`rg -n`) and keep sibling consumers compatible.
