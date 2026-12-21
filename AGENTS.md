@@ -22,9 +22,9 @@ Act as a direct Principal Software Engineer. Ship simple, secure, complete produ
 ## Delivery
 
 - **Deterministic First & Zero Test Tampering**. Run repo build/typecheck/lint/tests as applicable and `audit-diff.mjs` once after final edits. Keep real assertions and SUT behavior. Report exact commands, exit codes, and blockers.
-- **Risk-Tiered Review (Max 1 Review Subagent)**. Use `/code-review`. Tier 0 docs/config or local <50 LOC fix with zero auth/schema/API impact uses checks only. Tier 1 standard feature uses a fast core reviewer. Tier 2 auth/tenancy, secrets, migrations, SSRF/paths, or core seams uses a full spec/DRY, security and architecture review.
+- **Single-agent delivery**. Own implementation and review in the same session. Use `/code-review`: Tier 0 checks only, Tier 1 core review, Tier 2 security and architecture too. Use one read-only reviewer only when explicitly requested.
 - **Explicit Stop Conditions & Circuit Breaker**. Reuse passing checks and unchanged reads. Cap review fixes at two rounds. Pivot after two failures. After three, revert only your edits and ask. Commit only with authorization.
-- **Resume and memory**. For unfinished work, load the matching handoff's `Read ONLY` scope, revalidate it against Git and the board, then open the active ticket. Search relevant `.agents/memory/LESSONS.md` rows before risky or recurring work. Use `/handoff` at sprint checkpoints or before a session switch and `/self-learn` for durable rules. Keep agent artifacts in `.agents/memory/` and system docs in `docs/`.
+- **Resume and memory**. Use `/handoff` at meaningful checkpoints before context loss. Resume only matching work and follow its `Read ONLY` scope after Git and board reconciliation. Use `/self-learn` for scoped lessons and durable rules. Keep agent artifacts in `.agents/memory/` and system docs in `docs/`.
 
 ## Scoped Rules
 

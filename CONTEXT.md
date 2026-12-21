@@ -6,7 +6,7 @@
 
 ## 1. Stack, Tooling & Exact Verification Commands
 
-- **Primary Purpose**: `@rafaelghif/aac-core` v6.5.0 — CLI package and `.agents/` engineering governance layer (Constitution, progressive rules, 20 multi-language skills, 6 sandboxed subagents, and lifecycle hooks) for Google Antigravity.
+- **Primary Purpose**: `@rafaelghif/aac-core` v6.5.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (19 skills, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
 - **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM `*.mjs` + CJS `.agents/git-guard.cjs`), `npm@10.9.0`, Bash (`install.sh`), PowerShell (`install.ps1`), Python 3 (`.agents/skills/office/scripts/extract-office.py`).
 - **Frameworks & Core Libraries**: Zero third-party runtime npm dependencies (`node:test`, `node:assert/strict`, `node:fs`, `node:path`, `node:crypto`, `node:child_process`, `node:os`, `node:url`).
 - **UI Kit, Styling & Icon Library**: `N/A — CLI and markdown/hook governance package with no UI layer`.
@@ -44,7 +44,7 @@
 | `bin/` | Non-destructive CLI installer, upgrader, uninstaller | `bin/cli.mjs` (`runInstallOrUpgrade`, `runUninstall`, `mergeHooks`, `resolveManagedPath`) | Single canonical write path; `install.sh` & `install.ps1` delegate here |
 | `.agents/` | Runtime hooks, git guard, MCP templates, sidecar | `.agents/hooks.json`, `.agents/git-guard.cjs`, `.agents/mcp_config.example.json` | Installed into target projects under `.agents/.aac-manifest.json` |
 | `.agents/rules/` | 8 progressive-disclosure engineering rules | `coding-standards.md`, `ui-and-dry.md`, `security-and-auth.md`, `testing.md`, `database-migrations.md`, `architecture-and-flow.md`, `git-and-context.md`, `release-audit.md` | Triggers: `glob`, `model_decision`, `manual`; each `< 24 KB` |
-| `.agents/skills/` | 20 workflow skills & deterministic Node/Python validators | `scan-repo.mjs`, `validate-spec.mjs`, `validate-board.mjs`, `audit-diff.mjs`, `run-browser.mjs`, `extract-office.py` | Includes `/wave-execute`, `/perf-audit`, `/self-learn`; validated by `tests/aac.test.mjs` |
+| `.agents/skills/` | 19 workflow skills & deterministic Node/Python validators | `scan-repo.mjs`, `validate-spec.mjs`, `validate-board.mjs`, `checkpoint.mjs`, `audit-diff.mjs`, `run-browser.mjs`, `extract-office.py` | Verified by `tests/aac.test.mjs` |
 | `.agents/agents/` | 6 sandboxed subagent definitions | `implementation-reviewer.md` (Tier 1), `adversarial-reviewer.md` (Tier 2), `security-auditor.md`, `architecture-planner.md`, `codebase-investigator.md`, `verification-runner.md` | Reviewers use read-only tools/commands (`INV-006`); `mainAgent: false` |
 | `.agents/memory/` | Project-owned agent workspace (excluded from npm package & CLI overwrite/uninstall) | `LESSONS.md`, `adr/0001..0005`, `discovery/*.md`, `specs/*.md`, `sprint/*` | Keeps `docs/` 100% exclusive to application/system documentation |
 | `docs/` | System/platform reference documentation (application/system docs namespace) | `docs/agents/*.md` | Relative links verified by `tests/aac.test.mjs` |
@@ -76,6 +76,7 @@
 | Repo Recon Scanner | `.agents/skills/index-project/scripts/scan-repo.mjs` | CLI `--root`, `--json`, `--help` | Detects root + sub-workspaces, `layoutMode` (`single-context` \| `hub-and-spoke`), commands |
 | Spec Validator | `.agents/skills/to-spec/scripts/validate-spec.mjs` | CLI `<spec-path>`, `--help` | Enforces required headings, 100% `REQ`/`NFR`/`SEC` traceability, diagrams & ops sections |
 | Board DAG Validator | `.agents/skills/to-tickets/scripts/validate-board.mjs` | CLI `<sprint-board-path> [--next \| --resume]`, `--help` | Validates the DAG and board/ticket status agreement. `--next` emits the full queue. `--resume` emits counts and up to three candidates. |
+| Handoff Snapshot | `.agents/skills/handoff/scripts/checkpoint.mjs` | CLI `[snapshot-id]`, `--help` | Captures or checks a bounded fingerprint of Git-visible state. Exit `0` current, `1` stale, `2` unavailable. |
 | Diff Quality Auditor | `.agents/skills/implement/scripts/audit-diff.mjs` | CLI `--root`, `--help` | Scans modified/untracked (`-uall`) files for non-echoing secrets, mocks/stubs, test tampering |
 | Test Env Isolator | `tests/aac.test.mjs` | `cleanHookEnv` | Strips `AAC_QUALITY_GATE_RUNNING`/`AAC_SKIP_STOP_TEST` for hermetic `Stop` tests |
 
@@ -106,7 +107,6 @@
 | ID | State Machine | State | Allowed Next States | Forbidden Transitions | Trigger / Guard |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `ST-001` | Ticket Lifecycle | `blocked` → `ready` → `in-progress` → `in-review` → `done` | Sequential transitions only | `ready` with unfinished blocker; `done` without review | `validate-board.mjs`, `/code-review` |
-| `ST-002` | Wave Parallel Execution | `WavePending` → `WaveDispatched` → `WaveIntegrating` → `WaveVerified` | `WaveBlocked` on conflict/failure | Parallel dispatch with overlapping file ownership | `/wave-execute` (`Workspace: "branch"`) |
 
 ---
 

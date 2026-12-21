@@ -26,8 +26,8 @@ Out-of-the-box coding agents often jump straight into code without researching c
 - **Research-First Grounding & Auto-Index**: Initializes a clean `CONTEXT.md` template (never leaking AAC's own index) that automatically triggers `/index-project` (`scan-repo.mjs`) to capture exact installed library versions, commands, config/logging seams, and shared UI/utilities. Before designing or coding new features, schemas, library integrations, security flows, or scaling/perf changes, the agent runs live primary-docs research (`/research`) to validate current best practices, schema/index optimization, maintainability, upgradability, and simplest idiomatic code (KISS).
 - **100% Docs Isolation (`.agents/memory/` vs `docs/`)**: Keeps your repository's `docs/` folder **100% exclusive to application/system documentation** (API docs, guides, runbooks). All project-owned agent artifacts (`LESSONS.md`, `discovery/`, `specs/`, `sprint/`, `domains/`, `adr/`) live cleanly under `.agents/memory/` and are never overwritten or deleted by CLI upgrades or uninstalls.
 - **Scope-based memory**: `/self-learn` retrieves relevant active lessons, records verified project rules and promotes enforceable rules into tests or hooks.
-- **Risk-tiered review**: Tier 0 uses deterministic checks. Tier 1 uses the registered `flash` reviewer. Tier 2 uses the `inherit` reviewer for core, security and architecture in one pass. For Gemini Helium settings and token measurement, see the [Antigravity platform guide](docs/agents/antigravity-platform.md).
-- **Cross-session continuity**: `validate-board.mjs --resume` returns counts and up to three current candidates. `HANDOFF.md` carries the task, ref, evidence, relevant decisions and next action. `--next` retains the full queue for wave scheduling.
+- **Single-agent delivery**: The main agent implements one ticket at a time and reviews the diff in the same context. High-risk changes receive security and architecture review. Independent reviewers are available on request.
+- **Cross-session continuity**: `validate-board.mjs --resume` gives a bounded queue. `/handoff` records decisions, pending work and a Git snapshot so a later session can tell when earlier verification needs to be refreshed.
 - **Multi-Language Coverage & Native Hooks**: Supports **TypeScript/JavaScript**, **Dart/Flutter**, **Go**, **Python**, **Rust**, **JVM**, and **Swift** with cross-platform Node lifecycle hooks (`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`) and non-destructive SHA-256 CLI management.
 
 ---
@@ -111,7 +111,7 @@ your-project/
 ├── .scratch/                 # Gitignored: ephemeral WIP pauses & upgrade backups
 └── .agents/
     ├── rules/                # Managed by AAC CLI (8 scoped rules)
-    ├── skills/               # Managed by AAC CLI (20 on-demand workflow skills)
+    ├── skills/               # Managed by AAC CLI (19 on-demand workflow skills)
     ├── agents/               # Managed by AAC CLI (6 sandboxed subagents)
     ├── hooks.json            # Merged by AAC CLI (preserves custom hooks & toggles)
     ├── git-guard.cjs         # Managed by AAC CLI (branch & destructive command guard)
@@ -154,9 +154,9 @@ flowchart LR
     Res --> DM["/domain-modeling\n(Invariants + ADR)"]
     Res --> CD["/codebase-design\n(KISS + Seams)"]
     Res --> Spec["/to-spec\n(.agents/memory/specs/)"]
-    Spec --> Tickets["/to-tickets\n(SPRINT.md + Wave DAG)"]
-    Tickets --> Impl["/implement or /wave-execute\n(Research -> Reuse -> TDD)"]
-    Impl --> Review["/code-review & /perf-audit\n(Single Multi-Lens Reviewer)"]
+    Spec --> Tickets["/to-tickets\n(SPRINT.md + dependencies)"]
+    Tickets --> Impl["/implement\n(One ticket at a time)"]
+    Impl --> Review["/code-review & /perf-audit\n(Risk-tiered review)"]
     Review --> Learn["/self-learn & /handoff\n(LESSONS.md + HANDOFF.md)"]
     Learn --> PR["/pr"]
 ```
@@ -164,18 +164,18 @@ flowchart LR
 | Category | Skills | Helper Scripts (`--help`) |
 | :--- | :--- | :--- |
 | **Indexing, Research & Design** | `/index-project`, `/research`, `/discover` (pairs with built-in `/grill-me`), `/domain-modeling`, `/codebase-design` | [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) |
-| **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/wave-execute`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--resume`, `--next`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
-| **Review, Learning & Automation** | `/code-review`, `/perf-audit`, `/self-learn`, `/handoff`, `/pr`, `/browsing`, `/office` | [`run-browser.mjs`](.agents/skills/browsing/scripts/run-browser.mjs), [`extract-office.py`](.agents/skills/office/scripts/extract-office.py) |
+| **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--resume`, `--next`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
+| **Review, Learning & Automation** | `/code-review`, `/perf-audit`, `/self-learn`, `/handoff`, `/pr`, `/browsing`, `/office` | [`checkpoint.mjs`](.agents/skills/handoff/scripts/checkpoint.mjs), [`run-browser.mjs`](.agents/skills/browsing/scripts/run-browser.mjs), [`extract-office.py`](.agents/skills/office/scripts/extract-office.py) |
 
 ### 4. Subagents (`.agents/agents/`) & Lifecycle Hooks (`.agents/hooks.json`)
 
-- **Subagents** (`commandExecutionPolicy: sandbox`):
+- **Optional subagents** (`commandExecutionPolicy: sandbox`):
   - `codebase-investigator` (`flash`): Maps tech stacks, shared UI/utilities, execution flows, and callers.
   - `verification-runner` (`flash`): Executes build, typecheck, lint, and test suites and returns compact failure traces.
   - `implementation-reviewer` (`flash`, read-only): Tier 1 review of spec fidelity, reuse, production behavior and test integrity.
   - `adversarial-reviewer` (`inherit`, read-only): Tier 2 review of the core rubric plus security, concurrency and architecture.
-  - `security-auditor` (`inherit`, read-only, opt-in / `> 10`-file PRs): Deep AppSec specialist for explicit audits or massive security-critical PRs.
-  - `architecture-planner` (`inherit`, read-only, opt-in / RFC / `> 10`-file PRs): Deep systems architect for explicit RFC/spec design reviews or massive structural PRs.
+  - `security-auditor` (`inherit`, read-only): Dedicated application security review.
+  - `architecture-planner` (`inherit`, read-only): Dedicated architecture and design review.
 - **Lifecycle Hooks** (cross-platform Node commands; documented threat model in [SECURITY.md](SECURITY.md)):
   - `SessionStart`: Points to unfinished handoffs or boards and flags an unindexed `CONTEXT.md`. Omits routine reminders for indexed workspaces with no unfinished work and for subagent sessions with conversation metadata. Supports legacy resume paths and `AAC_PERSONA=neutral`.
   - `PreToolUse` (`run_command`): Intercepts protected-branch pushes (`main`/`master`/`release/*`/`production`/`staging`), `reset --hard`, `clean -fd`/`-fdx`, and raw `--force` pushes via `.agents/git-guard.cjs` (`AAC_GIT_GUARD_MODE=legacy` fallback; `--force-with-lease` on feature branches allowed).

@@ -65,6 +65,69 @@ function frontmatterValue(frontmatter, key) {
   return match ? match[1].trim().replace(/^"(.*)"$/, '$1') : undefined;
 }
 
+test('Handoff snapshot detects stale verification without reading logs or changing Git state', () => {
+  const script = path.join(repoRoot, '.agents/skills/handoff/scripts/checkpoint.mjs');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-checkpoint-'));
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
+  const write = (file, content) => {
+    const target = path.join(cwd, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
+  };
+  const checkpoint = (...args) => spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8' });
+  const capture = () => {
+    const result = checkpoint();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout.trim(), /^v1:[a-f0-9]{64}$/);
+    return result.stdout.trim();
+  };
+  try {
+    git('init', '-q');
+    assert.equal(checkpoint().status, 2, 'An unborn branch has no verification base');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.test');
+    write('service file.js', 'export const limit = 1;\n');
+    write('.gitignore', '.env\n');
+    git('add', '.');
+    git('commit', '-qm', 'baseline');
+
+    const baseline = capture();
+    write('.scratch/handoff.md', 'Local checkpoint');
+    write('.agents/memory/sprint/HANDOFF.md', 'Sprint checkpoint');
+    write('.env', 'ignored input');
+    assert.equal(checkpoint(baseline).stdout.trim(), 'CURRENT');
+
+    for (const flag of ['assume-unchanged', 'skip-worktree']) {
+      git('update-index', `--${flag}`, 'service file.js');
+      write('service file.js', 'export const limit = 4;\n');
+      assert.equal(checkpoint(baseline).status, 2, `Hidden Git worktree changes (${flag}) must be unavailable`);
+      git('update-index', `--no-${flag}`, 'service file.js');
+      write('service file.js', 'export const limit = 1;\n');
+    }
+
+    write('service file.js', 'export const limit = 2;\n');
+    assert.equal(checkpoint(baseline).status, 1);
+    git('add', 'service file.js');
+    write('service file.js', 'export const limit = 1;\n');
+    assert.equal(checkpoint(baseline).status, 1, 'Index-only change must be detected');
+    const staged = capture();
+    assert.equal(checkpoint(staged).status, 0);
+
+    write('untracked file.bin', Buffer.from([0, 1, 2]));
+    assert.equal(checkpoint(staged).status, 1);
+    const untracked = capture();
+    write('untracked file.bin', Buffer.from([0, 1, 3]));
+    assert.equal(checkpoint(untracked).status, 1, 'Equal-size binary edits must be detected');
+    write('untracked file.bin', Buffer.alloc(8 * 1024 * 1024 + 1));
+    const overBudget = checkpoint();
+    assert.equal(overBudget.status, 2);
+    assert.match(overBudget.stderr, /UNAVAILABLE/);
+    assert.doesNotMatch(overBudget.stderr, /untracked file\.bin/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict backup, malformed hooks, dry-run, and uninstall', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cli-test-'));
   try {
@@ -81,7 +144,8 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.doesNotMatch(installedContext, /@rafaelghif\/aac-core/, 'init must never leak AAC repo CONTEXT.md into target repos');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'memory')), false, 'init must not copy AAC repo .agents/memory into target repos');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', '.aac-manifest.json')), true);
-    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'wave-execute', 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'wave-execute', 'SKILL.md')), false);
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'handoff', 'scripts', 'checkpoint.mjs')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'perf-audit', 'SKILL.md')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'agents', 'security-auditor.md')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'agents', 'architecture-planner.md')), true);
@@ -119,6 +183,11 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
 
     // 4. Non-destructive upgrade preserves user-modified AGENTS.md & rule, writes .aac-new, prunes unmodified deprecated files, and merges hooks
     const legacyManifest = JSON.parse(fs.readFileSync(path.join(tmpDir, '.agents', '.aac-manifest.json'), 'utf8'));
+    const legacyWave = '.agents/skills/wave-execute/SKILL.md';
+    const legacyWavePath = path.join(tmpDir, legacyWave);
+    fs.mkdirSync(path.dirname(legacyWavePath), { recursive: true });
+    fs.writeFileSync(legacyWavePath, '# Previous wave workflow\n');
+    legacyManifest.files[legacyWave] = crypto.createHash('sha256').update(fs.readFileSync(legacyWavePath)).digest('hex');
     const deprecatedUnmodified = path.join(tmpDir, '.agents', 'rules', 'caveman.md');
     const deprecatedContent = '# Deprecated rule\n';
     fs.writeFileSync(deprecatedUnmodified, deprecatedContent);
@@ -129,6 +198,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     fs.writeFileSync(path.join(tmpDir, '.agents', '.aac-manifest.json'), JSON.stringify(legacyManifest, null, 2));
 
     execFileSync(process.execPath, [cliPath, 'upgrade', '--target', tmpDir], { encoding: 'utf8' });
+    assert.equal(fs.existsSync(legacyWavePath), false, 'Upgrade must remove the unmodified legacy wave skill');
     assert.equal(fs.existsSync(deprecatedUnmodified), false, 'Unmodified deprecated managed file must be pruned on upgrade');
     assert.equal(fs.existsSync(deprecatedModified), true, 'User-modified deprecated file must be preserved on upgrade');
     assert.match(fs.readFileSync(agentsPath, 'utf8'), /Custom User Constitution Line/);
@@ -770,7 +840,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     assert.ok(fs.statSync(path.join(rulesDir, file)).size < 24000, `Rule ${file} exceeds the Antigravity 24 KB per-file limit`);
   }
 
-  // AGENTS.md must stay lean (< 4,500 B) so always-on context overhead stays minimal
+  // AGENTS.md must stay lean so always-on context overhead stays minimal
   // and must index every shipped rule without phantom references.
   const agentsPath = path.join(repoRoot, 'AGENTS.md');
   const agentsSize = fs.statSync(agentsPath).size;
@@ -793,7 +863,8 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   assert.match(agentsContent, /Config & Structured Logging/i);
   assert.match(agentsContent, /zero mock stores/i);
   assert.match(agentsContent, /Deterministic First & Zero Test Tampering/i);
-  assert.match(agentsContent, /Risk-Tiered Review \(Max 1 Review Subagent/i);
+  assert.match(agentsContent, /Single-agent delivery/i);
+  assert.match(agentsContent, /read-only reviewer only when explicitly requested/i);
   assert.match(agentsContent, /Explicit Stop Conditions & Circuit Breaker/i);
   assert.match(agentsContent, /Read ONLY/i);
 
@@ -828,7 +899,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const skillDirs = fs.readdirSync(skillsDir);
   assert.deepEqual(
     skillDirs.sort(),
-    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets', 'wave-execute'],
+    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets'],
     'Skill set drifted from the documented catalog',
   );
   assert.equal(skillDirs.includes('grill-me'), false, 'Custom skill must not collide with built-in /grill-me slash command');
@@ -972,7 +1043,7 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   const sprintTemplate = read(`${skillsRoot}/to-tickets/resources/sprint-board-template.md`);
   assert.match(sprintTemplate, /\.agents\/memory\/sprint\/HANDOFF\.md/);
   assert.match(sprintTemplate, /Traceability Matrix/);
-  assert.match(sprintTemplate, /Wave Exit Gate/);
+  assert.match(sprintTemplate, /Completion Gate/);
 
   // domain-modeling & codebase-design: 4-bundle depth + multi-language support.
   const domainModeling = read(`${skillsRoot}/domain-modeling/SKILL.md`);
@@ -982,16 +1053,15 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(codebaseDesign, /Pre-Code Performance & Resource Audit/);
   assert.match(codebaseDesign, /Configurability & Logging Seam/);
 
-  // implement, research, tdd, handoff, and code-review enforce research-first grounding, ambiguity stop, single-subagent multi-lens review, stop conditions, and compact Read ONLY handover.
+  // Workflow contracts preserve research, ambiguity handling and scoped, risk-tiered review.
   const implement = read(`${skillsRoot}/implement/SKILL.md`);
   assert.match(implement, /ask_question/);
   assert.match(implement, /Phase 1: Research-First Grounding, Reuse & Simple Design/);
   assert.match(implement, /Research-First Gate/);
-  assert.match(implement, /Phase 3: Verification, Single-Subagent Review, Learning & Handover/);
+  assert.match(implement, /Phase 3: Verification, Review, Learning & Handover/);
   assert.match(implement, /audit-diff\.mjs/);
-  assert.match(implement, /Tier 0/);
-  assert.match(implement, /Tier 1/);
-  assert.match(implement, /Tier 2/);
+  assert.match(implement, /Apply `\/code-review` to the diff in this session/);
+  assert.doesNotMatch(implement, /invoke_subagent|wave-execute/);
   const researchSkill = read(`${skillsRoot}/research/SKILL.md`);
   assert.match(researchSkill, /Simplicity \(KISS\)/);
   assert.match(researchSkill, /Schema & Data Access/);
@@ -1000,13 +1070,14 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(read(`${skillsRoot}/handoff/SKILL.md`), /\.agents\/memory\/sprint\/HANDOFF\.md/);
   const codeReview = read(`${skillsRoot}/code-review/SKILL.md`);
   assert.match(codeReview, /review-rubric\.md/);
-  assert.match(codeReview, /Max 1 Review Subagent/i);
-  assert.match(codeReview, /Multi-Lens Audit/i);
-  assert.match(codeReview, /Tier 1[^\n]*`implementation-reviewer`/);
-  assert.match(codeReview, /Tier 2[^\n]*`adversarial-reviewer`/);
+  assert.match(codeReview, /Review the diff in the current session/);
+  assert.match(codeReview, /Tier 2[^\n]*both security and architecture lenses/);
+  assert.match(codeReview, /If explicitly asked for independent review, use at most one read-only reviewer/);
+  assert.match(codeReview, /Tier 0[^\n]*required checks passed/);
+  assert.match(codeReview, /Tier 1[^\n]*core rubric/);
   assert.match(codeReview, /Stop & loop control/i);
 
-  // Enterprise diagrams, ops/rollout/API contracts, perf-audit, wave-execute, and multi-tracker docs
+  // Enterprise diagrams, ops/rollout/API contracts, perf-audit, and multi-tracker docs
   assert.match(specTemplate, /C4Container|C4Context/);
   assert.match(specTemplate, /erDiagram/);
   assert.match(specTemplate, /sequenceDiagram/);
@@ -1018,9 +1089,6 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(domainModeling, /stateDiagram-v2/);
   assert.match(domainModeling, /erDiagram/);
   assert.match(codebaseDesign, /C4Container|sequenceDiagram/);
-  assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /Workspace:\s*"branch"/);
-  assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /Blackboard/i);
-  assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /Critic Loop/i);
   assert.match(read(`${skillsRoot}/perf-audit/SKILL.md`), /EXPLAIN ANALYZE/);
   assert.match(ticketTemplate, /Exact File Touchpoints/i);
   assert.match(ticketTemplate, /Data, Schema & Error Matrix/i);
@@ -1028,7 +1096,7 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   const handoffTemplate = read(`${skillsRoot}/handoff/resources/handoff-template.md`);
   assert.match(handoffTemplate, /Environment & Toolchain Preconditions/i);
   assert.match(handoffTemplate, /Git Working Tree Snapshot/i);
-  assert.match(handoffTemplate, /Unblocked Ready Queue/i);
+  assert.match(handoffTemplate, /Active Constraints & Decisions/i);
   assert.match(handoffTemplate, /Next-Session Read Budget/i);
   assert.match(handoffTemplate, /Read ONLY/i);
   assert.match(implement, /in-progress/i);

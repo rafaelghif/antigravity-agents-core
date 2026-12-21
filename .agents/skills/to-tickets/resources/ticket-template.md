@@ -1,6 +1,6 @@
 # Ticket #<NN>: <Outcome-Oriented Title>
 
-- **Wave**: `Wave <W>` | **Size**: `S` \| `M` | **Risk Tier**: `Tier 0` \| `Tier 1` \| `Tier 2` | **Quality Tier**: `production`
+- **Size**: `S` \| `M` | **Risk Tier**: `Tier 0` \| `Tier 1` \| `Tier 2` | **Quality Tier**: `production`
 - **Status**: `ready` \| `in-progress` \| `in-review` \| `done` \| `blocked`
 - **Blocked by**: `None` (or `#<MM>`) | **Unblocks**: `None` (or `#<KK>`)
 - **Spec / DDR**: `.agents/memory/specs/<feature-slug>.md`, `.agents/memory/discovery/<feature-slug>.md`

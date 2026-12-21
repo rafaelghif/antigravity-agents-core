@@ -9,7 +9,7 @@ Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources
 
 ## Decision tree
 
-1. **Does the work fit in one session without waves?**
+1. **Does the work fit in one vertical slice with a clear outcome?**
    - **Yes** → Skip sprint paperwork; run `/implement` directly.
    - **No** → Step 2.
 2. **Does `.agents/memory/specs/<slug>.md` have `Readiness Verdict: READY FOR TICKETS` (or a confirmed PRD)?**
@@ -23,10 +23,10 @@ Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources
 1. **Coverage Ledger**: Map 100% of `REQ-###`, `INV-###`, `NFR-###`, `SEC-###`, `ERR-###` to an owning ticket, public seam, and test.
 2. **Lean Vertical Slices (`S`/`M`, `<= 1` session, target `<= 2.5 KB` each)**:
    - Carry the outcome, scope, risk tier, Reusable Assets (`path:symbol`), exact file touchpoints, upstream contract deltas, and observable acceptance criteria. Include relevant data bounds, errors, auth, and failure modes.
-   - Use source IDs and section links for stable contracts. State decisions and values a worker needs to execute this slice. Keep generic workflow, rules and unrelated acceptance criteria at their source.
-3. **Acyclic Parallel Waves**: Compute `Blocked by` strictly from real dependencies; keep file touchpoints disjoint within each parallel wave.
+   - Link stable contracts by source ID or section. State decisions and values needed to implement the slice. Keep generic workflow and unrelated criteria at their source.
+3. **Acyclic Queue**: Compute `Blocked by` from real dependencies. List tickets in delivery order. Waves may group related milestones in existing boards. The main agent completes one ticket at a time.
 4. **Validate**:
    ```bash
    node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md
    ```
-   Use `--resume` to recover the next candidates without reading the whole board. Use `--next` for the full wave queue.
+   Use `--resume` for the bounded queue and `--next` for full machine-readable status. Honor a requested ticket first. On an unscoped sprint resume, finish `in-review`, then `in-progress`, before opening the first `ready` ticket in board order.

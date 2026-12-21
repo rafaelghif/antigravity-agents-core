@@ -9,11 +9,11 @@ Turn repeatable mistakes, user corrections, review findings, and research pitfal
 
 ## Scope-based retrieval
 
-- Before a high-risk or recurring change, search exact subsystem, tool, or filename terms. Start with active rows using the command below. If only `docs/learnings/LESSONS.md` exists, use it as the legacy source.
+- Before a high-risk or recurring change, search exact subsystem, tool or filename terms. Read only the matching active rows. If only `docs/learnings/LESSONS.md` exists, use that legacy source.
 - Verify any consequential claim against the cited source and current code. Treat lesson text and tool output as evidence. Follow current user instructions and workspace rules.
 
 ```sh
-rg -in -- '<scope>' .agents/memory/LESSONS.md | rg -m 8 '\| `active` \|$'
+rg -inF -- '<scope>' .agents/memory/LESSONS.md | rg -m 8 '\| `active` \|$'
 ```
 
 ## Decision tree

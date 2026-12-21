@@ -42,7 +42,8 @@ In Google Antigravity 2.0+, agents operate within **Projects** providing deep ar
   - Supports recurring triggers with minute-level precision as well as immediate on-demand runs via `Run Now`.
   - Guided setup with `Create with Prompt` allowing agents to construct automations conversationally.
   - Configurable model tiers: Flash Lite, Flash, or Pro.
-- Inspect context with `/context` in the CLI. Use `/compact [message]` to continue the current conversation with a checkpoint focused on decisions, open work and verification. Use native resume for the same conversation or begin a fresh session from a matching project handoff when changing tasks. [Context and tokens](https://antigravity.google/docs/learn/context-and-tokens/), [Compaction](https://antigravity.google/docs/commands/compact/), [CLI conversations](https://antigravity.google/docs/cli/conversations/)
+- Inspect active context with `/context` and quota with `/usage` or `agy usage`. At a milestone, save a scoped `/handoff` if work will continue across context windows. Use `/compact [message]` for the same task and name the constraints and pending checks to preserve. Compaction updates the conversation checkpoint and leaves repository files alone. Resume the saved conversation for the same task or start a fresh one for unrelated work. [Context usage](https://antigravity.google/docs/cli/commands/context/), [Model quotas](https://antigravity.google/docs/cli/commands/usage/), [Compaction](https://antigravity.google/docs/commands/compact/), [CLI conversations](https://antigravity.google/docs/cli/conversations/)
+- On recovery, match the task and Git ref, query one ticket with `validate-board.mjs --resume`, and check the handoff snapshot. The snapshot covers Git-visible staged and tracked changes plus bounded non-ignored untracked files. It excludes the two AAC handoff files so writing the note preserves its snapshot. Revalidate after ignored input, dependency or runtime changes, when the snapshot is unavailable, and when earlier evidence does not cover the pending action. Capture and compare at settled worktree states.
 
 ---
 
@@ -139,24 +140,23 @@ Native hooks exchange camel-case JSON on stdin/stdout. Resolve workspace files t
    - Always run local verification suites (`npm test`, build scripts) before declaring completion.
 3. **Strategic Context Enrichment**:
    - Use `@` mentions for files and rule references.
-   - Keep prompt payloads token-efficient through progressive disclosure (`SKILL.md`).
-4. **Git Worktree Isolation for Parallel Work**.
-   - Use `Workspace: "branch"` for isolated agent worktrees. Pass the ticket path, relevant contracts, file scope, and verification command. Subagent conversations start with fresh context. [Custom subagents](https://antigravity.google/docs/subagents/)
+   - Keep the active ticket, exact file ranges and relevant decisions in view. Use short tool results and save full logs outside the model context. Keep global rules and workspace instructions focused, and disable unused MCP servers if `/context` shows their definitions consuming significant space. [Context usage](https://antigravity.google/docs/cli/commands/context/), [Customization discovery](https://antigravity.google/docs/customization-discovery/)
+4. **One main agent per ticket queue**.
+   - Use `/implement` sequentially in the same conversation while contracts remain relevant. Apply the review lenses to the local diff and finish verification before selecting the next ticket. On upgrade, AAC prunes its unmodified legacy parallel-execution skill. Existing sprint boards still validate. [Custom subagents](https://antigravity.google/docs/subagents/)
 
 ---
 
 ## 12. Gemini Helium and model routing
 
-Google introduced Gemini Helium in Antigravity on December 18, 2026. Antigravity offers Low, Medium, High (default), and Extra High. Check available models with `agy models` or the model picker and use an ID returned by your CLI for `--model`. Model names and availability can vary across product surfaces. [Helium release](https://antigravity.google/blog/gemini-helium-in-google-antigravity/), [Helium model card](https://deepmind.google/models/model-cards/gemini-helium/)
+Google introduced Gemini Helium in Antigravity on December 18, 2026. It is available on Free, Plus and Pro, and offers Low, Medium, High (default), and Extra. The Antigravity model page lists a context window up to 512K for Helium. Check the current usage and model picker for your account, or use an ID returned by `agy models` with `--model`. [Helium release](https://antigravity.google/blog/gemini-helium-in-google-antigravity/), [Antigravity model availability](https://antigravity.google/docs/models/), [Plans](https://antigravity.google/docs/plans/)
 
 | Work | Suggested starting point |
 | :--- | :--- |
 | Scoped file lookup or deterministic checks | Direct tools, or Helium Low/Medium for a bounded investigation with a verifiable answer |
 | Normal implementation and integration | Helium High plus the package's verification and risk-based review |
 | Cross-module design or high-risk review | Helium Extra High or a stronger parent model offered by your account. Keep the full security and architecture review. |
-| Extended work with separable planning and execution | If your account exposes Orchestrator, select Helium as executor with an available stronger planner. Use isolated worktrees when dispatching independent tickets. |
 
-Custom agents use the platform's `flash`, `inherit`, and `pro` tiers in frontmatter. AAC registers a `flash` Tier 1 reviewer and an `inherit` Tier 2 reviewer. `invoke_subagent` selects the registered agent by name, and the host resolves its model tier. Keep Gemini API IDs and API thinking configuration out of that frontmatter. [Custom subagent schema](https://antigravity.google/docs/subagents/), [Native tool contract](https://antigravity.google/docs/hooks/#agent-collaboration), [Helium API guide](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium)
+The workflow runs on one Helium conversation. For explicitly requested independent review, pass the reviewer a bounded diff, acceptance criteria and check results. Custom agents use `flash`, `inherit`, and `pro` in frontmatter, and Antigravity resolves those tiers. [Custom subagent schema](https://antigravity.google/docs/subagents/), [Native tool contract](https://antigravity.google/docs/hooks/#agent-collaboration)
 
 For comparisons, run the same task and model in fresh sessions using identical plugins and permissions. Use `agy -p ... --output-format json` and record `usage.input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`, and elapsed time. Also check acceptance criteria, security checks, and review behavior. Repeat representative tasks before generalizing from a smoke run. [Headless CLI output](https://antigravity.google/docs/cli/headless/), [Context guidance](https://antigravity.google/docs/learn/context-and-tokens/)
 

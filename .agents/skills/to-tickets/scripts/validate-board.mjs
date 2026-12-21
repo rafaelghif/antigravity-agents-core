@@ -14,7 +14,7 @@ Usage:
   node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path> [--next | --resume]
 
 Options:
-  --next    Validate DAG and emit the full queue as JSON for wave scheduling
+  --next    Validate DAG and emit the full queue as JSON
   --resume  Validate DAG and emit counts and up to three next candidates as JSON
 
 Checks:
@@ -58,7 +58,7 @@ for (let i = 0; i < lines.length; i++) {
     const row = cells(lines[i]);
     const links = [...(row[ticketColumn] || '').matchAll(ticketLink)];
     if (links.length !== 1) {
-      errors.push(`Execution Waves table line ${i + 1} must link exactly one ticket.`);
+      errors.push(`Ticket table line ${i + 1} must link exactly one ticket.`);
       continue;
     }
     const [, id, rel] = links[0];
@@ -70,7 +70,7 @@ if (!hasExecutionTable) {
   for (const [, id, rel] of board.matchAll(ticketLink)) ticketRefs.push({ id, rel });
 }
 if (!ticketRefs.length) {
-  errors.push('No ticket links found in SPRINT.md Execution Waves table.');
+  errors.push('No ticket links found in SPRINT.md.');
 }
 
 const edges = new Map();
@@ -173,7 +173,9 @@ if (/Board Status\*\*:\s*`?DONE\b/i.test(board) && [...ticketStatuses.values()].
 
 if (errors.length) {
   console.error(`FAIL (${errors.length} issue(s)) in ${boardPath}:`);
-  for (const e of errors) console.error(`- ${e}`);
+  const shown = emitResume ? errors.slice(0, 8) : errors;
+  for (const error of shown) console.error(`- ${error}`);
+  if (shown.length < errors.length) console.error('Run without --resume for the full diagnostics.');
   process.exit(1);
 }
 
