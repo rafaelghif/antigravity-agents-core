@@ -7,7 +7,7 @@
 **A project-level engineering workflow for Google Antigravity, from the first requirement to a verified handoff.**
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.6.0-blue.svg?style=flat-square" alt="Version 6.6.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.6.1-blue.svg?style=flat-square" alt="Version 6.6.1" /></a>
   <a href="https://antigravity.google/docs"><img src="https://img.shields.io/badge/platform-Google_Antigravity-6366f1.svg?style=flat-square" alt="Platform: Google Antigravity" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/badge/npm-@rafaelghif%2Faac--core-cb3837.svg?style=flat-square" alt="npm package" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg?style=flat-square" alt="License: MIT" /></a>
@@ -17,12 +17,12 @@
 
 ---
 
-## Install AAC 6.6.0
+## Install AAC 6.6.1
 
 From the project you open in Antigravity, run this command with a current patch release of Node.js 22 or later on `PATH`. Git is required for workspace snapshots and diff checks.
 
 ```bash
-npx @rafaelghif/aac-core@6.6.0 init
+npx @rafaelghif/aac-core@6.6.1 init
 ```
 
 Open the project in Antigravity and run `/index-project` to record its stack, entry points, and verification commands. Use `/implement` for a clear change, or start with `/discover` when an open decision affects behavior.
@@ -34,15 +34,15 @@ Open the project in Antigravity and run `/index-project` to record its stack, en
 - **Run local checks.** Native Antigravity hooks flag suspect edits, check supported JavaScript and JSON syntax, and run applicable workspace checks under one deadline. Your own test and CI suites remain the source of release verification.
 - **Keep project knowledge with the project.** AAC initializes a clean `CONTEXT.md` and stores agent memory separately under `.agents/memory/`. The CLI preserves project memory and puts conflicts with locally edited managed files in `*.aac-new`.
 
-The default workflow runs in a single Antigravity session and can be used with Gemini Helium on Free, Plus, or Pro, subject to your plan limits. [Platform guide](docs/agents/antigravity-platform.md) · [What changed in 6.6.0](CHANGELOG.md#660---2026-12-21)
+The default workflow runs in a single Antigravity session and can be used with Gemini Helium on Free, Plus, or Pro, subject to your plan limits. [Platform guide](docs/agents/antigravity-platform.md) · [What changed in 6.6.1](CHANGELOG.md#661---2026-12-21)
 
 ## Upgrade or install elsewhere
 
 ```bash
-npx @rafaelghif/aac-core@6.6.0 init --target /path/to/project
-npx @rafaelghif/aac-core@6.6.0 upgrade --dry-run
-npx @rafaelghif/aac-core@6.6.0 upgrade
-npx @rafaelghif/aac-core@6.6.0 uninstall
+npx @rafaelghif/aac-core@6.6.1 init --target /path/to/project
+npx @rafaelghif/aac-core@6.6.1 upgrade --dry-run
+npx @rafaelghif/aac-core@6.6.1 upgrade
+npx @rafaelghif/aac-core@6.6.1 uninstall
 ```
 
 Use `upgrade --force` to replace modified managed files after reviewing the dry run. Upgrade backups are under `.scratch/backups/`. Existing Wave boards can still be opened with the deprecated `/wave-execute` command, which runs their tickets sequentially.
@@ -57,23 +57,23 @@ Configure the scope in your user `.npmrc` and set `GITHUB_TOKEN` to a classic Gi
 ```
 
 ```bash
-npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.6.0 init
+npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.6.1 init
 ```
 
 ### Bash and PowerShell from the release tag
 
-Download and inspect the installer before running it. Both scripts delegate workspace changes to the same CLI as the npm package and default to the `v6.6.0` archive outside a checkout.
+Download and inspect the installer before running it. Both scripts delegate workspace changes to the same CLI as the npm package and default to the `v6.6.1` archive outside a checkout.
 
 ```bash
 # Linux / macOS (download, inspect, then run)
-curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.0/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.1/install.sh
 less install.sh
 bash install.sh
 ```
 
 ```powershell
 # Windows PowerShell (download, inspect, then run)
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.1/install.ps1 -OutFile install.ps1
 notepad install.ps1
 powershell -NoProfile -File .\install.ps1
 ```
@@ -83,7 +83,7 @@ powershell -NoProfile -File .\install.ps1
 > Supported on **Antigravity App only**. Requires `--project-id <id>`, writes `~/.gemini/config/config.json`, and consumes AI credits when scheduled runs execute.
 
 ```bash
-npx @rafaelghif/aac-core@6.6.0 init --with-sidecar --project-id "<your-antigravity-project-id>"
+npx @rafaelghif/aac-core@6.6.1 init --with-sidecar --project-id "<your-antigravity-project-id>"
 ```
 
 ---
@@ -184,7 +184,7 @@ npm run pack:check  # Verify npm tarball contents (excludes .agents/memory/)
 
 ### Publishing a release
 
-Publish the GitHub Release for tag `v6.6.0` on the commit where `package.json` declares `6.6.0`. The workflow verifies the code before publishing `@rafaelghif/aac-core@6.6.0` to npm and GitHub Packages. To retry, dispatch [Verify & Publish Packages](.github/workflows/publish-package.yml) on the same tag.
+Publish the GitHub Release for tag `v6.6.1` on the commit where `package.json` declares `6.6.1`. The workflow verifies the code before publishing `@rafaelghif/aac-core@6.6.1` to npm and GitHub Packages. To retry, dispatch [Verify & Publish Packages](.github/workflows/publish-package.yml) on the same tag.
 
 npm requires a Trusted Publisher tied to `publish-package.yml` with direct publishing enabled, or the repository's configured `NPM_TOKEN` with publishing access. GitHub Packages requires the repository token to have write access to the package, or the configured `GH_PAT`. The version-pinned install commands resolve after their respective registry jobs succeed. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) · [GitHub Packages publishing](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 

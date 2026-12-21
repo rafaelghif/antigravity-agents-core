@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.6.1] - 2026-12-21
+
+### Fixed
+
+- Emit valid Antigravity `Stop` JSON through both Windows and POSIX shells.
+- Resolve scoped Git changes using native filesystem paths and Git's worktree prefix, including on Windows.
+
 ## [6.6.0] - 2026-12-21
+
+GitHub source release only. Windows CI blocked package publication. Install `6.6.1` for the corrected package.
 
 ### Added
 
@@ -481,7 +490,8 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
 - **Comprehensive Antigravity Settings Sanitizer**: Implemented `sanitize_antigravity_settings` in `scripts/health_check.py`.
 - **Consumer Workspace Validation Scope**: Scoped global CLI settings validation in `scripts/validate.py` to framework development runs only.
 
-[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.0...HEAD
+[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.1...HEAD
+[6.6.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.0...v6.6.1
 [6.6.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.5.0...v6.6.0
 [6.5.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.3.0...v6.4.0

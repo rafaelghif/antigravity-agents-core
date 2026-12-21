@@ -36,20 +36,26 @@ function isExempt(file) {
 
 let diffFiles;
 let repoRoot;
+let step = 'resolve the Git repository';
 try {
   const git = (cwd, ...args) => execFileSync('git', ['--literal-pathspecs', ...args], {
     cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, killSignal: 'SIGKILL', maxBuffer: maxFileBytes,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
   });
-  repoRoot = fs.realpathSync(git(rootDir, 'rev-parse', '--show-toplevel').toString().replace(/\r?\n$/, ''));
-  const scope = path.relative(repoRoot, fs.realpathSync(rootDir)).split(path.sep).join('/') || '.';
-  const raw = git(repoRoot, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', scope);
+  const directory = fs.realpathSync.native(rootDir);
+  const prefix = git(directory, 'rev-parse', '--show-prefix').toString().replace(/\r?\n$/, '');
+  // Git emits root-relative paths in porcelain output, even with a scoped working directory.
+  repoRoot = path.resolve(directory, ...prefix.split('/').filter(Boolean).map(() => '..'));
+  step = 'read the scoped Git status';
+  const raw = git(directory, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', '.');
   const status = raw.toString('utf8');
   if (!raw.equals(Buffer.from(status))) throw new Error('Unsupported path encoding');
   diffFiles = status.split('\0').slice(0, -1).map((entry) => entry.slice(3));
   if (diffFiles.length > 4096) throw new Error('Changed-file limit');
-} catch {
-  console.error('FAIL: Unable to inspect Git changes within the audit budget.');
+} catch (error) {
+  const detail = Number.isInteger(error.status) ? ` (exit ${error.status})`
+    : /^[A-Z_]+$/.test(error.code ?? '') ? ` (${error.code})` : '';
+  console.error(`FAIL: Unable to ${step} within the audit budget${detail}.`);
   process.exit(1);
 }
 
@@ -82,8 +88,8 @@ for (const rel of diffFiles) {
   try {
     const info = fs.lstatSync(full, { throwIfNoEntry: false });
     if (!info) continue;
-    const parent = fs.realpathSync(path.dirname(full));
-    if (parent !== path.dirname(full) || !info.isFile()) throw new Error('Unsupported file');
+    const parent = fs.realpathSync.native(path.dirname(full));
+    if (path.relative(parent, path.dirname(full)) !== '' || !info.isFile()) throw new Error('Unsupported file');
     const bytes = readBounded(full, Math.min(remaining, maxFileBytes));
     remaining -= bytes.length;
     content = bytes.toString('utf8');

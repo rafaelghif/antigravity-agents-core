@@ -1,12 +1,12 @@
 # Project Context, Codebase Index & Domain Map
 
-> **Living Codebase Index** for `@rafaelghif/aac-core@6.6.0`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
+> **Living Codebase Index** for `@rafaelghif/aac-core@6.6.1`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
 
 ---
 
 ## 1. Stack, Tooling & Exact Verification Commands
 
-- **Primary Purpose**: `@rafaelghif/aac-core` v6.6.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (19 workflow skills, one legacy compatibility skill, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
+- **Primary Purpose**: `@rafaelghif/aac-core` v6.6.1 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (19 workflow skills, one legacy compatibility skill, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
 - **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`), Python 3 (`.agents/skills/office/scripts/extract-office.py`). CI resolves patched Node 22 across platforms and also verifies Node 24 on Linux.
 - **Frameworks & Core Libraries**: Zero third-party runtime npm dependencies (`node:test`, `node:assert/strict`, `node:fs`, `node:path`, `node:crypto`, `node:child_process`, `node:os`, `node:url`).
 - **UI Kit, Styling & Icon Library**: `N/A — CLI and markdown/hook governance package with no UI layer`.
@@ -25,7 +25,7 @@
 - **Configuration Entry Point**: `bin/cli.mjs` CLI flags (`--target`, `--force`, `--dry-run`, `--with-sidecar`, `--project-id`) and environment variables read at runtime in hooks/CLI/installers.
 - **Required Env / Build Variables** (names only, never values):
   - `AAC_PROJECT_ID` (required only when `--with-sidecar` is enabled; `bin/cli.mjs:17,113`)
-  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v6.6.0`)
+  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v6.6.1`)
   - `AAC_PERSONA` (optional `neutral` persona toggle in `.agents/hooks.json:7`)
   - `AAC_GIT_GUARD_MODE` (`strict` default | `legacy` fallback in `.agents/git-guard.cjs:6`)
   - `AAC_STOP_TEST_TIMEOUT_MS` (one shared deadline, integer milliseconds, default `60000`, minimum configured value `5000`, capped at `110000` in `.agents/stop-quality.cjs`)
@@ -98,7 +98,7 @@
 | `INV-002` | User-Edit & `CONTEXT.md` Preservation | `upgrade` must never overwrite user-modified managed files (writes `*.aac-new` instead) and `init`/`upgrade`/`uninstall` must never overwrite/delete `CONTEXT.md` without `--force`. | `bin/cli.mjs` |
 | `INV-003` | Fail-Closed Guardrail Parsing | Malformed stdin in `PreToolUse` hooks or malformed `.aac-manifest.json` / `hooks.json` must abort or return `decision: "ask"`, never silently `allow` or overwrite. | `bin/cli.mjs`, `.agents/hooks.json`, `.agents/git-guard.cjs` |
 | `INV-004` | Constitution & Rule Size Ceiling | `AGENTS.md` must stay `< 3,500` bytes and every rule file `< 24,000` bytes. | `tests/aac.test.mjs` |
-| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, and `SECURITY.md` must reference `6.6.0`. | `tests/aac.test.mjs` |
+| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, and `SECURITY.md` must reference `6.6.1`. | `tests/aac.test.mjs` |
 | `INV-006` | Reviewer Separation of Duty | `implementation-reviewer`, `adversarial-reviewer`, `security-auditor`, and `architecture-planner` must exclude `write_file` and `edit_file` from frontmatter `tools`. | `.agents/agents/*.md`, `tests/aac.test.mjs` |
 | `INV-007` | Secret Non-Echoing Redaction | Secret scanners (`production-no-mock-guard`, `audit-diff.mjs`) report `file:line` + rule category only, never echoing raw secret substrings. | `.agents/hooks.json`, `audit-diff.mjs` |
 | `INV-008` | Monorepo Scan Boundedness | Workspace discovery skips `IGNORE_DIRS` and caps depth (`<= 5`) and workspace count (`<= 100`). | `scan-repo.mjs`, `.agents/hooks.json` |

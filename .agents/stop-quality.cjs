@@ -51,7 +51,7 @@ function buildPlan(repoRoot, scope, git, options) {
     }
     // Git reports submodules as directories and symlinks as entries. Neither is safe to fingerprint by following it.
     const info = fs.lstatSync(absolute, { throwIfNoEntry: false });
-    if (info && fs.realpathSync(path.dirname(absolute)) !== path.dirname(absolute)) {
+    if (info && path.relative(fs.realpathSync.native(path.dirname(absolute)), path.dirname(absolute)) !== '') {
       throw new Error('Changed path parent is a symbolic link');
     }
     if (!/\.md$/i.test(file)) {
@@ -195,8 +195,8 @@ module.exports = async function checkStop(payload) {
     };
     const top = git('rev-parse', '--show-toplevel', { allowMissing: 128 }).toString().replace(/\r?\n$/, '');
     if (!top) continue;
-    root = fs.realpathSync(top);
-    const scope = fs.realpathSync(workspace);
+    root = fs.realpathSync.native(top);
+    const scope = fs.realpathSync.native(workspace);
     if (checked.has(scope)) continue;
     checked.add(scope);
     const plan = buildPlan(root, scope, git, options);
