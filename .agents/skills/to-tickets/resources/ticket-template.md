@@ -2,7 +2,8 @@
 
 - **Size**: `S` \| `M` | **Risk Tier**: `Tier 0` \| `Tier 1` \| `Tier 2` | **Quality Tier**: `production`
 - **Status**: `ready` \| `in-progress` \| `in-review` \| `done` \| `blocked`
-- **Blocked by**: `None` (or `#<MM>`) | **Unblocks**: `None` (or `#<KK>`)
+- **Blocked by**: `None` (or comma-separated ticket IDs)
+- **External blocker**: <owner and condition to resume, omit when absent>
 - **Spec / DDR**: `.agents/memory/specs/<feature-slug>.md`, `.agents/memory/discovery/<feature-slug>.md`
 - **Source Requirements**: `REQ-###`, `NFR-###` | **Source Decisions**: `DEC-###` | **Traceability**: `INV-###`, `SEC-###`, `ERR-###`
 

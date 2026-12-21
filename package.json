@@ -1,7 +1,7 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "6.5.0",
-  "description": "LLM-native engineering rules, multi-language skills, sandboxed subagents, and lifecycle hooks for Google Antigravity",
+  "version": "6.6.0",
+  "description": "Research, ticket delivery, verified handoffs, and local quality gates for Google Antigravity",
   "publishConfig": {
     "access": "public"
   },

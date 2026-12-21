@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '6.5.0';
+const VERSION = '6.6.0';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 
@@ -44,12 +44,24 @@ function atomicWrite(filePath, content) {
   if (dryRun) return;
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, content);
-  fs.renameSync(tmp, filePath);
+  const fd = fs.openSync(tmp, 'wx');
+  try {
+    try {
+      fs.writeFileSync(fd, content);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, filePath);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 const MANAGED_PREFIXES = ['.agents/rules/', '.agents/skills/', '.agents/agents/', '.agents/sidecars/'];
-const MANAGED_FILES = new Set(['AGENTS.md', '.agents/mcp_config.example.json', '.agents/mcp.env.example', '.agents/git-guard.cjs']);
+const MANAGED_FILES = new Set([
+  'AGENTS.md', '.agents/mcp_config.example.json', '.agents/mcp.env.example',
+  '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
+]);
 
 // The manifest is user-writable and therefore untrusted: only AAC-managed paths inside the target
 // repository may be deleted. Anything else (absolute paths, `..` escapes, repo source files) is skipped.
@@ -104,8 +116,10 @@ function mergeHooks(srcPath, dstPath, backupRoot) {
   for (const [k, v] of Object.entries(src)) {
     merged[k] = merged[k] && typeof merged[k].enabled === 'boolean' ? { ...v, enabled: merged[k].enabled } : v;
   }
+  const nextRaw = JSON.stringify(merged, null, 2) + '\n';
+  if (nextRaw === JSON.stringify(dst, null, 2) + '\n') return;
   backupFile(dstPath, '.agents/hooks.json', backupRoot);
-  atomicWrite(dstPath, JSON.stringify(merged, null, 2) + '\n');
+  atomicWrite(dstPath, nextRaw);
   console.log(`${dryRun ? '[dry-run] ' : ''}🔄 Merged .agents/hooks.json (preserved custom hooks & toggles)`);
 }
 

@@ -23,10 +23,11 @@ Expand a confirmed Discovery Decision Record (`.agents/memory/discovery/<slug>.m
 
 1. **Ground Against Repo**: Read DDR/PRD and `CONTEXT.md` once; cite verified `path:symbol` reusable assets, config loaders, and loggers.
 2. **Classify Facts (`KNOWN` / `OPEN` / `ASSUMED` / `N/A`)**: Copy schemas, numbers, and commands verbatim; mark inapplicable sections `N/A — <reason>`.
-3. **Specify Contracts**:
+3. **Specify Contracts**. Keep the smallest complete contract and include diagrams and operational details where the change applies.
    - Functional `REQ-###` (Given/When/Then), `INV-###`/`ST-###`, and UI state matrix.
    - **Mermaid Diagrams**: `C4Context`/`C4Container`, `erDiagram` (`PK`/`FK`), `sequenceDiagram`, and `stateDiagram-v2` (from `[*]`), or `N/A — <reason>`.
-   - Security (`SEC-###`), startup-validated config, structured logging (`<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, performance budgets (`NFR-###`, `/perf-audit`), and §9 Traceability Matrix covering 100% of IDs.
+   - Security (`SEC-###`), startup-validated config, structured logging (`<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, and measured performance or lifecycle budgets (`NFR-###`, `/perf-audit`).
+   - Use §9 to map every declared `REQ`, `INV`, `NFR`, `SEC`, and `ERR` ID to a public seam and concrete verification. Put supporting IDs in the related column only when that same seam and verification cover them. Use the board as the source of ticket ownership once split.
 4. **Validate**:
    ```bash
    node .agents/skills/to-spec/scripts/validate-spec.mjs .agents/memory/specs/<feature-slug>.md

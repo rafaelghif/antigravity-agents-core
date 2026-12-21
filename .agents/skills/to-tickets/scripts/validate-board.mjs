@@ -1,21 +1,26 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import readBounded from '../../../bounded-file.cjs';
 
 const args = process.argv.slice(2);
 const emitNext = args.includes('--next');
 const emitResume = args.includes('--resume');
+const specArgs = args.filter((a) => a.startsWith('--spec='));
 const positional = args.filter((a) => !a.startsWith('-'));
 
 if (args.includes('--help') || args.includes('-h') || positional.length === 0) {
   console.log(`validate-board.mjs - Validates Sprint Board (SPRINT.md) and ticket files.
 
 Usage:
-  node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path> [--next | --resume]
+  node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path> [--next | --resume | --spec=<ready-spec-path>]
 
 Options:
   --next    Validate DAG and emit the full queue as JSON
   --resume  Validate DAG and emit counts and up to three next candidates as JSON
+  --spec    Verify explicit board traceability against a ready spec and its tickets
 
 Checks:
   - Ticket files referenced in SPRINT.md exist
@@ -27,19 +32,21 @@ Checks:
   process.exit(args.includes('--help') || args.includes('-h') ? 0 : 1);
 }
 
-if (emitResume && emitNext) {
-  console.error('FAIL: Use either --next or --resume.');
+if (Number(emitResume) + Number(emitNext) + specArgs.length > 1 || positional.length !== 1
+    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume'].includes(arg) && !arg.startsWith('--spec='))) {
+  console.error('FAIL: Use one board path and at most one of --next, --resume, or --spec=<ready-spec-path>.');
   process.exit(1);
 }
 
 const boardPath = path.resolve(positional[0]);
-if (!fs.existsSync(boardPath)) {
-  console.error(`FAIL: Board not found at ${boardPath}`);
+let boardDir, board;
+try {
+  boardDir = fs.realpathSync(path.dirname(boardPath));
+  board = readBounded(fs.realpathSync(boardPath), 1024 * 1024).toString('utf8');
+} catch {
+  console.error('FAIL: Board must be a readable Markdown file of at most 1 MiB.');
   process.exit(1);
 }
-
-const boardDir = path.dirname(boardPath);
-const board = fs.readFileSync(boardPath, 'utf8');
 const errors = [];
 
 const ticketLink = /\[`#(\d+)`\]\(([^)]+)\)/g;
@@ -72,30 +79,57 @@ if (!hasExecutionTable) {
 if (!ticketRefs.length) {
   errors.push('No ticket links found in SPRINT.md.');
 }
+if (ticketRefs.length > 4096) {
+  console.error('FAIL: Board exceeds 4096 ticket references.');
+  process.exit(1);
+}
 
 const edges = new Map();
 const ticketFiles = new Map();
-const ticketRelPaths = new Map();
+const ticketSources = new Map();
+const seenPaths = new Set();
 const ticketStatuses = new Map();
 const ticketMeta = new Map();
 const allowedStatuses = new Set(['blocked', 'ready', 'in-progress', 'in-review', 'done']);
 const actionableStatuses = new Set(['ready', 'in-progress', 'in-review']);
+const statusWithProof = new Set([...actionableStatuses, 'done']);
+const sourcePattern = /\b(?:REQ|NFR|SEC|INV|ERR)-\d+\b/g;
+const unquote = (value) => value.trim().replace(/^`|`$/g, '');
+let remaining = 16 * 1024 * 1024;
 
 for (const { id, rel, boardStatus } of ticketRefs) {
-  const tPath = path.resolve(boardDir, rel);
+  let tPath;
+  let tText;
+  try {
+    if (path.isAbsolute(rel) || /[\\:\p{Cc}]/u.test(rel)) throw new Error('Invalid ticket link');
+    tPath = fs.realpathSync(path.resolve(boardDir, rel));
+    const location = path.relative(boardDir, tPath);
+    const info = fs.statSync(tPath);
+    if (path.isAbsolute(location) || location.startsWith(`..${path.sep}`) || !/\.md$/i.test(location)
+        || !info.isFile() || info.size > Math.min(remaining, 128 * 1024)) throw new Error('Unsupported ticket');
+    if (!ticketFiles.has(id) && !seenPaths.has(tPath)) {
+      const contents = readBounded(tPath, Math.min(remaining, 128 * 1024));
+      tText = contents.toString('utf8');
+      remaining -= contents.length;
+    }
+  } catch {
+    errors.push(`Ticket #${id} must reference readable Markdown inside the board directory within the input budget.`);
+    continue;
+  }
   if (ticketFiles.has(id)) {
     if (hasExecutionTable || ticketFiles.get(id) !== tPath) {
       errors.push(`Duplicate ticket #${id} in SPRINT.md.`);
     }
     continue;
   }
-  ticketFiles.set(id, tPath);
-  ticketRelPaths.set(id, path.relative(process.cwd(), tPath).replace(/\\/g, '/'));
-  if (!fs.existsSync(tPath)) {
-    errors.push(`Ticket #${id} references missing file: ${rel}`);
+  if (seenPaths.has(tPath)) {
+    errors.push(`Multiple ticket IDs reference the same file (including #${id}).`);
     continue;
   }
-  const tText = fs.readFileSync(tPath, 'utf8');
+  seenPaths.add(tPath);
+  ticketFiles.set(id, tPath);
+  const titleId = /^# Ticket #(\d+)\b/m.exec(tText)?.[1];
+  if (titleId && titleId !== id) errors.push(`Ticket #${id} links to a file declaring #${titleId}.`);
   const statusMatch = tText.match(/\*\*Status\*\*:\s*`?([a-z-]+)`?/i);
   const status = statusMatch ? statusMatch[1].toLowerCase() : 'unknown';
   ticketStatuses.set(id, status);
@@ -109,18 +143,29 @@ for (const { id, rel, boardStatus } of ticketRefs) {
   const verifyMatch = tText.match(/\*\*Verification Command\*\*:\s*`([^`]+)`/i);
   ticketMeta.set(id, {
     id: `#${id}`,
-    file: ticketRelPaths.get(id),
+    file: path.relative(process.cwd(), tPath).replace(/\\/g, '/'),
     wave: waveMatch ? waveMatch[1].trim() : undefined,
     risk: riskMatch ? riskMatch[1].trim() : undefined,
     verify: verifyMatch ? verifyMatch[1].trim() : undefined,
   });
 
-  const blockedMatch = tText.match(/\*\*Blocked by\*\*:\s*([^|\n]+)/i);
-  const deps = blockedMatch && !/None/i.test(blockedMatch[1])
-    ? [...blockedMatch[1].matchAll(/#(\d+)/g)].map((m) => m[1])
-    : [];
-  edges.set(id, deps);
+  const blockedMatch = tText.match(/\*\*Blocked by\*\*:[ \t]*([^|\r\n]+)/i);
+  const blockers = blockedMatch?.[1].replaceAll('`', '').trim() ?? '';
+  const entries = /^none$/i.test(blockers) ? [] : blockers.split(/,\s*(?=#)/);
+  // Older tickets keep the linked ticket's title after the ID.
+  const deps = entries.map((entry) => /^#(\d+)(?:\s*:\s*\S[^#]*|\s*)$/.exec(entry)?.[1]);
+  if (deps.includes(undefined) || new Set(deps).size !== deps.length) {
+    errors.push(`Ticket #${id} needs a valid Blocked by field (None or unique comma-separated ticket IDs).`);
+  }
+  edges.set(id, deps.filter(Boolean));
 
+  if (specArgs.length) {
+    const sources = [...tText.matchAll(/\*\*(?:Source Requirements|Traceability)\*\*:[ \t]*([^|\r\n]+)/gi)];
+    ticketSources.set(id, new Set(sources.flatMap(([, value]) => value.match(sourcePattern) ?? [])));
+    if (!verifyMatch?.[1].trim() || /<[^>]+>|\b(?:TBD|TODO|pending)\b/i.test(verifyMatch[1])) {
+      errors.push(`Ticket #${id} needs an exact Verification Command.`);
+    }
+  }
   for (const field of ['Source Requirements', 'Source Decisions', 'Reusable Codebase Assets', 'Verification Command']) {
     if (!tText.includes(field)) errors.push(`Ticket #${id} is missing '${field}'.`);
   }
@@ -136,32 +181,71 @@ for (const { id, rel, boardStatus } of ticketRefs) {
   }
 }
 
-// Detect cycles and actionable tickets with unfinished blockers.
-const state = new Map(); // 0=unvisited, 1=visiting, 2=done
-function hasCycle(node) {
-  const s = state.get(node) || 0;
-  if (s === 1) return true;
-  if (s === 2) return false;
-  state.set(node, 1);
-  for (const dep of edges.get(node) || []) {
-    if (!ticketFiles.has(dep)) errors.push(`Ticket #${node} blocked by unknown ticket #${dep}.`);
-    else if (hasCycle(dep)) return true;
-  }
-  state.set(node, 2);
-  return false;
-}
-
-for (const id of edges.keys()) {
-  if (hasCycle(id)) {
-    errors.push(`Cycle detected in Blocked by graph involving ticket #${id}.`);
-    break;
-  }
+// Topological walk also handles long chains without recursion.
+const dependents = new Map();
+const remainingDeps = new Map();
+for (const [id, deps] of edges) {
+  remainingDeps.set(id, deps.length);
   const st = ticketStatuses.get(id);
-  if (actionableStatuses.has(st)) {
-    for (const dep of edges.get(id) || []) {
-      const depStatus = ticketStatuses.get(dep);
-      if (depStatus && depStatus !== 'done') {
-        errors.push(`Ticket #${id} is '${st}' while blocker #${dep} is '${depStatus}' (must be 'done').`);
+  for (const dep of deps) {
+    const depStatus = ticketStatuses.get(dep);
+    if (!depStatus) {
+      errors.push(`Ticket #${id} blocked by unknown ticket #${dep}.`);
+      continue;
+    }
+    if (statusWithProof.has(st) && depStatus !== 'done') {
+      errors.push(`Ticket #${id} is '${st}' while blocker #${dep} is '${depStatus}' (must be 'done').`);
+    }
+    if (!dependents.has(dep)) dependents.set(dep, []);
+    dependents.get(dep).push(id);
+  }
+}
+const queue = [...remainingDeps].filter(([, count]) => count === 0).map(([id]) => id);
+for (let i = 0; i < queue.length; i++) {
+  for (const id of dependents.get(queue[i]) ?? []) {
+    const remaining = remainingDeps.get(id) - 1;
+    remainingDeps.set(id, remaining);
+    if (remaining === 0) queue.push(id);
+  }
+}
+if (queue.length !== edges.size && errors.length === 0) errors.push('Cycle detected in Blocked by graph.');
+
+if (specArgs.length && errors.length === 0) {
+  let declared;
+  try {
+    const validator = fileURLToPath(new URL('../../to-spec/scripts/validate-spec.mjs', import.meta.url));
+    const idOutput = execFileSync(process.execPath, [validator, specArgs[0].slice('--spec='.length), '--ids'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, maxBuffer: 1024 * 1024,
+    });
+    declared = new Set(JSON.parse(idOutput));
+  } catch {
+    errors.push('Spec is unavailable or fails readiness checks. Run validate-spec.mjs for details.');
+  }
+  if (declared) {
+    const ledger = new Map();
+    const ledgerStart = lines.findIndex((line) => /^## (?:\d+\. )?Traceability Matrix\s*$/i.test(line));
+    for (let i = ledgerStart + 1; ledgerStart >= 0 && i < lines.length && !/^## /.test(lines[i]); i++) {
+      if (!lines[i].trimStart().startsWith('|')) continue;
+      const [rawId, , owners, seam, test] = cells(lines[i]);
+      const id = unquote(rawId);
+      if (!/^(?:REQ|NFR|SEC|INV|ERR)-\d+$/.test(id)) continue;
+      const tickets = new Set([...(owners ?? '').matchAll(/#(\d+)/g)].map((match) => match[1]));
+      if (!declared.has(id) || ledger.has(id) || !tickets.size
+          || [seam, test].some((cell) => !cell || /^\s*(?:`?N\/A`?|[-—])\s*$/i.test(cell) || /<[^>]+>|\b(?:TBD|TODO|pending)\b/i.test(cell))) {
+        errors.push(`Invalid or duplicate board traceability row for ${id}.`);
+        continue;
+      }
+      ledger.set(id, tickets);
+      for (const ticket of tickets) {
+        if (!ticketSources.get(ticket)?.has(id)) errors.push(`Board maps ${id} to #${ticket}, but that ticket does not declare it.`);
+      }
+    }
+    for (const id of declared) {
+      if (!ledger.has(id)) errors.push(`Missing board traceability row for ${id}.`);
+    }
+    for (const [ticket, sources] of ticketSources) {
+      for (const id of sources) {
+        if (!ledger.get(id)?.has(ticket)) errors.push(`Ticket #${ticket} declares ${id}, but the board does not map it back.`);
       }
     }
   }

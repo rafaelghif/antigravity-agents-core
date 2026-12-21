@@ -4,10 +4,10 @@
 
 # Antigravity Agent Core (AAC)
 
-**Research-first engineering constitution, progressive multi-language rules & skills, isolated agent memory, single-pass multi-lens review, and native lifecycle hooks for Google Antigravity.**
+**A project-level engineering workflow for Google Antigravity, from the first requirement to a verified handoff.**
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.5.0-blue.svg?style=flat-square" alt="Version 6.5.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.6.0-blue.svg?style=flat-square" alt="Version 6.6.0" /></a>
   <a href="https://antigravity.google/docs"><img src="https://img.shields.io/badge/platform-Google_Antigravity-6366f1.svg?style=flat-square" alt="Platform: Google Antigravity" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/badge/npm-@rafaelghif%2Faac--core-cb3837.svg?style=flat-square" alt="npm package" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg?style=flat-square" alt="License: MIT" /></a>
@@ -17,86 +17,73 @@
 
 ---
 
-## Overview
+## Install AAC 6.6.0
 
-Out-of-the-box coding agents often jump straight into code without researching current library APIs or schema best practices, hallucinate imports, duplicate existing UI components, mix agent scratch files into application `docs/`, waste tokens on 3× cold-start review loops, and stop before running real verification suites.
-
-**Antigravity Agent Core (`@rafaelghif/aac-core`)** installs a lean, token-optimized `.agents/` governance layer and `AGENTS.md` / `CONTEXT.md` contract into any repository:
-
-- **Research-First Grounding & Auto-Index**: Initializes a clean `CONTEXT.md` template (never leaking AAC's own index) that automatically triggers `/index-project` (`scan-repo.mjs`) to capture exact installed library versions, commands, config/logging seams, and shared UI/utilities. Before designing or coding new features, schemas, library integrations, security flows, or scaling/perf changes, the agent runs live primary-docs research (`/research`) to validate current best practices, schema/index optimization, maintainability, upgradability, and simplest idiomatic code (KISS).
-- **100% Docs Isolation (`.agents/memory/` vs `docs/`)**: Keeps your repository's `docs/` folder **100% exclusive to application/system documentation** (API docs, guides, runbooks). All project-owned agent artifacts (`LESSONS.md`, `discovery/`, `specs/`, `sprint/`, `domains/`, `adr/`) live cleanly under `.agents/memory/` and are never overwritten or deleted by CLI upgrades or uninstalls.
-- **Scope-based memory**: `/self-learn` retrieves relevant active lessons, records verified project rules and promotes enforceable rules into tests or hooks.
-- **Single-agent delivery**: The main agent implements one ticket at a time and reviews the diff in the same context. High-risk changes receive security and architecture review. Independent reviewers are available on request.
-- **Cross-session continuity**: `validate-board.mjs --resume` gives a bounded queue. `/handoff` records decisions, pending work and a Git snapshot so a later session can tell when earlier verification needs to be refreshed.
-- **Multi-Language Coverage & Native Hooks**: Supports **TypeScript/JavaScript**, **Dart/Flutter**, **Go**, **Python**, **Rust**, **JVM**, and **Swift** with cross-platform Node lifecycle hooks (`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`) and non-destructive SHA-256 CLI management.
-
----
-
-## Quick Start
-
-**Prerequisite**: Node.js **>= 22** on `PATH` (required by the CLI and lifecycle hooks).
-
-### Option 1: NPX via npm Registry (Recommended)
+From the project you open in Antigravity, run this command with a current patch release of Node.js 22 or later on `PATH`. Git is required for workspace snapshots and diff checks.
 
 ```bash
-# Install into the current repository
-npx @rafaelghif/aac-core init
-
-# Install into a specific path
-npx @rafaelghif/aac-core init --target /path/to/project
-
-# Preview planned changes without writing files
-npx @rafaelghif/aac-core upgrade --dry-run
-
-# Non-destructive upgrade (preserves CONTEXT.md, .agents/memory/, custom hooks, and local edits; stages conflicts as *.aac-new)
-npx @rafaelghif/aac-core upgrade
-
-# Force overwrite modified managed files (creates backups under .scratch/backups/)
-npx @rafaelghif/aac-core upgrade --force
-
-# Remove unmodified managed files (preserves CONTEXT.md, .agents/memory/, and user modifications)
-npx @rafaelghif/aac-core uninstall
+npx @rafaelghif/aac-core@6.6.0 init
 ```
 
-### Option 2: GitHub Packages (`npm.pkg.github.com`)
+Open the project in Antigravity and run `/index-project` to record its stack, entry points, and verification commands. Use `/implement` for a clear change, or start with `/discover` when an open decision affects behavior.
 
-Configure the `@rafaelghif` scope in `~/.npmrc` (with a GitHub token having `read:packages`):
+## Why use AAC?
+
+- **One ticket at a time.** The main session researches, implements, and reviews each change. Small requests can go straight to implementation. Larger work gets a spec, dependency-ordered tickets, and verifiable acceptance criteria.
+- **Resume from evidence.** `/handoff` records decisions, pending checks, and a Git snapshot. The next session can pick up the relevant ticket and check if earlier verification still applies.
+- **Run local checks.** Native Antigravity hooks flag suspect edits, check supported JavaScript and JSON syntax, and run applicable workspace checks under one deadline. Your own test and CI suites remain the source of release verification.
+- **Keep project knowledge with the project.** AAC initializes a clean `CONTEXT.md` and stores agent memory separately under `.agents/memory/`. The CLI preserves project memory and puts conflicts with locally edited managed files in `*.aac-new`.
+
+The default workflow runs in a single Antigravity session and can be used with Gemini Helium on Free, Plus, or Pro, subject to your plan limits. [Platform guide](docs/agents/antigravity-platform.md) · [What changed in 6.6.0](CHANGELOG.md#660---2026-12-21)
+
+## Upgrade or install elsewhere
+
+```bash
+npx @rafaelghif/aac-core@6.6.0 init --target /path/to/project
+npx @rafaelghif/aac-core@6.6.0 upgrade --dry-run
+npx @rafaelghif/aac-core@6.6.0 upgrade
+npx @rafaelghif/aac-core@6.6.0 uninstall
+```
+
+Use `upgrade --force` to replace modified managed files after reviewing the dry run. Upgrade backups are under `.scratch/backups/`. Existing Wave boards can still be opened with the deprecated `/wave-execute` command, which runs their tickets sequentially.
+
+### GitHub Packages
+
+Configure the scope in your user `.npmrc` and set `GITHUB_TOKEN` to a classic GitHub PAT with `read:packages` and access to the package. [GitHub Packages authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 ```ini
 @rafaelghif:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
-Then run via `npx`:
-
 ```bash
-npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.5.0 init
+npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.6.0 init
 ```
 
-### Option 3: Shell / PowerShell Installers (Pinned Tag `v6.5.0`)
+### Bash and PowerShell from the release tag
 
-Both installers resolve `bin/cli.mjs` and delegate all file writes to it:
+Download and inspect the installer before running it. Both scripts delegate workspace changes to the same CLI as the npm package and default to the `v6.6.0` archive outside a checkout.
 
 ```bash
 # Linux / macOS (download, inspect, then run)
-curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.5.0/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.0/install.sh
 less install.sh
-bash install.sh [target_dir] [--upgrade] [--dry-run]
+bash install.sh
 ```
 
 ```powershell
 # Windows PowerShell (download, inspect, then run)
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.5.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.0/install.ps1 -OutFile install.ps1
 notepad install.ps1
-powershell -NoProfile -File .\install.ps1 [-TargetDir "C:\path\to\project"] [-Upgrade] [-DryRun]
+powershell -NoProfile -File .\install.ps1
 ```
 
-### Optional: Antigravity App Scheduled Sidecar (`--with-sidecar`)
+### Optional scheduled monitoring
 
 > Supported on **Antigravity App only**. Requires `--project-id <id>`, writes `~/.gemini/config/config.json`, and consumes AI credits when scheduled runs execute.
 
 ```bash
-npx @rafaelghif/aac-core init --with-sidecar --project-id "<your-antigravity-project-id>"
+npx @rafaelghif/aac-core@6.6.0 init --with-sidecar --project-id "<your-antigravity-project-id>"
 ```
 
 ---
@@ -111,11 +98,11 @@ your-project/
 ├── .scratch/                 # Gitignored: ephemeral WIP pauses & upgrade backups
 └── .agents/
     ├── rules/                # Managed by AAC CLI (8 scoped rules)
-    ├── skills/               # Managed by AAC CLI (19 on-demand workflow skills)
+    ├── skills/               # 19 workflow skills and one legacy compatibility skill
     ├── agents/               # Managed by AAC CLI (6 sandboxed subagents)
     ├── hooks.json            # Merged by AAC CLI (preserves custom hooks & toggles)
     ├── git-guard.cjs         # Managed by AAC CLI (branch & destructive command guard)
-    └── memory/               # Project-owned, Git-committed, NEVER touched by CLI upgrade/uninstall
+    └── memory/               # Project-owned memory, preserved on upgrade and uninstall
         ├── LESSONS.md        # Closed-loop procedural memory (<= 50 active rules)
         ├── discovery/        # Discovery Decision Records (DEC/OQ/ASM)
         ├── specs/            # Technical specifications
@@ -153,7 +140,8 @@ flowchart LR
     Idx["/index-project\n(CONTEXT.md)"] --> Res["/research & /discover\n(Primary Docs + DDR)"]
     Res --> DM["/domain-modeling\n(Invariants + ADR)"]
     Res --> CD["/codebase-design\n(KISS + Seams)"]
-    Res --> Spec["/to-spec\n(.agents/memory/specs/)"]
+    Res -->|Multi-session| Spec["/to-spec\n(.agents/memory/specs/)"]
+    Res -->|One clear slice| Impl
     Spec --> Tickets["/to-tickets\n(SPRINT.md + dependencies)"]
     Tickets --> Impl["/implement\n(One ticket at a time)"]
     Impl --> Review["/code-review & /perf-audit\n(Risk-tiered review)"]
@@ -164,7 +152,7 @@ flowchart LR
 | Category | Skills | Helper Scripts (`--help`) |
 | :--- | :--- | :--- |
 | **Indexing, Research & Design** | `/index-project`, `/research`, `/discover` (pairs with built-in `/grill-me`), `/domain-modeling`, `/codebase-design` | [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) |
-| **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--resume`, `--next`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
+| **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--resume`, `--next`, `--spec=<path>`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
 | **Review, Learning & Automation** | `/code-review`, `/perf-audit`, `/self-learn`, `/handoff`, `/pr`, `/browsing`, `/office` | [`checkpoint.mjs`](.agents/skills/handoff/scripts/checkpoint.mjs), [`run-browser.mjs`](.agents/skills/browsing/scripts/run-browser.mjs), [`extract-office.py`](.agents/skills/office/scripts/extract-office.py) |
 
 ### 4. Subagents (`.agents/agents/`) & Lifecycle Hooks (`.agents/hooks.json`)
@@ -180,19 +168,25 @@ flowchart LR
   - `SessionStart`: Points to unfinished handoffs or boards and flags an unindexed `CONTEXT.md`. Omits routine reminders for indexed workspaces with no unfinished work and for subagent sessions with conversation metadata. Supports legacy resume paths and `AAC_PERSONA=neutral`.
   - `PreToolUse` (`run_command`): Intercepts protected-branch pushes (`main`/`master`/`release/*`/`production`/`staging`), `reset --hard`, `clean -fd`/`-fdx`, and raw `--force` pushes via `.agents/git-guard.cjs` (`AAC_GIT_GUARD_MODE=legacy` fallback; `--force-with-lease` on feature branches allowed).
   - `PreToolUse` (file writes, including `edit_file` `Edits` arrays): Intercepts mock/dummy/TODO placeholders, expanded OWASP/Gitleaks secret patterns (non-echoing `<REDACTED>`), and test tampering (`decision: "ask"`).
-  - `PostToolUse` (file writes): Runs immediate syntax/JSON back-pressure checks (`JSON.parse` / `node --check`), returning Antigravity's native `{ overwriteResult }` feedback on syntax errors and `{}` fast-path on valid/non-JS/JSON files.
-  - `Stop` (`NO_TOOL_CALL` / `MAX_INVOCATIONS`, guarded by `continuationActive` + worktree-local diff-fingerprint cache): Audits changed test files for tampering, maps uncommitted files to their nearest monorepo workspace manifest, runs `typecheck`, `lint`, and `test` gates sequentially (`AAC_STOP_TEST_TIMEOUT_MS` default `60000`ms), and skips redundant re-runs when the `(HEAD + dirty-tree)` fingerprint is unchanged (`AAC_STOP_NO_CACHE=1` to bypass).
+  - `PostToolUse` checks edited JS and JSON syntax for regular files up to 1 MiB. Syntax feedback identifies the file without copying parser output into context.
+  - `Stop` audits changed tests and runs configured checks in changed workspaces under one deadline (`AAC_STOP_TEST_TIMEOUT_MS`, 60 seconds by default, capped at 110 seconds). It suppresses raw check output, terminates timed-out process groups on POSIX, and attempts Windows process-tree cleanup. The worktree-local cache reuses evidence only for matching Git-visible inputs and conversation metadata. After dependency, environment, or ignored-input changes, run the check directly or set `AAC_STOP_NO_CACHE=1`.
 
 ---
 
 ## Verification & CI Contract
 
-All package contracts, CLI install/upgrade/uninstall safety, clean template isolation, `.agents/memory/` preservation, hook bypass/tamper cases, frontmatter limits, skill scripts, and markdown links are verified on `ubuntu-latest`, `macos-latest`, and `windows-latest` (Node 22+):
+CI runs the verification suite on Node.js 22 across Linux, macOS, and Windows, plus Node.js 24 on Linux.
 
 ```bash
 npm test            # CLI, hooks, frontmatter, AGENTS.md size cap, skill scripts, link integrity
 npm run pack:check  # Verify npm tarball contents (excludes .agents/memory/)
 ```
+
+### Publishing a release
+
+Publish the GitHub Release for tag `v6.6.0` on the commit where `package.json` declares `6.6.0`. The workflow verifies the code before publishing `@rafaelghif/aac-core@6.6.0` to npm and GitHub Packages. To retry, dispatch [Verify & Publish Packages](.github/workflows/publish-package.yml) on the same tag.
+
+npm requires a Trusted Publisher tied to `publish-package.yml` with direct publishing enabled, or the repository's configured `NPM_TOKEN` with publishing access. GitHub Packages requires the repository token to have write access to the package, or the configured `GH_PAT`. The version-pinned install commands resolve after their respective registry jobs succeed. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) · [GitHub Packages publishing](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 ---
 

@@ -144,7 +144,8 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.doesNotMatch(installedContext, /@rafaelghif\/aac-core/, 'init must never leak AAC repo CONTEXT.md into target repos');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'memory')), false, 'init must not copy AAC repo .agents/memory into target repos');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', '.aac-manifest.json')), true);
-    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'wave-execute', 'SKILL.md')), false);
+    const waveSkill = path.join(tmpDir, '.agents', 'skills', 'wave-execute', 'SKILL.md');
+    assert.match(fs.readFileSync(waveSkill, 'utf8'), /only when the user explicitly invokes/);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'handoff', 'scripts', 'checkpoint.mjs')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'perf-audit', 'SKILL.md')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'agents', 'security-auditor.md')), true);
@@ -162,10 +163,19 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(mcpExamplePath), true, 'init must install .agents/mcp_config.example.json (documented copy source)');
     assert.equal(fs.existsSync(mcpEnvExamplePath), true, 'init must install .agents/mcp.env.example');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'git-guard.cjs')), true, 'init must install .agents/git-guard.cjs');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'stop-quality.cjs')), true, 'init must install the Stop runner');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'bounded-file.cjs')), true, 'init must install the shared input reader');
+    execFileSync(process.execPath, [cliPath, 'upgrade', '--target', tmpDir], { encoding: 'utf8' });
+    assert.equal(fs.existsSync(path.join(tmpDir, '.scratch', 'backups')), false, 'unchanged hook configuration needs no backup');
     assert.doesNotMatch(fs.readFileSync(mcpExamplePath, 'utf8'), /"(?:token|password|secret|apiKey)"\s*:\s*"[^"$]/, 'MCP template must not embed literal credentials');
-    assert.doesNotMatch(fs.readFileSync(mcpExamplePath, 'utf8'), /"command"\s*:\s*"docker"/, 'MCP template must default to daemon-free stdio (Node/npx) to avoid Docker Desktop named pipe crashes on Windows');
     const mcpJson = JSON.parse(fs.readFileSync(mcpExamplePath, 'utf8'));
     assert.equal(Object.keys(mcpJson.mcpServers).length, 1, 'MCP template must follow DRY and define exactly one canonical server entry');
+    const github = mcpJson.mcpServers.github;
+    assert.equal(github.command, undefined, 'Remote MCP must not launch a local process');
+    assert.equal(github.serverUrl, 'https://api.githubcopilot.com/mcp/');
+    assert.equal(github.headers.Authorization, 'Bearer YOUR_GITHUB_PAT', 'MCP template must contain only a PAT placeholder');
+    assert.equal(github.headers['X-MCP-Readonly'], 'true');
+    assert.equal(github.headers['X-MCP-Toolsets'], 'issues,pull_requests');
 
     // 3. Modify AGENTS.md, a rule, CONTEXT.md, and add a custom hook + toggle enabled: false
     const agentsPath = path.join(tmpDir, 'AGENTS.md');
@@ -198,7 +208,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     fs.writeFileSync(path.join(tmpDir, '.agents', '.aac-manifest.json'), JSON.stringify(legacyManifest, null, 2));
 
     execFileSync(process.execPath, [cliPath, 'upgrade', '--target', tmpDir], { encoding: 'utf8' });
-    assert.equal(fs.existsSync(legacyWavePath), false, 'Upgrade must remove the unmodified legacy wave skill');
+    assert.match(fs.readFileSync(legacyWavePath, 'utf8'), /Keep execution sequential/, 'Upgrade must preserve the Wave entry point with sequential execution');
     assert.equal(fs.existsSync(deprecatedUnmodified), false, 'Unmodified deprecated managed file must be pruned on upgrade');
     assert.equal(fs.existsSync(deprecatedModified), true, 'User-modified deprecated file must be preserved on upgrade');
     assert.match(fs.readFileSync(agentsPath, 'utf8'), /Custom User Constitution Line/);
@@ -254,6 +264,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(mcpExamplePath), false, 'unmodified MCP templates are managed files and must be removed on uninstall');
     assert.equal(fs.existsSync(mcpEnvExamplePath), false, 'unmodified MCP env template must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'git-guard.cjs')), false, 'unmodified git-guard.cjs must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'stop-quality.cjs')), false, 'unmodified Stop runner must be removed on uninstall');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -339,9 +350,13 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   assert.match(readmeBody, new RegExp(`version-${pkg.version}-blue`), `README.md badge must match package.json ${pkg.version}`);
   assert.match(readmeBody, new RegExp(`v${pkg.version}/install\\.sh`), `README.md install.sh URL must match v${pkg.version}`);
   assert.match(readmeBody, new RegExp(`v${pkg.version}/install\\.ps1`), `README.md install.ps1 URL must match v${pkg.version}`);
+  const readmeNpx = [...readmeBody.matchAll(/^npx .*?@rafaelghif\/aac-core(@[^ \n]+)? /gm)];
+  assert.ok(readmeNpx.length > 1, 'README must document npm and GitHub Packages installation');
+  assert.ok(readmeNpx.every(([, version]) => version === `@${pkg.version}`), 'Every README npx command must pin the current package version');
   assert.match(changelogBody, new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\]`), `CHANGELOG.md must include [${pkg.version}]`);
   assert.ok(Array.isArray(pkg.files) && pkg.files.includes('!.agents/memory/**'), 'package.json files must exclude .agents/memory/** from published tarballs');
   assert.equal((workflowBody.match(/Release tag \$\{GITHUB_REF_NAME\} does not match v\$\{CURRENT_VER\}/g) || []).length, 2, 'Both publish-npm and publish-gpr CI jobs must enforce release tag version matching');
+  assert.equal((workflowBody.match(/startsWith\(github\.ref, 'refs\/tags\/'\)/g) || []).length, 2, 'Manual publish attempts must be scoped to tags in both registries');
 
   // `bash` on Windows is the WSL relay, which cannot run a Windows-path script; syntax-check on POSIX only.
   if (process.platform !== 'win32' && canRun('bash', ['-c', 'exit 0'])) {
@@ -561,10 +576,12 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
   const tmpPostDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-post-hook-'));
   try {
     const badJsonPath = path.join(tmpPostDir, 'bad.json');
-    fs.writeFileSync(badJsonPath, '{ broken json ');
+    const privateValue = 'private-diagnostic-sentinel';
+    fs.writeFileSync(badJsonPath, `{${privateValue} broken json `);
     const badJsonOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { TargetFile: badJsonPath } } }, tmpPostDir);
     assert.match(badJsonOut.overwriteResult || '', /PostToolUse Back-Pressure: Invalid JSON/i, 'PostToolUse must return Antigravity overwriteResult on malformed JSON');
     assert.equal(badJsonOut.decision, undefined, 'PostToolUse must not emit non-Antigravity decision/hookSpecificOutput keys');
+    assert.ok(!badJsonOut.overwriteResult.includes(privateValue));
 
     const badJsPath = path.join(tmpPostDir, 'bad.mjs');
     fs.writeFileSync(badJsPath, 'export function broken( { return 1; }\n');
@@ -595,7 +612,7 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
     // 2. Initialize a git repo with a failing package test and modified files
     spawnSync('git', ['init'], { cwd: tmpDir });
     fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({
-      scripts: { test: 'node -e "process.exit(1)"' }
+      scripts: { test: 'node -e "process.stderr.write(\'private-check-sentinel\'); process.exit(1)"' }
     }));
     fs.writeFileSync(path.join(tmpDir, 'tracked.txt'), 'initial\n');
     spawnSync('git', ['add', '.'], { cwd: tmpDir });
@@ -610,6 +627,8 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
     const dirtyFailingOut = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpDir] }, repoRoot);
     assert.equal(dirtyFailingOut.decision, 'continue', 'Stop hook must return continue when tests fail on dirty working tree');
     assert.match(dirtyFailingOut.reason, /Quality Gate Sensor Failed/i);
+    assert.match(dirtyFailingOut.reason, /test.*exit 1/);
+    assert.ok(!dirtyFailingOut.reason.includes('private-check-sentinel'));
 
     // 2b. When continuationActive is true, allow stop so the hook does not trigger an infinite loop
     const loopGuardOut = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: true, workspacePaths: [tmpDir] }, repoRoot);
@@ -720,6 +739,62 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
   } finally {
     fs.rmSync(tmpCache, { recursive: true, force: true });
     fs.rmSync(countFile, { force: true });
+  }
+});
+
+test('Stop shares its deadline across gates and terminates timed-out descendants on POSIX', () => {
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const command = hooks['quality-gate-stop-sensor'].Stop[0].command;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-deadline-'));
+  const cwd = path.join(tmp, 'outside');
+  const repo = path.join(tmp, 'workspace');
+  let descendantPid;
+  try {
+    fs.mkdirSync(cwd);
+    fs.mkdirSync(path.join(repo, '.agents'), { recursive: true });
+    for (const name of ['stop-quality.cjs', 'bounded-file.cjs']) {
+      fs.copyFileSync(path.join(repoRoot, '.agents', name), path.join(repo, '.agents', name));
+    }
+    execFileSync('git', ['init', '--quiet'], { cwd: repo });
+    fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ scripts: {
+      typecheck: 'node typecheck.cjs',
+      test: 'node slow.cjs',
+    } }));
+    fs.writeFileSync(path.join(repo, 'typecheck.cjs'), 'setTimeout(() => {}, 2600);');
+    fs.writeFileSync(path.join(repo, 'slow.cjs'), [
+      "const { spawn } = require('node:child_process');",
+      "const fs = require('node:fs');",
+      "const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], { stdio: 'ignore' });",
+      "fs.writeFileSync('child.pid', String(child.pid));",
+    ].join('\n'));
+    const started = performance.now();
+    const result = spawnSync(command, {
+      cwd,
+      shell: true,
+      input: JSON.stringify({ terminationReason: 'NO_TOOL_CALL', workspacePaths: [repo] }),
+      encoding: 'utf8',
+      timeout: 9500,
+      env: cleanHookEnv({ AAC_STOP_TEST_TIMEOUT_MS: '5000' }),
+    });
+    const elapsed = performance.now() - started;
+    assert.equal(result.status, 0, result.stderr);
+    const decision = JSON.parse(result.stdout);
+    assert.equal(decision.decision, 'continue');
+    assert.match(decision.reason, /test.*exceeded the Stop verification deadline/);
+    descendantPid = Number(fs.readFileSync(path.join(repo, 'child.pid'), 'utf8'));
+    assert.ok(elapsed < (process.platform === 'win32' ? 8000 : 6200), `Stop ran for ${elapsed} ms`);
+    if (process.platform === 'linux') {
+      // Some PID 1 implementations keep already-exited orphan processes as zombies.
+      const state = fs.existsSync(`/proc/${descendantPid}/stat`) ? fs.readFileSync(`/proc/${descendantPid}/stat`, 'utf8').split(') ')[1][0] : 'Z';
+      assert.equal(state, 'Z', 'timed-out descendant must no longer be running');
+    } else if (process.platform !== 'win32') {
+      assert.throws(() => process.kill(descendantPid, 0), { code: 'ESRCH' });
+    }
+  } finally {
+    if (descendantPid) {
+      try { process.kill(descendantPid, 'SIGKILL'); } catch { /* Already terminated. */ }
+    }
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
@@ -899,7 +974,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const skillDirs = fs.readdirSync(skillsDir);
   assert.deepEqual(
     skillDirs.sort(),
-    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets'],
+    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets', 'wave-execute'],
     'Skill set drifted from the documented catalog',
   );
   assert.equal(skillDirs.includes('grill-me'), false, 'Custom skill must not collide with built-in /grill-me slash command');
@@ -1180,6 +1255,9 @@ test('Sprint resume validates the complete board and returns a bounded actionabl
     assert.match(run('--resume').stderr, /#01.*disagrees with its board row/);
     fs.writeFileSync(board, `${table}\n${table.split('\n')[2]}`);
     assert.match(run('--resume').stderr, /Duplicate ticket #01/);
+    fs.writeFileSync(board, rows);
+    writeTicket('01', 'done', '#02');
+    assert.match(run('--resume').stderr, /done.*blocker #02/);
     writeTicket('01', 'done');
     const completedWave = table.replace('`ready`', '`done`');
     const nextWave = table.replace('#01', '#02').replace('01.md', '02.md');
@@ -1200,6 +1278,80 @@ test('Sprint resume validates the complete board and returns a bounded actionabl
     assert.deepEqual(summary.candidates[0], {
       id: '#01', status: 'blocked', waitingOn: ['#02', '#03', '#04'], blockerCount: 4,
     });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Ready spec and new board require an explicit, matching coverage map', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-coverage-'));
+  const spec = path.join(tmp, 'spec.md');
+  const board = path.join(tmp, 'SPRINT.md');
+  const specValidator = path.join(repoRoot, '.agents/skills/to-spec/scripts/validate-spec.mjs');
+  const boardValidator = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+  const run = (...args) => spawnSync(process.execPath, args, { cwd: tmp, encoding: 'utf8' });
+  const validSpec = [
+    '# Spec: Greeting',
+    '- **Readiness Verdict**: `READY FOR TICKETS`',
+    '- **Verification Command**: `npm test`',
+    '## 1. Problem, Scope & Non-Goals',
+    '## 2. Reusable Codebase Assets',
+    '## 3. Domain Model',
+    'N/A — one CLI command.',
+    '## 4. Functional Requirements',
+    '| `REQ-001` | Greet | Existing invocation prints a greeting | must | DEC-001 |',
+    '## 5. Non-Functional',
+    '| `NFR-001` | Latency | 100 ms | Measure one invocation | DEC-001 |',
+    '## 6. Security, Credential Hygiene',
+    'N/A — no data access.',
+    '## 7. Configurability, Logging',
+    '- **API Contract**: N/A — local CLI.',
+    '## 8. Resilience',
+    '- **Rollout**: package release.',
+    '- **Observability**: CLI exit status.',
+    '## 9. Traceability Matrix',
+    '| `REQ-001` | `NFR-001` | Assigned on board | CLI | npm test |',
+    '## 10. Production Readiness Definition & Open Questions',
+  ].join('\n');
+  const validBoard = [
+    '| Ticket | Title | Status |',
+    '| --- | --- | --- |',
+    '| [`#01`](01.md) | Greeting | `ready` |',
+    '## 2. Traceability Matrix',
+    '| `REQ-001` | Greeting | `#01` | CLI | `npm test` | covered |',
+    '| `NFR-001` | Speed | `#01` | CLI | `npm test` | covered |',
+  ].join('\n');
+  const ticket = [
+    '# Ticket #01',
+    '- **Status**: `ready`',
+    '- **Blocked by**: `None`',
+    '- **Source Requirements**: `REQ-001`, `NFR-001`',
+    '- **Source Decisions**: DEC-001',
+    '## Reusable Codebase Assets',
+    '## Exact File Touchpoints',
+    '## Do-Not-Invent',
+    '- **Verification Command**: `npm test`',
+  ].join('\n');
+  const ticketPath = path.join(tmp, '01.md');
+  try {
+    fs.writeFileSync(ticketPath, ticket);
+    fs.writeFileSync(board, validBoard);
+    fs.writeFileSync(spec, validSpec);
+    const covered = run(boardValidator, board, `--spec=${spec}`);
+    assert.equal(covered.status, 0, covered.stderr);
+
+    fs.writeFileSync(spec, validSpec.replace('| CLI | npm test |', '| CLI | <test> |'));
+    assert.match(run(specValidator, spec).stderr, /REQ-001 needs a public seam and verification/);
+    fs.writeFileSync(spec, validSpec + '\n| OQ-001 | question | Which command? | REQ-001 | Maintainer | | open |');
+    assert.match(run(specValidator, spec).stderr, /Unresolved open questions: OQ-001/);
+    fs.writeFileSync(spec, validSpec);
+    fs.writeFileSync(ticketPath, ticket.replace(', `NFR-001`', ''));
+    assert.match(run(boardValidator, board, `--spec=${spec}`).stderr, /NFR-001 to #01.*does not declare/);
+    fs.writeFileSync(ticketPath, ticket);
+    fs.writeFileSync(board, validBoard.replace('](01.md)', '](../outside.md)'));
+    assert.match(run(boardValidator, board, '--resume').stderr, /inside the board directory/);
+    fs.writeFileSync(board, validBoard.replace('| `NFR-001` | Speed | `#01` | CLI | `npm test` | covered |', ''));
+    assert.match(run(boardValidator, board, `--spec=${spec}`).stderr, /Missing board traceability row for NFR-001/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1389,12 +1541,14 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
   try {
     spawnSync('git', ['init'], { cwd: tmpAuditDir });
     const fakeDsn = 'postgres://' + 'svc:R3alPassw0rd@db.prod.local:5432/app';
-    fs.mkdirSync(path.join(tmpAuditDir, 'src'), { recursive: true });
-    fs.writeFileSync(path.join(tmpAuditDir, 'src', 'db.ts'), `export const dsn = "${fakeDsn}";\n`);
+    const sourceDir = path.join(tmpAuditDir, 'src');
+    fs.mkdirSync(sourceDir, { recursive: true });
+    fs.writeFileSync(path.join(sourceDir, 'ruang β.ts'), `export const dsn = "${fakeDsn}";\n`);
     fs.writeFileSync(path.join(tmpAuditDir, '.env.example'), 'DATABASE_URL=postgres://${DB_USER}:${DB_PASS}@localhost:5432/app\n');
-    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[3]), '--root', tmpAuditDir], { encoding: 'utf8' });
+    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[3]), '--root', sourceDir], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, 'audit-diff.mjs must fail on embedded DB URI password');
     assert.match(res.stderr, /db-uri-password/);
+    assert.match(res.stderr, /src\/ruang β\.ts:1/);
     assert.equal(res.stderr.includes('R3alPassw0rd'), false, 'audit-diff.mjs must never echo matched secret substrings');
   } finally {
     fs.rmSync(tmpAuditDir, { recursive: true, force: true });

@@ -10,7 +10,7 @@ Ground every new feature, schema, library integration, security control, or scal
 ## Decision tree
 
 1. **Is this a pure local fix/refactor with zero new libraries, schemas, APIs, security seams, or scaling tradeoffs?**
-   - **Yes** → Inspect locally (`CONTEXT.md`, `read_file`, `rg -n`, or `codebase-investigator`). **Skip `search_web`.**
+   - **Yes** → Inspect locally (`CONTEXT.md`, `read_file`, `rg -n`). **Skip `search_web`.**
    - **No (new feature, DB schema, library/SDK usage, auth/security, performance/scaling architecture)** → Run the Pre-Work Research Workflow below **before** designing or editing code.
 2. **Does the task require live browser DOM/CSS/runtime UI verification?**
    - **Yes** → Use `/browsing` (or `/browser`).
@@ -18,7 +18,7 @@ Ground every new feature, schema, library integration, security control, or scal
 ## Pre-Work Research Workflow
 
 1. **Ground Installed Versions First**: Read `CONTEXT.md` (run `/index-project` if template or stale) and inspect exact installed dependency versions in repo manifests (`package.json`, `pubspec.yaml`, `go.mod`, `Cargo.toml`, `pyproject.toml`). Never guess versions or invent packages.
-2. **Anchor Primary-Docs Queries**: Use `search_web` with the installed version and current official docs, changelog, or upstream source. Check the latest release separately if considering an upgrade. Reuse verified findings from this task until the version or question changes.
+2. **Anchor Primary-Docs Queries**: Search for the installed version and open the upstream docs, changelog or release. Use today's date for advisory and product checks. Verify supported releases separately when considering an upgrade. Rank sources by authority, applicability and recency. Stop searching when the decision, supported contract and failure cases are established.
 3. **Evaluate the 6 Engineering Dimensions**:
    - **Simplicity (KISS)**: What is the simplest idiomatic built-in or existing-dependency solution without adding unnecessary layers or dependencies?
    - **Schema & Data Access**: Optimal normalization/denormalization, composite indexes, constraints, and zero-downtime migration path.
@@ -26,4 +26,8 @@ Ground every new feature, schema, library integration, security control, or scal
    - **Maintainability & Upgradability**: Narrow I/O seam isolating the library/SDK so future major upgrades touch one module.
    - **Security**: Secure defaults, tenant/owner scoping, boundary validation, secret hygiene, and threat mitigations.
    - **Codebase Fit**: Aligns with existing patterns, shared helpers, and conventions in `CONTEXT.md`.
-4. **Synthesize & Record Pitfalls**: Record the selected pattern, applicable version, source URLs, and unresolved gaps. Separate vendor benchmark claims from local measurements. For cross-session work, link the evidence in the ticket or handoff. Distill repeatable pitfalls via `/self-learn`.
+4. **Synthesize & Record Pitfalls**: Record the decision, exact versions, date checked, direct primary links, local check, and unresolved gaps. Separate vendor results from local measurements. Link reusable evidence from the ticket/handoff and refresh it if the version, advisory or decision changes. Distill repeatable pitfalls via `/self-learn`.
+
+## Dependency and CVE review
+
+Use [the release audit](../../rules/release-audit.md#supply-chain-evidence) when dependencies, the base image, the runtime or CI execution changes, or when requested. Query the resolved inventory and upstream advisory for the affected version and conditions. Keep the audit in the current session and record its scope once.

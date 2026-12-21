@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.6.0] - 2026-12-21
+
+### Added
+
+- Added `validate-board.mjs --resume` for a bounded queue that prioritizes tickets in review, then in progress, then ready. Added `--spec=<path>` and `validate-spec.mjs --ids` to check requirement coverage across specs, board rows, and tickets.
+- Added Git workspace snapshots to `/handoff` so resumed sessions can detect stale verification. Handoffs carry the active constraints, exact next reads and pending checks.
+- Added a dated dependency, CVE, and lifecycle review process for package graphs, runtimes, CI actions, and optional tools. Dependabot checks Actions pins weekly. The CI matrix adds Node.js 24 on Linux alongside Node.js 22 on Linux, macOS and Windows.
+
+### Changed
+
+- Defaulted to single-agent implementation and review. High-risk changes still receive security and architecture review. Independent reviewers are available when requested.
+- Simplified `/discover`, `/research`, specs, and ticket slicing. Discovery reuses approved Antigravity `/grill-me` decisions. Clear single-slice changes can go directly to `/implement`; larger changes use traceable vertical tickets.
+- Reduced the always-on constitution and made session startup quieter. Startup points to actionable workspace state, and `/self-learn` retrieves scoped lessons on demand. Updated the Antigravity platform guide for Gemini Helium and Free, Plus, and Pro workflows.
+- Batched changed-test Git diffs in the `Stop` hook and scoped cache reuse to matching workspace state and conversation metadata. In a local Linux fixture with 120 changed test files, median hook time dropped from 418 to 184 ms without cached evidence and from 329 to 59 ms on a repeat run.
+- Updated the optional GitHub MCP example to GitHub-hosted Streamable HTTP with read-only issue and pull request tools. Existing active MCP configurations remain user-owned.
+- Aligned npm, GitHub Packages, Bash and PowerShell installation docs with `6.6.0`. Publish jobs require a matching stable tag, including for manual retries, and check for the exact version in each registry.
+
+### Deprecated
+
+- `/wave-execute` remains callable for legacy Wave boards. It now advances tickets sequentially through `/implement`. New boards use dependency order.
+
+### Fixed
+
+- The `Stop` hook now applies one deadline to the full verification run, cleans up timed-out process groups on POSIX, and attempts process-tree cleanup on Windows. It reports gate status without forwarding raw command output.
+- Bounded spec, ticket, and diff reads. The diff auditor uses NUL-delimited Git paths and reports files it could not inspect. Syntax feedback omits parser excerpts.
+- Cleaned up installer temporary files on failed writes and stopped creating a backup when the merged hook configuration is unchanged.
+- Rejects unresolved spec questions, incomplete traceability rows, invalid ticket links and dependencies, and completed tickets with unfinished blockers.
+
 ## [6.5.0] - 2026-12-03
 
 ### Added
@@ -453,7 +481,11 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
 - **Comprehensive Antigravity Settings Sanitizer**: Implemented `sanitize_antigravity_settings` in `scripts/health_check.py`.
 - **Consumer Workspace Validation Scope**: Scoped global CLI settings validation in `scripts/validate.py` to framework development runs only.
 
-[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.2.1...HEAD
+[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.0...HEAD
+[6.6.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.5.0...v6.6.0
+[6.5.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.4.0...v6.5.0
+[6.4.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.3.0...v6.4.0
+[6.3.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.0.1...v6.1.0

@@ -17,16 +17,14 @@ Issues, specifications, and wayfinder-style maps are tracked on GitHub via the `
 
 ## GitHub MCP Server Configuration
 
-Configure the official GitHub MCP server ([`github/github-mcp-server`](https://github.com/github/github-mcp-server)) in `.agents/mcp_config.json` (copy from `.agents/mcp_config.example.json`; it is gitignored).
-
-Credentials live in `.agents/mcp.env` (copy from `.agents/mcp.env.example`), keeping tokens out of process command lines and repository history via `npx -y @modelcontextprotocol/server-github` (or via official Docker container `ghcr.io/github/github-mcp-server` when Docker Desktop is active). The server exposes all GitHub repository, issue, and pull request tools directly to the agent.
+Use the optional [MCP example](../../.agents/mcp_config.example.json) in Antigravity's private configuration. It connects to GitHub's hosted endpoint and exposes read-only issue and pull request tools. Add a narrowly scoped PAT through the MCP settings or a private `mcp_config.json`. For an authorized tracker write, use the existing `gh` commands. [GitHub setup guide](https://github.com/github/github-mcp-server/blob/main/docs/installation-guides/install-antigravity.md)
 
 ## Enterprise Trackers (Jira / Linear / GitLab)
 
 When enterprise teams track sprints outside GitHub:
 
 - **Jira (Atlassian MCP / CLI)**: Configure the official Atlassian MCP server in gitignored `.agents/mcp_config.json` with credentials in `.agents/mcp.env` (`ATLASSIAN_API_TOKEN`, `ATLASSIAN_EMAIL` — never in `args` or committed files). Map `.agents/memory/sprint/tickets/<NN>-<slug>.md` IDs to Jira keys (`PROJ-123`) in `.agents/memory/sprint/SPRINT.md`.
-- **Linear (Linear MCP / GraphQL)**: Read `LINEAR_API_KEY` from `.agents/mcp.env`; sync ticket `Status` (`blocked`, `ready`, `in-progress`, `in-review`, `done`) with Linear workflow states at Wave transitions.
+- **Linear (Linear MCP / GraphQL)**: Read `LINEAR_API_KEY` from `.agents/mcp.env`. Sync a ticket when its status changes and the tracker update is authorized.
 - **GitLab Issues (`glab` CLI / MCP)**: Use `glab issue view <id>` / `glab mr create` reading `GITLAB_TOKEN` from `.agents/mcp.env`.
 
 ## Offline / Local Fallback

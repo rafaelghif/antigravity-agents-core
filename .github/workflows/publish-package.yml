@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify Installer, Hooks & Frontmatter (${{ matrix.os }})
+    name: Verify (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     permissions:
@@ -23,14 +23,22 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22]
+        include:
+          - os: ubuntu-latest
+            node: 24
     steps:
       - name: Checkout Source Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          package-manager-cache: false
 
       - name: Run Automated Test Suite
         run: npm test
@@ -41,7 +49,7 @@ jobs:
   publish-npm:
     name: Publish to npm Registry
     needs: verify
-    if: (github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') && ((github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,26 +57,33 @@ jobs:
       id-token: write
     steps:
       - name: Checkout Source Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
           registry-url: 'https://registry.npmjs.org'
 
       - name: Verify Tag Matches package.json Version & Publish
         run: |
           CURRENT_VER=$(node -p "require('./package.json').version")
-          if [ "${GITHUB_EVENT_NAME}" = "release" ] && [ "${GITHUB_REF_NAME}" != "v${CURRENT_VER}" ]; then
+          if ! [[ "$CURRENT_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "${GITHUB_REF_NAME}" != "v${CURRENT_VER}" ]; then
             echo "Release tag ${GITHUB_REF_NAME} does not match v${CURRENT_VER}" >&2
             exit 1
           fi
-          PUBLISHED_VER=$(npm view @rafaelghif/aac-core version 2>/dev/null || echo "")
-          if [ "$CURRENT_VER" = "$PUBLISHED_VER" ]; then
+          if result=$(npm view "@rafaelghif/aac-core@$CURRENT_VER" version --registry=https://registry.npmjs.org --prefer-online --loglevel=error --no-update-notifier 2>&1); then
+            [ "$result" = "$CURRENT_VER" ] || { echo "Unexpected npm version response." >&2; exit 1; }
             echo "Version $CURRENT_VER is already published to npm registry. Skipping."
+          elif grep -Eq '(^|[[:space:]])E404([[:space:]]|$)' <<< "$result"; then
+            npm publish --registry=https://registry.npmjs.org --provenance --access public --tag latest
           else
-            npm publish --provenance --access public
+            echo "Unable to check npm for version $CURRENT_VER. Check registry access before retrying." >&2
+            exit 1
           fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -76,7 +91,7 @@ jobs:
   publish-gpr:
     name: Publish to GitHub Packages Registry
     needs: verify
-    if: (github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') && ((github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -84,27 +99,34 @@ jobs:
       packages: write
     steps:
       - name: Checkout Source Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
           registry-url: 'https://npm.pkg.github.com'
           scope: '@rafaelghif'
 
       - name: Verify Tag Matches package.json Version & Publish to GitHub Packages
         run: |
           CURRENT_VER=$(node -p "require('./package.json').version")
-          if [ "${GITHUB_EVENT_NAME}" = "release" ] && [ "${GITHUB_REF_NAME}" != "v${CURRENT_VER}" ]; then
+          if ! [[ "$CURRENT_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "${GITHUB_REF_NAME}" != "v${CURRENT_VER}" ]; then
             echo "Release tag ${GITHUB_REF_NAME} does not match v${CURRENT_VER}" >&2
             exit 1
           fi
-          PUBLISHED_VER=$(npm view @rafaelghif/aac-core version --registry=https://npm.pkg.github.com 2>/dev/null || echo "")
-          if [ "$CURRENT_VER" = "$PUBLISHED_VER" ]; then
+          if result=$(npm view "@rafaelghif/aac-core@$CURRENT_VER" version --registry=https://npm.pkg.github.com --prefer-online --loglevel=error --no-update-notifier 2>&1); then
+            [ "$result" = "$CURRENT_VER" ] || { echo "Unexpected GitHub Packages version response." >&2; exit 1; }
             echo "Version $CURRENT_VER is already published to GitHub Packages. Skipping."
+          elif grep -Eq '(^|[[:space:]])E404([[:space:]]|$)' <<< "$result"; then
+            npm publish --registry=https://npm.pkg.github.com --tag latest
           else
-            npm publish --registry=https://npm.pkg.github.com
+            echo "Unable to check GitHub Packages for version $CURRENT_VER. Check registry access before retrying." >&2
+            exit 1
           fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GH_PAT || github.token }}

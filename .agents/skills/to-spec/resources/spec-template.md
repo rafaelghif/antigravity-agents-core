@@ -96,9 +96,9 @@ sequenceDiagram
 
 ## 9. Traceability Matrix
 
-| Requirement | Invariants / Security | Ticket(s) | Public Seam | Test(s) |
+| Source ID | Related IDs covered by the same check | Ticket(s) | Public Seam | Test(s) |
 | :--- | :--- | :--- | :--- | :--- |
-| `REQ-001` | `INV-001`, `SEC-001` | `TBD` | `<seam>` | `<test>` |
+| `REQ-001` | `INV-001`, `SEC-001` | Assigned on the board | `<seam>` | `<test>` |
 
 ## 10. Production Readiness Definition & Open Questions
 

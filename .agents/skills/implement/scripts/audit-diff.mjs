@@ -1,7 +1,11 @@
 #!/usr/bin/env node
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import readBounded from '../../../bounded-file.cjs';
+
+const maxFileBytes = 8 * 1024 * 1024;
+const maxFindings = 40;
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
@@ -30,20 +34,33 @@ function isExempt(file) {
   return /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift))|(?:^|[\\/])(?:test|tests|__tests__|integration_test|fixtures?|mocks?)[\\/]/i.test(file) || isDocOrExample(file);
 }
 
-let diffFiles = [];
+let diffFiles;
+let repoRoot;
 try {
-  const status = execSync('git status --porcelain -uall', { cwd: rootDir, encoding: 'utf8' });
-  diffFiles = status
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => l.replace(/^[MADRCU?!]{1,2}\s+/, '').replace(/^.* -> /, '').replace(/^"|"$/g, ''));
-} catch (err) {
-  console.error(`FAIL: Unable to inspect git status in ${rootDir}: ${err.message}`);
+  const git = (cwd, ...args) => execFileSync('git', ['--literal-pathspecs', ...args], {
+    cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, killSignal: 'SIGKILL', maxBuffer: maxFileBytes,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+  });
+  repoRoot = fs.realpathSync(git(rootDir, 'rev-parse', '--show-toplevel').toString().replace(/\r?\n$/, ''));
+  const scope = path.relative(repoRoot, fs.realpathSync(rootDir)).split(path.sep).join('/') || '.';
+  const raw = git(repoRoot, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', scope);
+  const status = raw.toString('utf8');
+  if (!raw.equals(Buffer.from(status))) throw new Error('Unsupported path encoding');
+  diffFiles = status.split('\0').slice(0, -1).map((entry) => entry.slice(3));
+  if (diffFiles.length > 4096) throw new Error('Changed-file limit');
+} catch {
+  console.error('FAIL: Unable to inspect Git changes within the audit budget.');
   process.exit(1);
 }
 
 const findings = [];
+let findingCount = 0;
+let scanned = 0;
+let remaining = 48 * 1024 * 1024;
+const addFinding = (finding) => {
+  findingCount++;
+  if (findings.length < maxFindings) findings.push(finding);
+};
 const secretRules = [
   ['aws-key', /(?:A3T[A-Z0-9]|AKIA|ASIA)[A-Z0-9]{16}/],
   ['github-token', /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}/],
@@ -59,12 +76,22 @@ const tamperRe = /\b(?:\.skip\s*\(|it\.skip|test\.skip|describe\.skip|xit\s*\(|x
 const hardcodedUrlRe = /https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i;
 
 for (const rel of diffFiles) {
-  const full = path.join(rootDir, rel);
-  if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) continue;
-  let content = '';
+  const full = path.join(repoRoot, rel);
+  const label = /[\u0000-\u001f\u007f]/.test(rel) ? JSON.stringify(rel) : rel;
+  let content;
   try {
-    content = fs.readFileSync(full, 'utf8');
-  } catch { continue; }
+    const info = fs.lstatSync(full, { throwIfNoEntry: false });
+    if (!info) continue;
+    const parent = fs.realpathSync(path.dirname(full));
+    if (parent !== path.dirname(full) || !info.isFile()) throw new Error('Unsupported file');
+    const bytes = readBounded(full, Math.min(remaining, maxFileBytes));
+    remaining -= bytes.length;
+    content = bytes.toString('utf8');
+    scanned++;
+  } catch {
+    addFinding(`${label} [UNVERIFIED] Changed file is outside the regular-file scan or size budget. Inspect it directly.`);
+    continue;
+  }
 
   const lines = content.split('\n');
   const testOrDoc = isExempt(rel);
@@ -76,24 +103,25 @@ for (const rel of diffFiles) {
     if (!docOrExample) {
       for (const [ruleId, ruleRe] of secretRules) {
         if (ruleRe.test(line)) {
-          findings.push(`${rel}:${ln} [SECRET:${ruleId}] Credential/key literal detected (<REDACTED>).`);
+          addFinding(`${label}:${ln} [SECRET:${ruleId}] Credential/key literal detected (<REDACTED>).`);
         }
       }
     }
     if (!testOrDoc) {
-      if (disallowedPatternRe.test(line)) findings.push(`${rel}:${ln} [FAKE/STUB] Mock/dummy/TODO pattern in production file.`);
-      if (hardcodedUrlRe.test(line)) findings.push(`${rel}:${ln} [CONFIG] Hardcoded localhost URL in production code—externalize to config.`);
+      if (disallowedPatternRe.test(line)) addFinding(`${label}:${ln} [FAKE/STUB] Mock/dummy/TODO pattern in production file.`);
+      if (hardcodedUrlRe.test(line)) addFinding(`${label}:${ln} [CONFIG] Hardcoded localhost URL in production code—externalize to config.`);
     }
     if (isTestOnly && tamperRe.test(line) && !/aac\.test\.mjs$/i.test(rel)) {
-      findings.push(`${rel}:${ln} [TEST-TAMPER] Test skip or tautological assertion detected.`);
+      addFinding(`${label}:${ln} [TEST-TAMPER] Test skip or tautological assertion detected.`);
     }
   });
 }
 
-if (findings.length) {
-  console.error(`FAIL (${findings.length} finding(s)):`);
+if (findingCount) {
+  console.error(`FAIL (${findingCount} finding(s)):`);
   for (const f of findings) console.error(`- ${f}`);
+  if (findingCount > maxFindings) console.error(`Showing the first ${maxFindings} findings. Resolve or scope the remaining files for verification.`);
   process.exit(1);
 }
 
-console.log(`PASS: Audited ${diffFiles.length} modified/untracked file(s) with zero secret, stub, or test-tamper violations.`);
+console.log(`PASS: Audited ${scanned} modified/untracked file(s) with zero secret, stub, or test-tamper violations.`);

@@ -1,6 +1,6 @@
 # Master Skill Routing Directory
 
-Trigger conditions and deliverables for the 19 skills in this repository.
+Trigger conditions and deliverables for the 19 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated, explicit entry point for legacy boards.
 
 Platform contract:
 - Skills load from `.agents/skills/<skill-folder>/SKILL.md` (one level deep) and `~/.gemini/config/skills/`.

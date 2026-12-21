@@ -25,6 +25,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 2. **Research-First Gate (new features, schemas, libraries/APIs, security, or scaling/perf)**:
    - Verify exact installed library versions in manifests (`CONTEXT.md` + lockfile/manifest).
    - Run `/research` (`search_web` against primary docs) to confirm non-deprecated APIs, optimal schema/indexes, security defaults, scalability/perf, upgradable module seams, and simplest idiomatic code (KISS). Skip web search on pure local fixes.
+   - For dependency, runtime or CI changes, use the supply-chain evidence checklist in `/research` and retain its dated result with the check evidence.
 3. **Reuse, Lessons & Callers**: Read the assigned ticket, relevant index sections and active lessons for high-risk or recurring changes. Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint once a consequential contract is resolved or a slice is verified if work will span context windows.
 4. **Design Check** (invoke `/codebase-design` for non-trivial modules/seams): simple code (no premature wrappers), narrow DI seam for external I/O/SDK upgradability, O(n)/O(1) + zero N+1, disposal, typed config, `<REDACTED>` structured logs.
 
@@ -41,5 +42,5 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 2. **Risk-Tiered Review**. Apply `/code-review` to the diff in this session. Refresh the checkpoint if review will resume later.
 3. **Closed-Loop Self-Learning**: If user feedback, `🔴`/`🟡` review findings, research pitfalls, or bug root causes uncovered a repeatable rule, distill `<= 2` lines to `.agents/memory/LESSONS.md` (`/self-learn`) or promote it into a deterministic test/hook.
 4. **Completion & Compact Handover**:
-   - **Sprint tickets**: After review, mark the ticket and its board row `done`, unblock eligible dependents, then checkpoint via `/handoff`. Set the board to `DONE` when every ticket is done. If the current request includes more tickets, take the next one in board order in this session.
+   - **Sprint tickets**: After review, record check evidence and update the ticket and board row together. Reconcile the next queue and unblock eligible dependents, then checkpoint via `/handoff`. Set the board to `DONE` after verifying sprint-wide acceptance. If the current request includes more tickets, take the next one in board order in this session. When a contract changes, update affected source IDs and validate coverage before opening another ticket.
    - **Ad-hoc tasks**: Skip sprint bookkeeping. Commit only when authorized (Conventional Commits) and stop.

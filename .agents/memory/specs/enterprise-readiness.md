@@ -78,6 +78,8 @@ stateDiagram-v2
 
 | ID | Invariant | Forbidden State / Transition | Enforced By | Source |
 | :--- | :--- | :--- | :--- | :--- |
+| `INV-003` | Malformed input to pre-tool guards produces an explicit approval request. | Malformed input treated as approved. | `tests/aac.test.mjs` malformed-input cases | `DEC-002` |
+| `INV-005` | The package, install scripts and release docs use the same release version. | Conflicting version pins. | `tests/aac.test.mjs` version lockstep cases | `DEC-007` |
 | `INV-006` | Reviewer subagents (`adversarial-reviewer`, `security-auditor`, `architecture-planner`) must not declare `write_file` or `edit_file` in `tools`. | Reviewer subagent holding file-mutation tools. | `tests/aac.test.mjs` frontmatter policy assertion | `DEC-003` |
 | `INV-007` | Secret scanners must emit `file:line` and rule ID/category only, redacting or omitting any matched credential literal. | Secret literal echoed to hook `reason` or CLI output. | `production-no-mock-guard`, `audit-diff.mjs`, tests | `DEC-005` |
 | `INV-008` | Recursive workspace scanning skips `IGNORE_DIRS` and caps depth (`<= 5`) and package count (`<= 100`). | Unbounded traversal into `node_modules` or `.git`. | `scan-repo.mjs`, `quality-gate-stop-sensor` | `DEC-002`, `DEC-004` |
@@ -168,6 +170,10 @@ stateDiagram-v2
 | `REQ-006` | `INV-009` | Wave 3 | `spec-template.md`, `domain-modeling/`, `codebase-design/` | `tests/aac.test.mjs` + `validate-spec.mjs` diagram gate |
 | `REQ-007` | `NFR-006` | Wave 3 | `.agents/skills/perf-audit/`, `spec-template.md`, `issue-tracker.md` | `tests/aac.test.mjs` skill/link & template checks |
 | `REQ-008` | `INV-005`, `INV-009`, `INV-010`, `NFR-006`, `SEC-004` | Wave 4 | `validate-spec.mjs`, `validate-board.mjs`, `AGENTS.md`, `package.json` | `tests/aac.test.mjs` full lockstep, byte-cap & validator suite |
+| `ERR-004` | | Wave 1 | `scan-repo.mjs --root` | Call the CLI with a nonexistent root and verify exit 1 |
+| `ERR-005` | | Wave 2 | `Stop` decision JSON | `tests/aac.test.mjs` failing workspace gate |
+| `ERR-006` | | Wave 4 | `validate-spec.mjs` exit status | `tests/aac.test.mjs` missing spec coverage |
+| `ERR-007` | | Wave 4 | `validate-board.mjs` exit status | `tests/aac.test.mjs` premature ticket readiness |
 
 ## 10. Production Readiness Definition & Open Questions
 

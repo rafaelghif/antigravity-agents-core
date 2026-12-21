@@ -20,13 +20,14 @@ Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources
    - **Yes** → Build the coverage ledger, write tickets and validate once. Use `ask_question` when sequencing or ownership depends on a behavior-changing decision.
 
 ## Slicing workflow
-1. **Coverage Ledger**: Map 100% of `REQ-###`, `INV-###`, `NFR-###`, `SEC-###`, `ERR-###` to an owning ticket, public seam, and test.
+1. **Coverage Ledger**: Map every declared `REQ`, `INV`, `NFR`, `SEC` and `ERR` ID to a ticket, public seam and test. Each owning ticket lists the same IDs in `Source Requirements` or `Traceability`. If only a confirmed PRD exists, use its exact requirement links and normal board validation.
 2. **Lean Vertical Slices (`S`/`M`, `<= 1` session, target `<= 2.5 KB` each)**:
    - Carry the outcome, scope, risk tier, Reusable Assets (`path:symbol`), exact file touchpoints, upstream contract deltas, and observable acceptance criteria. Include relevant data bounds, errors, auth, and failure modes.
    - Link stable contracts by source ID or section. State decisions and values needed to implement the slice. Keep generic workflow and unrelated criteria at their source.
+   - Split by independently verifiable behavior through a public seam. Include the minimum UI, API, data or migration work that makes that behavior complete. A discovery spike is appropriate when its output is measured evidence that unblocks a decision. Split again when a ticket has multiple demoable outcomes or needs another session to verify safely.
 3. **Acyclic Queue**: Compute `Blocked by` from real dependencies. List tickets in delivery order. Waves may group related milestones in existing boards. The main agent completes one ticket at a time.
 4. **Validate**:
    ```bash
-   node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md
+   node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --spec=.agents/memory/specs/<feature-slug>.md
    ```
-   Use `--resume` for the bounded queue and `--next` for full machine-readable status. Honor a requested ticket first. On an unscoped sprint resume, finish `in-review`, then `in-progress`, before opening the first `ready` ticket in board order.
+   Run full coverage validation when the spec or ticket ownership changes. Omit `--spec` for a PRD or legacy board. Use `--resume` for the bounded queue and `--next` for full JSON. Honor an explicitly requested ticket. Otherwise finish `in-review`, then `in-progress`, then open the first unblocked `ready` ticket. For external blockers, record what unblocks the ticket and who can resolve it.
