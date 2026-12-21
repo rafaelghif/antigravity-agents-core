@@ -9,3 +9,8 @@ Every `🔴` item is a blocking defect (`REQUEST CHANGES`):
 5. **Shared UI & DRY (`🔴 Blocking`)**: Reuses/extends existing primitives, theme tokens, formatters, and clients (`CONTEXT.md`); zero parallel component copies or hardcoded colors/spacing.
 6. **Modularity & Maintainability (`🟡 Structural`)**: Deep modules with narrow I/O seams; sum types over boolean flag clusters; nesting depth ≤ 3; zero `TODO` stubs or dummy data.
 7. **Test Integrity (`🔴 Blocking`)**: Real verification suite passed (`exit 0`); zero `.skip`/`skip: true`/SUT mocks/tautologies; covers happy path, `N-1`/`N`/`N+1`, auth, idempotency, and failure mode.
+
+## Tier 2 lenses
+
+- **Security & Concurrency**. Trace tenant/owner predicates through each read and mutation. Verify fail-closed error contracts, redaction, constant-time secret comparisons, strict schema and prototype-key rejection, locking/idempotency, SSRF allowlists/DNS pinning, and canonical path containment where applicable.
+- **Architecture & Schema**. Verify caller compatibility and narrow I/O seams, migration and rollback safety via Expand-Migrate-Contract, bounded retries and timeouts, diagram fidelity, and documented architecture decisions where applicable.

@@ -1,25 +1,19 @@
 ---
 name: handoff
-description: Writes a compact <=450-token next-session resume packet (Read ONLY scope, contract delta, dead ends) to HANDOFF.md.
+description: Checkpoints unfinished work or sprint completion with a scoped resume path and verified evidence.
 ---
 
 # Handoff (Compact Cross-Session & Cross-Machine Continuity)
 
-Overwrite `.agents/memory/sprint/HANDOFF.md` using [resources/handoff-template.md](resources/handoff-template.md) (`<= 450` tokens) so a fresh session or another machine after `git pull` resumes in **one read** without re-exploring the codebase.
+Use the [handoff template](resources/handoff-template.md) at a ticket checkpoint, planned session switch, or before compacting if unfinished work could be lost. Target at most 450 tokens.
 
 ## Decision tree
 
-1. **Completed sprint ticket (`.agents/memory/sprint/SPRINT.md`)?**
-   - **Yes**:
-     1. Mark ticket + `SPRINT.md` `done`; **immediately unblock** downstream `blocked` → `ready` tickets whose blockers are all `done`.
-     2. Update `CONTEXT.md` (only if new seams/env keys changed) and `/self-learn` (only if a durable lesson surfaced).
-     3. Overwrite git-tracked `.agents/memory/sprint/HANDOFF.md` (delete stale `.scratch/handoff.md` WIP if present—never duplicate identical files).
-     4. Execute or propose one atomic Conventional Commit (`feat(scope): ... (#NN)`).
-   - **No (uncommitted mid-task pause)** → Write concise WIP resume packet to `.scratch/handoff.md` (update `.agents/memory/sprint/HANDOFF.md` only if a sprint is active).
-2. **Secrets or `.env` values present?**
-   - **Yes** → Record env var names only; redact captured values as `<REDACTED>`.
+1. **Sprint checkpoint?** Sync ticket and board state from verification and review, then overwrite `.agents/memory/sprint/HANDOFF.md`. Unblock dependents only after all dependencies are done. Clear a scratch handoff only if it described the same work and has been superseded.
+2. **Local ad-hoc pause?** Overwrite `.scratch/handoff.md`. Label uncommitted files as local and record the branch/ref needed to identify them. Track sprint handoffs in Git when authorized.
+3. **Completed with no next action?** Record completion and evidence. An unrelated new task can start without opening the checkpoint.
 
 ## Workflow
-1. Capture `git status -sb`, `git diff --stat`, and `git log -1 --oneline` in one command.
-2. Fill [resources/handoff-template.md](resources/handoff-template.md) strictly within `<= 450` tokens: **Next-Session Read Budget (`Read ONLY` + `Do NOT re-read`)**, **Active Contract Delta**, **Environment & Toolchain Preconditions**, **Unblocked Ready Queue**, **Falsified Approaches**, and **1 exact next command**.
-3. Stop once written.
+1. Check `git status -sb` and `git rev-parse --short HEAD`. Reference the ticket and evidence, record only the downstream contracts, relevant dead ends and next action. Include config names only and redact values. Let Git and the board supply history and the live queue.
+2. On resume, match the handoff to the requested work and verify the ref and ticket status. Use `validate-board.mjs --resume` when a current ticket or queue is needed. Open only the selected ticket. A `ready` ticket starts `/implement`. An `in-progress` ticket continues at its last checkpoint. An `in-review` ticket resumes pending verification, review or remediation. Expand to the relevant spec section if evidence is missing or stale.
+3. Use native `/compact` to continue the current conversation with a specific focus. Start a fresh session for unrelated work or after a checkpoint when old context is no longer useful.

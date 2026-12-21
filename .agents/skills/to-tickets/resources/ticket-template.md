@@ -8,12 +8,11 @@
 
 ## 1. Outcome & Scope
 - **Demoable Outcome**: <single observable production outcome>
-- **In-Scope**: <exact capability, validation, auth, UI states, config/logging, tests>
-- **Out-of-Scope**: <explicit exclusions; never defer security, validation, or tests>
+- **Scope**: <capability, boundaries, and explicit exclusions>
 
 ## 2. Reusable Codebase Assets & Touchpoints
 - **Reuse (`path:symbol`)**: <UI primitives/tokens, utils, hooks, clients, schemas — or `N/A — reason`>
-- **Config & Structured Logger Seams**: <exact config loader + logger `path:symbol`, env var names only>
+- **Config & Structured Logger Seams**: <when changed, link `path:symbol` and env names>
 - **Callers Checked (`rg -n`)**: <affected `path:line` or `None — net-new seam`>
 
 ### Exact File Touchpoints
@@ -22,7 +21,7 @@
 | `CREATE` \| `MODIFY` \| `DELETE` | `<exact/path>` | `<exact symbol>` | `<single responsibility>` |
 
 ## 3. Contracts, Invariants & Data, Schema & Error Matrix
-- **Invariants & Rules**: <verbatim `INV-###`, `ST-###`, `SEC-###`, `NFR-###`, UI states/disposal — omit inapplicable prose>
+- **Invariants & Rules**: <applicable source IDs or links, plus ticket-specific values and upstream contract deltas>
 - **Public Seam**: `<exported signature / endpoint / CLI contract>`
 
 | Surface / Field | Type, Bounds & Format | Error Condition (`ERR-###`) | Status / Code & Recovery |
@@ -38,5 +37,4 @@
 ## 5. Completion Proof & Downstream Delta
 - **Post-Ticket Self-Check & Review**: `<pending | Tier 0 deterministic PASS | Tier 1/2 APPROVE>` | **Commit SHA**: `<pending | sha>`
 - **Verification Output**: `<pending | cmd -> exit 0>`
-- **Downstream Contracts**: `<new path:symbol, env keys, or schemas needed by unblocked tickets | None>`
-- **Falsified Approaches**: `<dead ends not to repeat | None>`
+- **Downstream Contracts**: <new path:symbol, env keys, or schemas needed by unblocked tickets; omit if none>

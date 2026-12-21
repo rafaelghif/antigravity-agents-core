@@ -11,7 +11,7 @@ Platform contract:
 ## 1. Core LLM Execution Invariants
 
 1. **Anti-Yes-Man & Ambiguity Stop**: When a prompt, PRD, or ticket has missing behaviors, undefined UI states, unclear auth rules, or conflicts with existing code, stop and call `ask_question`. Never invent defaults.
-2. **Index Before Coding**: Populate or read `CONTEXT.md` (`/index-project`) and verify existing UI primitives, helpers, schemas, and commands before editing.
+2. **Index Before Coding**: Populate a missing or stale `CONTEXT.md` with `/index-project`. Load relevant sections and verify primitives, helpers, schemas and commands before editing.
 3. **Zero Duplicate Code / Shared UI**: Always search existing directories first; follow `Reuse → Extend → Compose → Create`.
 4. **Production-Grade by Default**: No mock stores, dummy tokens, fake data, or deferred `TODO`s in production paths.
 5. **Closed-Loop Proof**: Run the real build/typecheck/lint/test suite via `run_command` after the final edit (`exit 0`) with zero test tampering.
@@ -36,7 +36,7 @@ User Request / PRD / Ticket
    │
    ├─ Bug / regression ────────────────────────────► diagnosing-bugs -> tdd / safe-refactor
    │
-   ├─ External API / 2026 best-practice research ──► research
+   ├─ External API / current primary docs ─────────► research
    │
    ├─ Schema or API contract change ───────────────► database-migration
    │

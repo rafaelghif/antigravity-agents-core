@@ -1,6 +1,6 @@
 # Google Antigravity Platform Features & Best Practices Reference
 
-Authoritative operational reference and architectural best practices synthesized from `https://antigravity.google/docs/features/` and `https://antigravity.google/docs/changelog/`.
+Platform guidance for AAC. Model and lifecycle guidance verified on December 21, 2026. [Antigravity changelog](https://antigravity.google/docs/changelog/)
 
 ---
 
@@ -42,8 +42,7 @@ In Google Antigravity 2.0+, agents operate within **Projects** providing deep ar
   - Supports recurring triggers with minute-level precision as well as immediate on-demand runs via `Run Now`.
   - Guided setup with `Create with Prompt` allowing agents to construct automations conversationally.
   - Configurable model tiers: Flash Lite, Flash, or Pro.
-- **Session Compacting (`/compact`)**:
-  - When conversations grow long, `/compact` compresses historical context into an executive summary, clearing context window capacity while retaining core instructions and progress.
+- Inspect context with `/context` in the CLI. Use `/compact [message]` to continue the current conversation with a checkpoint focused on decisions, open work and verification. Use native resume for the same conversation or begin a fresh session from a matching project handoff when changing tasks. [Context and tokens](https://antigravity.google/docs/learn/context-and-tokens/), [Compaction](https://antigravity.google/docs/commands/compact/), [CLI conversations](https://antigravity.google/docs/cli/conversations/)
 
 ---
 
@@ -74,13 +73,14 @@ In Google Antigravity 2.0+, agents operate within **Projects** providing deep ar
 ## 6. JSON Lifecycle Hooks & Custom Agent Declarations
 
 Intercept and enforce guardrails at critical agent execution lifecycle stages via `.agents/hooks.json` (workspace or global) or directly within custom agent frontmatter (`hooks:`):
+- `SessionStart`: Attach brief startup hints once for a new conversation.
 - `PreToolUse`: Intercept commands or file edits before execution (e.g., blocking dangerous git operations).
 - `PostToolUse`: Validate tool execution output.
 - `PreInvocation`: Set up preconditions before a model turn begins.
 - `PostInvocation`: Inspect or audit generated model output.
 - `Stop`: Quality gates and handoff reminders before session conclusion.
 
-Hooks receive JSON on stdin and return JSON on stdout (camelCase protojson). The documented payload always includes `conversationId`, `workspacePaths`, `transcriptPath`, `artifactDirectoryPath`, and `modelName`. The working directory of the hook command is guaranteed to be the directory containing `hooks.json` (e.g., `.agents/`). `PreToolUse` gates a call with `decision`: `"allow"`, `"deny"`, `"ask"`, or `"force_ask"`, and supports argument injection/rewriting via `overwrite`. Multi-repo hooks can resolve root paths from `workspacePaths`.
+Native hooks exchange camel-case JSON on stdin/stdout. Resolve workspace files through `workspacePaths`. The payload `cwd` describes the agent's command working directory. Compare `conversationId` and `rootConversationId` to skip irrelevant startup guidance in subagents when both fields are available. Injected system messages persist in the conversation, so AAC emits only actionable bootstrap hints. Execution errors in workspace hooks fail open at the host level. [Native hook contract](https://antigravity.google/docs/hooks/)
 
 ---
 
@@ -140,34 +140,25 @@ Hooks receive JSON on stdin and return JSON on stdout (camelCase protojson). The
 3. **Strategic Context Enrichment**:
    - Use `@` mentions for files and rule references.
    - Keep prompt payloads token-efficient through progressive disclosure (`SKILL.md`).
-4. **Git Worktree Isolation for Parallel Work**:
-   - Isolate subagent branches in Git worktrees (`Workspace: "branch"` or `"share"`) to maintain clean and reliable integration.
+4. **Git Worktree Isolation for Parallel Work**.
+   - Use `Workspace: "branch"` for isolated agent worktrees. Pass the ticket path, relevant contracts, file scope, and verification command. Subagent conversations start with fresh context. [Custom subagents](https://antigravity.google/docs/subagents/)
 
 ---
 
-## 12. Dynamic Model Tier Architecture & Execution Matrix
+## 12. Gemini Helium and model routing
 
-Antigravity natively routes tasks across dynamic model capability tiers. Instead of coupling workflows to transient model version strings, the execution harness adapts based on runtime tier characteristics:
+Google introduced Gemini Helium in Antigravity on December 18, 2026. Antigravity offers Low, Medium, High (default), and Extra High. Check available models with `agy models` or the model picker and use an ID returned by your CLI for `--model`. Model names and availability can vary across product surfaces. [Helium release](https://antigravity.google/blog/gemini-helium-in-google-antigravity/), [Helium model card](https://deepmind.google/models/model-cards/gemini-helium/)
 
-### 1. High-Speed / Distilled Iteration Tiers
-- **Characteristics**: Low-latency, high-throughput, multi-turn tool loops, and automated continuous integration.
-- **Vulnerability**: Vulnerable to instruction dilution, lost-in-the-middle degradation, and premature completion shortcuts.
-- **Methodological Safeguards**:
-  - Enforce affirmative operational formulas ("Inspect X, wire real Y, fail fast on Z") over passive prohibitions.
-  - Employ progressive disclosure (`model_decision` / `glob`) to keep static prompt payloads strictly bounded.
-  - Rely on deterministic Node.js lifecycle hooks (`PreToolUse`) to mechanically intercept destructive or invalid actions.
+| Work | Suggested starting point |
+| :--- | :--- |
+| Scoped file lookup or deterministic checks | Direct tools, or Helium Low/Medium for a bounded investigation with a verifiable answer |
+| Normal implementation and integration | Helium High plus the package's verification and risk-based review |
+| Cross-module design or high-risk review | Helium Extra High or a stronger parent model offered by your account. Keep the full security and architecture review. |
+| Extended work with separable planning and execution | If your account exposes Orchestrator, select Helium as executor with an available stronger planner. Use isolated worktrees when dispatching independent tickets. |
 
-### 2. Frontier Reasoning Tiers
-- **Characteristics**: Large-scale internal test-time compute (extended chain-of-thought tokens), deep logic deliberation, and long-horizon autonomy.
-- **Strengths**: Excels at holistic codebase refactoring, complex state-machine synchronization, and end-to-end vulnerability patching.
-- **Methodological Posture**:
-  - Leverages `<thinking_rubric>` to systematically audit caller blast radiuses, edge cases, and architectural seams inside the reasoning phase.
-  - Formulates multi-step execution plans and hermetic public test seams before modifying shared interfaces.
+Custom agents use the platform's `flash`, `inherit`, and `pro` tiers in frontmatter. AAC registers a `flash` Tier 1 reviewer and an `inherit` Tier 2 reviewer. `invoke_subagent` selects the registered agent by name, and the host resolves its model tier. Keep Gemini API IDs and API thinking configuration out of that frontmatter. [Custom subagent schema](https://antigravity.google/docs/subagents/), [Native tool contract](https://antigravity.google/docs/hooks/#agent-collaboration), [Helium API guide](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium)
 
-### 3. Model-Agnostic Invariants
-- **Thinking Steering**: Mandatory evaluation of the 4 check-gates (Blast Radius, 6 Pillars, Ponytail Ladder, Verification Command) during internal reasoning.
-- **Zero Mocks**: Real drivers reading from environment variables; mocks strictly isolated to test directories.
-- **Execution Evidence**: Tasks require terminal verification (`exit code: 0`) before completion can be reported.
+For comparisons, run the same task and model in fresh sessions using identical plugins and permissions. Use `agy -p ... --output-format json` and record `usage.input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`, and elapsed time. Also check acceptance criteria, security checks, and review behavior. Repeat representative tasks before generalizing from a smoke run. [Headless CLI output](https://antigravity.google/docs/cli/headless/), [Context guidance](https://antigravity.google/docs/learn/context-and-tokens/)
 
 ---
 

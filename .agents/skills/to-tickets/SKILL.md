@@ -17,16 +17,16 @@ Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources
    - **Yes** → Step 3.
 3. **Is `CONTEXT.md` populated with verified reusable assets and commands?**
    - **No** → Run `/index-project` first.
-   - **Yes** → Build coverage ledger, confirm Wave DAG via `ask_question`, write lean tickets, and validate once.
+   - **Yes** → Build the coverage ledger, write tickets and validate once. Use `ask_question` when sequencing or ownership depends on a behavior-changing decision.
 
 ## Slicing workflow
 1. **Coverage Ledger**: Map 100% of `REQ-###`, `INV-###`, `NFR-###`, `SEC-###`, `ERR-###` to an owning ticket, public seam, and test.
 2. **Lean Vertical Slices (`S`/`M`, `<= 1` session, target `<= 2.5 KB` each)**:
-   - Include **Risk Tier (`Tier 0|1|2`)**, **Reusable Assets (`path:symbol`)**, **Exact File Touchpoints**, **Data, Schema & Error Matrix**, **Do-Not-Invent Guards**, and **Acceptance Criteria** verbatim from spec/`CONTEXT.md`.
-   - Never copy generic `implement/SKILL.md` steps or `review-rubric.md` checklists into tickets, and omit inapplicable `N/A` paragraphs.
+   - Carry the outcome, scope, risk tier, Reusable Assets (`path:symbol`), exact file touchpoints, upstream contract deltas, and observable acceptance criteria. Include relevant data bounds, errors, auth, and failure modes.
+   - Use source IDs and section links for stable contracts. State decisions and values a worker needs to execute this slice. Keep generic workflow, rules and unrelated acceptance criteria at their source.
 3. **Acyclic Parallel Waves**: Compute `Blocked by` strictly from real dependencies; keep file touchpoints disjoint within each parallel wave.
 4. **Validate**:
    ```bash
-   node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --next
+   node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md
    ```
-   Stop once validated.
+   Use `--resume` to recover the next candidates without reading the whole board. Use `--next` for the full wave queue.

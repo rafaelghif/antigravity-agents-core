@@ -653,7 +653,7 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
   }
 });
 
-test('P1-1: SessionStart hook resolves workspacePaths from stdin instead of process cwd', () => {
+test('P1-1: SessionStart routes actionable hints by workspace and keeps routine starts quiet', () => {
   const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
   const sessionHookCmd = hooks['lifecycle-session-bootstrap'].SessionStart[0].command;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-session-test-'));
@@ -661,24 +661,24 @@ test('P1-1: SessionStart hook resolves workspacePaths from stdin instead of proc
     fs.mkdirSync(path.join(tmpDir, '.scratch'), { recursive: true });
     fs.mkdirSync(path.join(tmpDir, '.agents', 'memory', 'sprint'), { recursive: true });
     fs.writeFileSync(path.join(tmpDir, '.scratch', 'handoff.md'), '# Handoff\n');
+    fs.writeFileSync(path.join(tmpDir, '.agents', 'memory', 'sprint', 'HANDOFF.md'), 'HANDOFF_BODY_SENTINEL');
     fs.writeFileSync(path.join(tmpDir, '.agents', 'memory', 'sprint', 'SPRINT.md'), '# Sprint\n');
     fs.writeFileSync(path.join(tmpDir, '.agents', 'memory', 'LESSONS.md'), '# Lessons\n| `L-001` | `code-review` | hooks | rule | ref | `active` |\n| `L-002` | `test-failure` | cli | rule | ref | `active` |\n');
 
     const out = runHook(sessionHookCmd, { workspacePaths: [tmpDir] }, repoRoot);
     const message = JSON.stringify(out);
-    assert.match(message, /handoff\.md/);
-    assert.match(message, /\.agents\/memory\/sprint\/SPRINT\.md/);
-    assert.match(message, /\.agents\/memory\/LESSONS\.md/);
-    assert.match(message, /2 active; filter via rg -i/, 'SessionStart must report active lesson count and grep-filtered retrieval guidance');
-    assert.match(message, /Active resume files/i, 'Active sprint and scratch handoff must be surfaced');
+    assert.match(message, /\.scratch\/handoff\.md/);
+    assert.match(message, /\.agents\/memory\/sprint\/HANDOFF\.md/);
+    assert.doesNotMatch(message, /HANDOFF_BODY_SENTINEL|SPRINT\.md|LESSONS\.md|2 active/);
 
     // Completed sprint (Board Status: DONE) must suppress sprint resume prompts while still surfacing .scratch/handoff.md WIP
     fs.writeFileSync(path.join(tmpDir, '.agents', 'memory', 'sprint', 'SPRINT.md'), '# Sprint\n- **Board Status**: `DONE`\n');
     const doneWithScratch = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmpDir] }, repoRoot));
-    assert.match(doneWithScratch, /Active resume files \(\.scratch\/handoff\.md\)/, '.scratch/handoff.md WIP must still surface even when SPRINT.md is DONE');
+    assert.match(doneWithScratch, /Resume only matching work: \.scratch\/handoff\.md/, 'Scratch WIP remains visible even when the sprint is done');
+    assert.doesNotMatch(doneWithScratch, /\.agents\/memory\/sprint\//);
     fs.rmSync(path.join(tmpDir, '.scratch', 'handoff.md'));
     const doneNoScratch = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmpDir] }, repoRoot));
-    assert.doesNotMatch(doneNoScratch, /Active resume files/i, 'Completed sprint (DONE) with no .scratch WIP must not trigger eager sprint resume reads');
+    assert.deepEqual(JSON.parse(doneNoScratch).injectSteps, [], 'A finished sprint with ordinary project memory should be quiet');
 
     // Legacy v6.4.0 fallback: docs/sprint/SPRINT.md & docs/learnings/LESSONS.md still detected when .agents/memory/* absent
     const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-session-legacy-'));
@@ -701,14 +701,27 @@ test('P1-1: SessionStart hook resolves workspacePaths from stdin instead of proc
       const ctxTemplateMsg = JSON.stringify(ctxTemplateOut);
       assert.match(ctxTemplateMsg, /\/index-project/, 'Unindexed template CONTEXT.md must advise running /index-project');
 
+      fs.writeFileSync(path.join(tmpDir, '.agents', 'memory', 'sprint', 'SPRINT.md'), '# Sprint\n- **Board Status**: `READY`\n');
+      const combined = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmpDir, contextOnlyDir] }, repoRoot));
+      assert.match(combined, /Workspace 1: Resume only matching work.*Workspace 2: Unindexed CONTEXT\.md/);
+      const subagent = runHook(sessionHookCmd, {
+        workspacePaths: [tmpDir, contextOnlyDir],
+        conversationId: 'worker',
+        rootConversationId: 'parent',
+      }, repoRoot);
+      assert.deepEqual(subagent.injectSteps, [], 'An isolated worker should receive task-specific context from its caller');
+      const topLevel = runHook(sessionHookCmd, {
+        workspacePaths: [contextOnlyDir],
+        conversationId: 'parent',
+        rootConversationId: 'parent',
+      }, repoRoot);
+      assert.match(JSON.stringify(topLevel), /\/index-project/);
+      assert.deepEqual(runHook(sessionHookCmd, { workspacePaths: [null, 45, 'relative'] }, repoRoot).injectSteps, []);
+      assert.match(JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [], cwd: contextOnlyDir }, repoRoot)), /\/index-project/);
+
       fs.writeFileSync(path.join(contextOnlyDir, 'CONTEXT.md'), '# Context\n- **Primary Purpose**: Billing API\n| _[Defined via /domain-modeling]_ | | | |\n');
       const ctxOut = runHook(sessionHookCmd, { workspacePaths: [contextOnlyDir] }, repoRoot);
-      const ctxMsg = JSON.stringify(ctxOut);
-      assert.match(ctxMsg, /CONTEXT\.md/);
-      assert.doesNotMatch(ctxMsg, /\/index-project/, 'Indexed CONTEXT.md with untouched /domain-modeling placeholders in §6-7 must not nag to re-run /index-project');
-      assert.doesNotMatch(ctxMsg, /handoff\.md/);
-      assert.doesNotMatch(ctxMsg, /SPRINT\.md/);
-      assert.match(ctxMsg, /Consult CONTEXT\.md on demand/i);
+      assert.deepEqual(ctxOut.injectSteps, [], 'An indexed workspace remains quiet even with unrelated unfilled domain sections');
     } finally {
       fs.rmSync(contextOnlyDir, { recursive: true, force: true });
     }
@@ -762,7 +775,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const agentsPath = path.join(repoRoot, 'AGENTS.md');
   const agentsSize = fs.statSync(agentsPath).size;
   assert.ok(agentsSize < 24000, `AGENTS.md (${agentsSize} bytes) exceeds Antigravity 24,000-byte cap and would be truncated`);
-  assert.ok(agentsSize < 4500, `AGENTS.md (${agentsSize} bytes) should stay lean (< 4.5 KB) to minimize always-on token overhead`);
+  assert.ok(agentsSize < 3500, `AGENTS.md (${agentsSize} bytes) exceeds the 3.5 KB always-on budget`);
   const agentsContent = fs.readFileSync(agentsPath, 'utf8');
   for (const file of ruleFiles) {
     assert.ok(agentsContent.includes(file), `AGENTS.md rule index is missing ${file} (silent progressive-disclosure drift)`);
@@ -851,10 +864,11 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const agentFiles = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'));
   assert.deepEqual(
     agentFiles.map((f) => f.replace(/\.md$/, '')).sort(),
-    ['adversarial-reviewer', 'architecture-planner', 'codebase-investigator', 'security-auditor', 'verification-runner'],
+    ['adversarial-reviewer', 'architecture-planner', 'codebase-investigator', 'implementation-reviewer', 'security-auditor', 'verification-runner'],
     'Subagent set drifted from the documented catalog',
   );
-  const readOnlyReviewers = new Set(['adversarial-reviewer.md', 'architecture-planner.md', 'security-auditor.md']);
+  const readOnlyReviewers = new Set(['adversarial-reviewer.md', 'architecture-planner.md', 'implementation-reviewer.md', 'security-auditor.md']);
+  const reviewTiers = new Map([['implementation-reviewer.md', 'flash'], ['adversarial-reviewer.md', 'inherit']]);
   for (const file of agentFiles) {
     const content = fs.readFileSync(path.join(agentsDir, file), 'utf8');
     const frontmatter = readFrontmatter(path.join(agentsDir, file));
@@ -862,6 +876,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     assert.ok(agentDesc.length > 20 && agentDesc.length <= 125, `Subagent ${file} description (${agentDesc.length} chars) should be 21..125 chars for token efficiency`);
     assert.match(frontmatter, /commandExecutionPolicy:\s*(sandbox|off)/, `Subagent ${file} must use sandbox or off policy`);
     assert.match(frontmatter, /model:\s*(inherit|flash|pro)/, `Subagent ${file} has an unsupported model tier`);
+    if (reviewTiers.has(file)) assert.equal(frontmatterValue(frontmatter, 'model'), reviewTiers.get(file));
     assert.match(frontmatter, /mainAgent:\s*false/, `Subagent ${file} should not be selectable as a main agent`);
     const toolMatches = [...frontmatter.matchAll(/^\s*-\s*([a-z_]+)\s*$/gm)].map((m) => m[1]);
     for (const tool of toolMatches) {
@@ -987,6 +1002,8 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(codeReview, /review-rubric\.md/);
   assert.match(codeReview, /Max 1 Review Subagent/i);
   assert.match(codeReview, /Multi-Lens Audit/i);
+  assert.match(codeReview, /Tier 1[^\n]*`implementation-reviewer`/);
+  assert.match(codeReview, /Tier 2[^\n]*`adversarial-reviewer`/);
   assert.match(codeReview, /Stop & loop control/i);
 
   // Enterprise diagrams, ops/rollout/API contracts, perf-audit, wave-execute, and multi-tracker docs
@@ -1001,7 +1018,7 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(domainModeling, /stateDiagram-v2/);
   assert.match(domainModeling, /erDiagram/);
   assert.match(codebaseDesign, /C4Container|sequenceDiagram/);
-  assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /workspace:\s*"share"|workspace: share/i);
+  assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /Workspace:\s*"branch"/);
   assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /Blackboard/i);
   assert.match(read(`${skillsRoot}/wave-execute/SKILL.md`), /Critic Loop/i);
   assert.match(read(`${skillsRoot}/perf-audit/SKILL.md`), /EXPLAIN ANALYZE/);
@@ -1029,6 +1046,95 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(trackerDoc, /GitLab/);
   const releaseAuditRule = read('.agents/rules/release-audit.md');
   assert.match(releaseAuditRule, /gitleaks|SBOM/i);
+});
+
+test('Sprint resume validates the complete board and returns a bounded actionable queue', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-resume-'));
+  const board = path.join(tmp, 'SPRINT.md');
+  const script = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+  const run = (...flags) => spawnSync(process.execPath, [script, board, ...flags], { cwd: tmp, encoding: 'utf8' });
+  const writeTicket = (id, status, blockers = 'None') => {
+    fs.writeFileSync(path.join(tmp, `${id}.md`), [
+      `# Ticket #${id}`,
+      `- **Status**: \`${status}\``,
+      `- **Blocked by**: \`${blockers}\``,
+      '- **Source Requirements**: REQ-001',
+      '- **Source Decisions**: DEC-001',
+      '## Reusable Codebase Assets',
+      '## Exact File Touchpoints',
+      '## Do-Not-Invent',
+      '- **Verification Command**: `npm test`',
+    ].join('\n'));
+  };
+  try {
+    const ids = ['01', '02', '03', '04', '05', '06', '07', '08'];
+    const rows = ids.map((id) => `| [\`#${id}\`](${id}.md) | Ticket |`).join('\n');
+    fs.writeFileSync(board, rows);
+    for (const id of ids) writeTicket(id, 'ready');
+    writeTicket('06', 'in-progress');
+    writeTicket('07', 'in-review');
+    writeTicket('08', 'blocked', '#01, #02, #03, #04');
+    const resume = run('--resume');
+    assert.equal(resume.status, 0, resume.stderr);
+    assert.deepEqual(JSON.parse(resume.stdout), {
+      boardStatus: 'IN_PROGRESS',
+      done: 0,
+      total: 8,
+      inProgress: 2,
+      ready: 5,
+      blocked: 1,
+      candidates: [
+        { id: '#07', file: '07.md', status: 'in-review' },
+        { id: '#06', file: '06.md', status: 'in-progress' },
+        { id: '#01', file: '01.md', status: 'ready' },
+      ],
+    });
+    assert.equal(JSON.parse(run('--next').stdout).ready.length, 5);
+    assert.notEqual(run('--next', '--resume').status, 0);
+
+    writeTicket('07', 'in-review', '#08');
+    assert.match(run('--resume').stderr, /in-review.*blocker #08/);
+    writeTicket('07', 'reviewing');
+    assert.match(run('--resume').stderr, /#07.*valid Status/);
+    writeTicket('07', 'done');
+    fs.writeFileSync(board, `- **Board Status**: \`DONE\`\n${rows}`);
+    assert.match(run('--resume').stderr, /Board Status is DONE while tickets remain unfinished/);
+    const table = [
+      '| Ticket | Title | Status |',
+      '| :--- | :--- | :--- |',
+      '| [`#01`](01.md) | Sample \\| title | `ready` |',
+    ].join('\n');
+    fs.writeFileSync(board, `${table}\n\n## Traceability\n| REQ-001 | [\`#01\`](01.md) |\n`);
+    const withReference = run('--resume');
+    assert.equal(withReference.status, 0, withReference.stderr);
+    assert.equal(JSON.parse(withReference.stdout).total, 1);
+    fs.writeFileSync(board, table.replace('`ready`', '`blocked`'));
+    assert.match(run('--resume').stderr, /#01.*disagrees with its board row/);
+    fs.writeFileSync(board, `${table}\n${table.split('\n')[2]}`);
+    assert.match(run('--resume').stderr, /Duplicate ticket #01/);
+    writeTicket('01', 'done');
+    const completedWave = table.replace('`ready`', '`done`');
+    const nextWave = table.replace('#01', '#02').replace('01.md', '02.md');
+    fs.writeFileSync(board, `${completedWave}\n\n## Wave 2\n\n${nextWave}\n`);
+    const nextWaveResume = run('--resume');
+    assert.equal(nextWaveResume.status, 0, nextWaveResume.stderr);
+    assert.equal(JSON.parse(nextWaveResume.stdout).boardStatus, 'READY');
+    assert.deepEqual(JSON.parse(nextWaveResume.stdout).candidates, [{ id: '#02', file: '02.md', status: 'ready' }]);
+
+    fs.writeFileSync(board, rows);
+    for (const id of ids) writeTicket(id, 'blocked');
+    writeTicket('01', 'blocked', '#02, #03, #04, #05');
+    const blocked = run('--resume');
+    assert.equal(blocked.status, 0, blocked.stderr);
+    const summary = JSON.parse(blocked.stdout);
+    assert.equal(summary.boardStatus, 'BLOCKED');
+    assert.equal(summary.candidates.length, 3);
+    assert.deepEqual(summary.candidates[0], {
+      id: '#01', status: 'blocked', waitingOn: ['#02', '#03', '#04'], blockerCount: 4,
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('P1-9: Black-box skill scripts support --help and validate multi-language repos, specs, boards, and diffs', () => {

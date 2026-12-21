@@ -3,7 +3,7 @@
 - **Feature**: `<feature-slug>` | **Spec**: `.agents/memory/specs/<feature-slug>.md` (`READY FOR TICKETS`) | **Handover**: `.agents/memory/sprint/HANDOFF.md`
 - **Board Status**: `READY` \| `IN_PROGRESS` \| `DONE` | **Quality Bar**: `production` | **Active Wave**: `Wave 1`
 - **Verification Command**: `<exact test + typecheck + lint command>`
-- **Quick Resume Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --next`
+- **Quick Resume Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --resume`
 
 ## 1. Execution Waves & Backlog (DAG)
 
@@ -21,5 +21,5 @@
 
 ## 3. Wave Exit Gate & Lifecycle
 
-- **Transitions**: `blocked → ready → in-progress → in-review → done` (flip in real time; unblock dependent tickets immediately).
+- **Transitions**: `blocked → ready → in-progress → in-review → done`. Update the ticket and its row in the same checkpoint. Unblock dependents when all their blockers are done. Mark the entire board `DONE` after its last ticket is done.
 - **Wave Exit Gate**: All wave tickets `done`, verification command exits `0`, `audit-diff.mjs` + risk-tiered `/code-review` pass, `.agents/memory/sprint/HANDOFF.md` updated.

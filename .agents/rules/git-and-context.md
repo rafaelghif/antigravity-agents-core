@@ -13,6 +13,5 @@ description: "Apply when committing, managing branches/worktrees, updating CONTE
    - Keep `docs/` **100% exclusive** to application/system documentation (API docs, system architecture guides, user manuals, runbooks).
    - Store all project-owned agent workflow & memory artifacts under `.agents/memory/` (`LESSONS.md`, `discovery/`, `specs/`, `sprint/`, `domains/`, `adr/`), which AAC CLI upgrades/uninstalls never overwrite or delete.
 6. **Scoped Cross-Machine Handover**:
-   - Completed sprint checkpoints live in git-tracked `.agents/memory/sprint/HANDOFF.md` + `.agents/memory/sprint/SPRINT.md`.
-   - Use `.scratch/handoff.md` strictly for uncommitted mid-ticket WIP pauses (avoid duplicating completed checkpoints).
+   - Use `/handoff` for tracked sprint checkpoints and local ad-hoc pauses. Reconcile refs and ticket status on resume. Keep board status in `SPRINT.md` and working-tree evidence in Git.
 7. **ADRs & DDRs**: Write `.agents/memory/adr/NNNN-<slug>.md` only when a decision passes all 3 ADR gates; store DDRs in `.agents/memory/discovery/<feature-slug>.md`.

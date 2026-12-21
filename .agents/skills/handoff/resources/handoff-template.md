@@ -1,26 +1,14 @@
-# Session Handoff (Compact Resume Packet, <= 450 Tokens)
+# Session Handoff
 
-> Overwrite per checkpoint (do not append historical logs—Git history owns chronology).
+- **Task / ref**: <ticket or goal> · <branch>@<short SHA>
+- **Git Working Tree Snapshot**: <clean or uncommitted files needed to resume>
+- **State / evidence**: <phase, blocker if any, last verified command + exit code, review verdict or pending>
 
-- **Timestamp / Ref**: `YYYY-MM-DDTHH:MM:SSZ` | `<branch>` @ `<short-sha>`
-- **Last Completed**: `<#NN - Title | None>` | **Verify**: `<cmd> -> PASS (exit 0)` | **Review**: `<Tier 0 PASS | APPROVE>`
-- **Unblocked Ready Queue**: `<#MM, #KK | None>`
+## Next-Session Read Budget
 
-## 1. Next-Session Read Budget (Anti-Over-Exploration)
-- **Read ONLY**: `.agents/memory/sprint/tickets/<MM>-<slug>.md` + `<1–3 target files>`
-- **Do NOT re-read**: completed tickets, full `.agents/memory/specs/`, or unrelated directories unless a contract is missing.
-- **Query DAG (if needed)**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --next`
-
-## 2. Active Contract Delta (Consumed by Next Ticket)
-- **New/Changed Seams (`path:symbol`)**: `<exact exported signature or None>`
-- **New Env/Config Keys (names only)**: `<KEY_NAME or None>`
-- **Git Working Tree Snapshot**: `<clean after commit | modified file list>`
-- **Environment & Toolchain Preconditions**: `<Runtime/DB/service versions or N/A>`
-
-## 3. Falsified Approaches & Gotchas
-- `<dead end or rejected pattern + why | None>` (durable lessons in `.agents/memory/LESSONS.md`)
-
-## 4. Immediate Next Session Action
-```text
-/implement .agents/memory/sprint/tickets/<MM>-<slug>.md
-```
+- **Read ONLY**: <active ticket and exact paths/sections required next>
+- **Active Contract Delta**: <changed `path:symbol`, decision ID, or upstream evidence; omit if unchanged>
+- **Environment & Toolchain Preconditions**: <changed runtime or config names; omit if unchanged>
+- **Unblocked Ready Queue**: Run the board's `--resume` query as needed. The board owns current status.
+- **Falsified Approaches**: <relevant dead end and reason; omit if none>
+- **Next action**: <one concrete action, or complete>

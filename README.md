@@ -25,9 +25,9 @@ Out-of-the-box coding agents often jump straight into code without researching c
 
 - **Research-First Grounding & Auto-Index**: Initializes a clean `CONTEXT.md` template (never leaking AAC's own index) that automatically triggers `/index-project` (`scan-repo.mjs`) to capture exact installed library versions, commands, config/logging seams, and shared UI/utilities. Before designing or coding new features, schemas, library integrations, security flows, or scaling/perf changes, the agent runs live primary-docs research (`/research`) to validate current best practices, schema/index optimization, maintainability, upgradability, and simplest idiomatic code (KISS).
 - **100% Docs Isolation (`.agents/memory/` vs `docs/`)**: Keeps your repository's `docs/` folder **100% exclusive to application/system documentation** (API docs, guides, runbooks). All project-owned agent artifacts (`LESSONS.md`, `discovery/`, `specs/`, `sprint/`, `domains/`, `adr/`) live cleanly under `.agents/memory/` and are never overwritten or deleted by CLI upgrades or uninstalls.
-- **Closed-Loop Self-Learning**: Distills repeatable lessons from user corrections, `🔴`/`🟡` reviews, research pitfalls, and bug root causes into `.agents/memory/LESSONS.md` (`/self-learn`, `<= 50` active cap) or promotes them directly into deterministic tests/hooks. `SessionStart` surfaces the active count so the agent filters only matching rows (`rg -i`) with zero context bloat.
-- **Token-Efficient Single-Subagent Multi-Lens Review**: Replaces 3× parallel cold-start reviewers with a risk-tiered gate (`Tier 0`: deterministic checks only; `Tier 1`: 1 `flash` reviewer; `Tier 2`: 1 `inherit` reviewer running Core + Security + Architecture lenses in one pass), cutting always-on workspace instruction overhead by **53%** while preserving full high-severity recall.
-- **Compact Cross-Session Continuity**: Beads-inspired DAG resume query (`validate-board.mjs --next` emitting compact JSON) paired with a `<= 450`-token `HANDOFF.md` (`Read ONLY` scope + `Active Contract Delta`) and worktree-local `Stop` diff-fingerprint caching.
+- **Scope-based memory**: `/self-learn` retrieves relevant active lessons, records verified project rules and promotes enforceable rules into tests or hooks.
+- **Risk-tiered review**: Tier 0 uses deterministic checks. Tier 1 uses the registered `flash` reviewer. Tier 2 uses the `inherit` reviewer for core, security and architecture in one pass. For Gemini Helium settings and token measurement, see the [Antigravity platform guide](docs/agents/antigravity-platform.md).
+- **Cross-session continuity**: `validate-board.mjs --resume` returns counts and up to three current candidates. `HANDOFF.md` carries the task, ref, evidence, relevant decisions and next action. `--next` retains the full queue for wave scheduling.
 - **Multi-Language Coverage & Native Hooks**: Supports **TypeScript/JavaScript**, **Dart/Flutter**, **Go**, **Python**, **Rust**, **JVM**, and **Swift** with cross-platform Node lifecycle hooks (`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`) and non-destructive SHA-256 CLI management.
 
 ---
@@ -105,14 +105,14 @@ npx @rafaelghif/aac-core init --with-sidecar --project-id "<your-antigravity-pro
 
 ```text
 your-project/
-├── AGENTS.md                 # Managed: < 4.5 KB always-on engineering constitution
+├── AGENTS.md                 # Managed: < 3.5 KB always-on engineering constitution
 ├── CONTEXT.md                # Project-owned: grounded stack, versions, seams, invariants
 ├── docs/                     # 100% YOURS: application/system docs (API, architecture, runbooks)
 ├── .scratch/                 # Gitignored: ephemeral WIP pauses & upgrade backups
 └── .agents/
     ├── rules/                # Managed by AAC CLI (8 scoped rules)
     ├── skills/               # Managed by AAC CLI (20 on-demand workflow skills)
-    ├── agents/               # Managed by AAC CLI (5 sandboxed subagents)
+    ├── agents/               # Managed by AAC CLI (6 sandboxed subagents)
     ├── hooks.json            # Merged by AAC CLI (preserves custom hooks & toggles)
     ├── git-guard.cjs         # Managed by AAC CLI (branch & destructive command guard)
     └── memory/               # Project-owned, Git-committed, NEVER touched by CLI upgrade/uninstall
@@ -130,7 +130,7 @@ your-project/
 
 ### 1. Constitution & Project Index
 
-- **`AGENTS.md`** (`< 4.5 KB`, safely below Antigravity's 24 KB cap): Always-on execution contract covering premise pushback, behavior-changing ambiguity gating, auto-index + manifest grounding, mandatory pre-work `search_web` research gate, DRY reuse, simplicity/scalability/upgradability/security invariants, single-subagent multi-lens review (Tier 0/1/2), closed-loop self-learning, docs isolation, and explicit stop conditions.
+- **`AGENTS.md`** (`< 3.5 KB`): Always-on contract for ambiguity, grounding, DRY, production safeguards, verification, risk-tiered review and resume. Detailed rules and workflows load as needed.
 - **`CONTEXT.md`**: Initialized from a clean template (`.agents/skills/index-project/resources/context-template.md`) so `SessionStart` immediately prompts `/index-project`. Preserved on upgrade and uninstall.
 
 ### 2. Modular Rules (`.agents/rules/`)
@@ -164,7 +164,7 @@ flowchart LR
 | Category | Skills | Helper Scripts (`--help`) |
 | :--- | :--- | :--- |
 | **Indexing, Research & Design** | `/index-project`, `/research`, `/discover` (pairs with built-in `/grill-me`), `/domain-modeling`, `/codebase-design` | [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) |
-| **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/wave-execute`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--next`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
+| **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/wave-execute`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--resume`, `--next`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
 | **Review, Learning & Automation** | `/code-review`, `/perf-audit`, `/self-learn`, `/handoff`, `/pr`, `/browsing`, `/office` | [`run-browser.mjs`](.agents/skills/browsing/scripts/run-browser.mjs), [`extract-office.py`](.agents/skills/office/scripts/extract-office.py) |
 
 ### 4. Subagents (`.agents/agents/`) & Lifecycle Hooks (`.agents/hooks.json`)
@@ -172,11 +172,12 @@ flowchart LR
 - **Subagents** (`commandExecutionPolicy: sandbox`):
   - `codebase-investigator` (`flash`): Maps tech stacks, shared UI/utilities, execution flows, and callers.
   - `verification-runner` (`flash`): Executes build, typecheck, lint, and test suites and returns compact failure traces.
-  - `adversarial-reviewer` (`flash` on Tier 1 / `inherit` on Tier 2, read-only): Unified multi-lens staff reviewer covering spec fidelity, DRY/UI reuse, production/test integrity, and Tier 2 Security + Architecture lenses in one pass.
+  - `implementation-reviewer` (`flash`, read-only): Tier 1 review of spec fidelity, reuse, production behavior and test integrity.
+  - `adversarial-reviewer` (`inherit`, read-only): Tier 2 review of the core rubric plus security, concurrency and architecture.
   - `security-auditor` (`inherit`, read-only, opt-in / `> 10`-file PRs): Deep AppSec specialist for explicit audits or massive security-critical PRs.
   - `architecture-planner` (`inherit`, read-only, opt-in / RFC / `> 10`-file PRs): Deep systems architect for explicit RFC/spec design reviews or massive structural PRs.
 - **Lifecycle Hooks** (cross-platform Node commands; documented threat model in [SECURITY.md](SECURITY.md)):
-  - `SessionStart`: Resolves `.agents/memory/sprint/*` & `.agents/memory/LESSONS.md` (with automatic fallback to legacy `docs/sprint/*` & `docs/learnings/LESSONS.md`), suppresses resume noise on `DONE` sprints, reports active lesson counts for grep-filtered lookup, prompts `/index-project` when `CONTEXT.md` is unindexed, and supports `AAC_PERSONA=neutral`.
+  - `SessionStart`: Points to unfinished handoffs or boards and flags an unindexed `CONTEXT.md`. Omits routine reminders for indexed workspaces with no unfinished work and for subagent sessions with conversation metadata. Supports legacy resume paths and `AAC_PERSONA=neutral`.
   - `PreToolUse` (`run_command`): Intercepts protected-branch pushes (`main`/`master`/`release/*`/`production`/`staging`), `reset --hard`, `clean -fd`/`-fdx`, and raw `--force` pushes via `.agents/git-guard.cjs` (`AAC_GIT_GUARD_MODE=legacy` fallback; `--force-with-lease` on feature branches allowed).
   - `PreToolUse` (file writes, including `edit_file` `Edits` arrays): Intercepts mock/dummy/TODO placeholders, expanded OWASP/Gitleaks secret patterns (non-echoing `<REDACTED>`), and test tampering (`decision: "ask"`).
   - `PostToolUse` (file writes): Runs immediate syntax/JSON back-pressure checks (`JSON.parse` / `node --check`), returning Antigravity's native `{ overwriteResult }` feedback on syntax errors and `{}` fast-path on valid/non-JS/JSON files.

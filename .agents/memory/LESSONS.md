@@ -1,6 +1,6 @@
 # Distilled Engineering Lessons & Procedural Memory
 
-> **Active Budget**: Maximum `50` `active` lessons. Surfaced at `SessionStart` (`.agents/hooks.json`). Every entry must cite a verified source (`human-feedback`, `web-research`, `browsing`, `code-review`, `test-failure`) and zero secret literals.
+> **Active Budget**: At most 50 active lessons. Retrieve by scope with `/self-learn`. Every entry cites a verified source and keeps secret values out of memory.
 
 | ID | Source | Scope / Trigger | Falsifiable Rule & Fix | Provenance | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -11,3 +11,4 @@
 | `L-005` | `human-feedback` | Multi-ticket execution & handover | Flip ticket `Status` (`ready` → `in-progress` → `done`) in real time, unblock dependent tickets immediately after each blocker finishes, and checkpoint `.agents/memory/sprint/HANDOFF.md` (`<= 450` tok) after every 1 ticket. | `.agents/skills/implement/SKILL.md`, `.agents/skills/handoff/SKILL.md` | `active` |
 | `L-006` | `code-review` | `bin/cli.mjs` `init` (`CONTEXT.md`) | Always generate target `CONTEXT.md` from clean `.agents/skills/index-project/resources/context-template.md`, never copy the AAC repo's own indexed `CONTEXT.md`, so `SessionStart` triggers `/index-project` in target repos. | `bin/cli.mjs`, `tests/aac.test.mjs` | `active` |
 | `L-007` | `human-feedback` | Docs isolation (`docs/` vs `.agents/memory/`) | Keep `docs/` 100% exclusive to application/system documentation; write all agent workflow/memory artifacts (`LESSONS.md`, `discovery/`, `specs/`, `sprint/`, `domains/`, `adr/`) under `.agents/memory/` and exclude `.agents/memory/` from npm package `files`. | `AGENTS.md`, `package.json`, `.agents/rules/git-and-context.md` | `active` |
+| `L-008` | `web-research` | Antigravity `invoke_subagent` model tiers | Route by registered agent name. Set `model: flash` or `model: inherit` in frontmatter and keep provider IDs at the model picker or CLI boundary. | [Native tools](https://antigravity.google/docs/hooks/#agent-collaboration), [subagent schema](https://antigravity.google/docs/subagents/) | `active` |
