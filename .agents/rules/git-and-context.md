@@ -20,5 +20,5 @@ description: "Apply when committing, managing branches/worktrees, updating CONTE
    - Before the first source edit: `ready` → **`in-progress`**.
    - As each checklist step finishes: tick `steps[].done: true` in `STATE.json` and `- [x]` in the ticket file.
    - Before running final verification/review: `in-progress` → **`in-review`**.
-   - After passing verification, `/code-review`, and `--check-locks`: `in-review` → **`done`**, append 1 row to `PROGRESS.md`, and refresh `HANDOFF.md`.
+   - After passing verification, `/code-review`, and populating `STATE.json` (`steps[].done`, `acceptance[].passes` + `evidence`, `reviewVerdict`, `downstreamContracts`): mark `done`, run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (auto-unblocks eligible `blocked` dependents to `ready`, recomputes `boardStatus`, and syncs `SPRINT.md` + ticket files), append 1 row to `PROGRESS.md`, and refresh `HANDOFF.md`.
    - On any pause mid-ticket: update `steps[].done`, append `PROGRESS.md`, and write `HANDOFF.md` so the next session resumes instead of restarting.

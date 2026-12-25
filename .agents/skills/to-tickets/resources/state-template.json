@@ -23,6 +23,7 @@
       "file": "tickets/01-<slug>.md",
       "status": "ready",
       "blockedBy": [],
+      "externalBlocker": null,
       "outOfScope": ["<file or behavior this ticket must NOT touch>"],
       "doNotInvent": ["<assumption forbidden without ask_question>"],
       "touchpoints": ["CREATE <exact/path>"],

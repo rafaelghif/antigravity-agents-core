@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.7.3] - 2026-12-25
+
+### Added
+
+- **Auto-Unblock & Lockstep Sync (`validate-board.mjs --sync`)**:
+  - Automatically flips eligible `blocked` tickets (non-empty `blockedBy`, all blockers `done`, no `externalBlocker`) to `ready`, recomputes `boardStatus` (`DONE` / `IN_PROGRESS` / `READY` / `BLOCKED`), writes `STATE.json` atomically, and syncs sibling `SPRINT.md` rows + ticket `**Status**:` lines in one command (works for both `STATE.json` and legacy `SPRINT.md`-only boards).
+  - Exposes `unblocks[]` (and `externalBlocker` when present) in `--next` and `--brief=#<ID>` JSON output.
+- **Explicit `externalBlocker` Field & Spec Decision Table**: Added `externalBlocker` to `state-template.json` and clarified it in `ticket-template.md` / `sprint-board-template.md`; aligned ticket §6 acceptance criteria with `STATE.json` EARS `AC-##` IDs; added a dedicated `Settled /grill-me / DDR Decisions Carried Through (Verbatim)` table to `spec-template.md` §1.
+
+### Fixed
+
+- **Stale `blocked` tickets never opened after blockers completed**: `validate-board.mjs` (both `STATE.json` and `SPRINT.md` modes), `policy-rules.cjs` (`inspectSprintState` → `post-edit.cjs` + `stop-quality.cjs`), and `SessionStart` (`hooks.json`) now detect and flag any `blocked` ticket whose `blockedBy` dependencies are all `done` (unless `externalBlocker` is set), surfacing the exact `--sync` command.
+- **Split-brain validation gap**: Running `validate-board.mjs STATE.json` directly now cross-checks sibling `SPRINT.md` row statuses instead of skipping `SPRINT.md`.
+- Updated `sprint-board-template.md`, `ticket-template.md`, `to-tickets/SKILL.md`, `implement/SKILL.md`, and `git-and-context.md` to use `STATE.json --sync --check-locks` consistently as the single canonical command.
+
 ## [6.7.2] - 2026-12-25
 
 ### Added

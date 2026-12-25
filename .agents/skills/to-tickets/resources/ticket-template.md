@@ -2,8 +2,8 @@
 
 - **Wave**: `Wave 1` | **Size**: `S` \| `M` | **Risk Tier**: `Tier 0` \| `Tier 1` \| `Tier 2` | **Quality Tier**: `production`
 - **Status**: `ready` \| `in-progress` \| `in-review` \| `done` \| `blocked`
-- **Blocked by**: `None` (or unique comma-separated IDs, e.g. `#01, #02`)
-- **External blocker**: <owner and exact condition to unblock; omit line when absent>
+- **Blocked by**: `None` (or unique comma-separated IDs, e.g. `#01, #02`) | **Unblocks**: `None` (or `#03`)
+- **External blocker**: `None` (or owner + exact condition to unblock; keeps ticket `blocked` even when `Blocked by` tickets are `done`)
 - **Spec / DDR**: `.agents/memory/specs/<feature-slug>.md`, `.agents/memory/discovery/<feature-slug>.md`
 - **Source Requirements**: `REQ-###`, `NFR-###` | **Source Decisions**: `DEC-###` | **Traceability**: `INV-###`, `SEC-###`, `ERR-###`
 
@@ -51,10 +51,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: <forbidden assumptions; STOP & call `ask_question` on unmapped gaps before writing code>
 - **Verification Command**: `<exact runnable command from spec/CONTEXT.md>`
-- [ ] **Given** `<precondition>`, **when** `<action>`, **then** `<observable outcome>` (`REQ-###`, `DEC-###`).
-- [ ] **Edge / Auth / Failure**: Boundaries (`N-1`/`N`/`N+1`), invalid/empty input, auth/idempotency, and failure mode tested.
+- Mirror exact `STATE.json` EARS criteria IDs (`AC-01`, `AC-02`, ...):
+- [ ] `AC-01`: **WHEN** `<trigger>`, **THE** `<system>` **SHALL** `<exact observable outcome>` (`REQ-###`, `DEC-###`).
+- [ ] `AC-02` (**Edge / Auth / Failure**): **IF** `<invalid/empty/unauthorized/failure>`, **THE** `<system>` **SHALL** `<safe bounded response>` (`SEC-###`, `ERR-###`).
 
 ## 7. Completion Proof & Downstream Contracts
 - **Post-Ticket Review**: `<pending | Tier 0 deterministic PASS | Tier 1/2 APPROVE>` | **Commit SHA**: `<pending | sha>`
 - **Verification Output**: `<pending | exact command -> exit 0 (X/X pass)>`
 - **Downstream Contracts**: <exact `path:symbol`, env keys, or schemas produced for dependent tickets; `None` if terminal>
+- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (unblocks eligible dependents, recomputes `boardStatus`, and syncs `SPRINT.md` + ticket files)

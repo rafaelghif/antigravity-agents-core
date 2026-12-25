@@ -232,18 +232,39 @@ function readSmallRegularFile(filePath, maxBytes) {
   return fs.readFileSync(filePath, 'utf8');
 }
 
+function isExternalBlockerActive(value) {
+  const s = String(value || '').trim();
+  return Boolean(s) && !/^(?:none|null|n\/a|-)$/i.test(s);
+}
+
 function parseSprintBoardRows(markdown) {
   const rows = new Map();
   if (!markdown) return rows;
   const lines = markdown.split(/\r?\n/);
-  for (const line of lines) {
+  let blockedCol = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (/^##\s+(?:\d+\.\s+)?Traceability\b/i.test(line)) break;
     if (!line.trimStart().startsWith('|')) continue;
+    if (/^\s*\|[\s:|\-]+\|$/.test(lines[i + 1] || '')) {
+      const headers = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().toLowerCase());
+      blockedCol = headers.findIndex((h) => h === 'blocked by');
+      continue;
+    }
     const idMatch = /\[`?#(\d+)`?\]|`#(\d+)`/.exec(line);
     const statusMatch = /`(blocked|ready|in-progress|in-review|done)`/i.exec(line);
     if (!idMatch || !statusMatch) continue;
     const num = normTicketNum(idMatch[1] || idMatch[2]);
-    if (num && !rows.has(num)) rows.set(num, statusMatch[1].toLowerCase());
+    if (!num || rows.has(num)) continue;
+    let blockedBy = [];
+    if (blockedCol >= 0) {
+      const cols = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
+      const cell = cols[blockedCol] || '';
+      if (!/^`?none`?$/i.test(cell)) {
+        blockedBy = [...cell.matchAll(/#(\d+)/g)].map((m) => normTicketNum(m[1])).filter(Boolean);
+      }
+    }
+    rows.set(num, { status: statusMatch[1].toLowerCase(), blockedBy });
   }
   return rows;
 }
@@ -283,6 +304,7 @@ function inspectSprintState(rootDir) {
         hasInReview: false,
         doneCount: 0,
         totalCount: 0,
+        eligibleToUnblock: [],
         nextTicket: null,
         errors: ['STATE.json is malformed JSON; fix it before continuing or stopping.'],
         statusById: new Map(),
@@ -298,6 +320,7 @@ function inspectSprintState(rootDir) {
         hasInReview: false,
         doneCount: 0,
         totalCount: 0,
+        eligibleToUnblock: [],
         nextTicket: null,
         errors,
         statusById: new Map(),
@@ -334,17 +357,31 @@ function inspectSprintState(rootDir) {
           errors.push(`Ticket ${id} is 'done' without passing reviewVerdict (PASS | APPROVE | APPROVE WITH NITS).`);
         }
       }
-      if (num && boardRows.has(num) && boardRows.get(num) !== status) {
-        errors.push(`Status mismatch for #${String(t.id).trim().replace(/^#/, '')}: STATE.json='${status}' vs SPRINT.md='${boardRows.get(num)}'.`);
+      const boardRow = num ? boardRows.get(num) : null;
+      if (boardRow && boardRow.status !== status) {
+        errors.push(`Status mismatch for ${id}: STATE.json='${status}' vs SPRINT.md='${boardRow.status}'. Run validate-board.mjs .agents/memory/sprint/STATE.json --sync.`);
       }
       const steps = Array.isArray(t?.steps) ? t.steps : [];
+      const blockedBy = Array.isArray(t?.blockedBy) ? t.blockedBy.map(normTicketNum).filter(Boolean) : [];
       list.push({
         id,
+        num,
         status,
+        blockedBy,
+        externalBlocker: isExternalBlockerActive(t?.externalBlocker),
         file: String(t?.file || 'tickets/<NN>-<slug>.md'),
         doneSteps: steps.filter((s) => s?.done === true).length,
         totalSteps: steps.length,
       });
+    }
+
+    const eligibleToUnblock = [];
+    for (const t of list) {
+      if (t.status === 'blocked' && !t.externalBlocker && t.blockedBy.length > 0
+          && t.blockedBy.every((dep) => statusById.get(dep) === 'done')) {
+        eligibleToUnblock.push(t.id);
+        errors.push(`Ticket ${t.id} is still 'blocked' even though all blockers are 'done'. Run validate-board.mjs .agents/memory/sprint/STATE.json --sync to unblock it to 'ready'.`);
+      }
     }
 
     const doneCount = list.filter((t) => t.status === 'done').length;
@@ -362,6 +399,7 @@ function inspectSprintState(rootDir) {
       hasInReview: list.some((t) => t.status === 'in-review'),
       doneCount,
       totalCount: list.length,
+      eligibleToUnblock,
       nextTicket,
       errors,
       statusById,
@@ -370,27 +408,42 @@ function inspectSprintState(rootDir) {
 
   // Legacy SPRINT.md-only board fallback (no STATE.json)
   const boardDone = /\*\*Board Status\*\*:\s*`?DONE\b/i.test((boardRaw || '').slice(0, 4096));
-  const list = [...boardRows.entries()].map(([num, status]) => ({
-    id: `#${num.padStart(2, '0')}`,
-    status,
-    file: '',
-    doneSteps: 0,
-    totalSteps: 0,
-  }));
+  const statusById = new Map();
+  const list = [...boardRows.entries()].map(([num, row]) => {
+    statusById.set(num, row.status);
+    return {
+      id: `#${num.padStart(2, '0')}`,
+      num,
+      status: row.status,
+      blockedBy: row.blockedBy,
+      file: '',
+      doneSteps: 0,
+      totalSteps: 0,
+    };
+  });
+  const errors = [];
+  const eligibleToUnblock = [];
+  for (const t of list) {
+    if (t.status === 'blocked' && t.blockedBy.length > 0 && t.blockedBy.every((dep) => statusById.get(dep) === 'done')) {
+      eligibleToUnblock.push(t.id);
+      errors.push(`Ticket ${t.id} is still 'blocked' even though all blockers are 'done'. Run validate-board.mjs .agents/memory/sprint/SPRINT.md --sync to unblock it to 'ready'.`);
+    }
+  }
   const doneCount = list.filter((t) => t.status === 'done').length;
   const nextTicket = list
     .filter((t) => t.status !== 'done')
     .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))[0] || null;
   return {
     mode: 'board',
-    done: boardDone || (list.length > 0 && doneCount === list.length),
+    done: (boardDone || (list.length > 0 && doneCount === list.length)) && errors.length === 0,
     hasActive: list.some((t) => t.status === 'in-progress' || t.status === 'in-review'),
     hasInReview: list.some((t) => t.status === 'in-review'),
     doneCount,
     totalCount: list.length,
+    eligibleToUnblock,
     nextTicket,
-    errors: [],
-    statusById: boardRows,
+    errors,
+    statusById,
   };
 }
 

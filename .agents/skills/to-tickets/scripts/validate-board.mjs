@@ -8,6 +8,7 @@ import readBounded from '../../../bounded-file.cjs';
 const args = process.argv.slice(2);
 const emitNext = args.includes('--next');
 const emitResume = args.includes('--resume');
+const syncBoard = args.includes('--sync');
 const checkLocks = args.includes('--check-locks');
 const briefArgs = args.filter((a) => a.startsWith('--brief='));
 const specArgs = args.filter((a) => a.startsWith('--spec='));
@@ -17,12 +18,13 @@ if (args.includes('--help') || args.includes('-h') || positional.length === 0) {
   console.log(`validate-board.mjs - Validates Sprint Board (STATE.json or SPRINT.md) and ticket files.
 
 Usage:
-  node .agents/skills/to-tickets/scripts/validate-board.mjs <STATE.json|SPRINT.md> [--next | --resume | --brief=#<ID> | --spec=<ready-spec-path>] [--check-locks]
+  node .agents/skills/to-tickets/scripts/validate-board.mjs <STATE.json|SPRINT.md> [--sync] [--next | --resume | --brief=#<ID> | --spec=<ready-spec-path>] [--check-locks]
 
 Options:
-  --next         Validate DAG and emit the deterministically sorted queue as JSON
+  --sync         Unblock eligible 'blocked' tickets (all blockers 'done', no externalBlocker), recompute boardStatus, and sync STATE.json + SPRINT.md + ticket status lines
+  --next         Validate DAG and emit the deterministically sorted queue as JSON (including unblocks[])
   --resume       Validate DAG and emit counts and up to three next candidates as JSON
-  --brief        Emit compact anti-drift execution brief for one ticket (includes locked decisions, EARS acceptance & upstream contracts)
+  --brief        Emit compact anti-drift execution brief for one ticket (includes locked decisions, EARS acceptance, upstream contracts & unblocks[])
   --check-locks  Verify locked decisions and EARS acceptance criteria in STATE.json match Git HEAD (blocks silent softening/deletion)
   --spec         Verify explicit board traceability against a ready spec and its tickets
 
@@ -30,8 +32,9 @@ Checks:
   - Ticket files referenced in SPRINT.md exist
   - No circular Blocked By dependencies
   - Tickets cannot be placed in an earlier Wave than a blocker
-  - Ticket Wave/Status agree with the board row when both are declared
-  - Tickets marked 'ready', 'in-progress', or 'in-review' have all Blocked By tickets in 'done'
+  - Ticket Wave/Status agree with the board row and sibling STATE.json when declared
+  - Tickets marked 'ready', 'in-progress', 'in-review', or 'done' have all Blocked By tickets in 'done'
+  - Tickets marked 'blocked' with non-empty Blocked By cannot stay 'blocked' once all blockers are 'done' (unless externalBlocker is set)
   - Every ticket includes Reusable Codebase Assets, Source Requirements, Source Decisions, and Verification Command
   - Tickets marked 'ready' or 'in-progress' declare Exact File Touchpoints and Do-Not-Invent guards
   - No OPEN/TBD/TODO markers on tickets marked ready`);
@@ -39,9 +42,67 @@ Checks:
 }
 
 if (Number(emitResume) + Number(emitNext) + briefArgs.length + specArgs.length > 1 || positional.length !== 1
-    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume', '--check-locks'].includes(arg) && !arg.startsWith('--spec=') && !arg.startsWith('--brief='))) {
-  console.error('FAIL: Use one board path and at most one of --next, --resume, --brief=#<ID>, or --spec=<ready-spec-path> (plus optional --check-locks).');
+    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume', '--sync', '--check-locks'].includes(arg) && !arg.startsWith('--spec=') && !arg.startsWith('--brief='))) {
+  console.error('FAIL: Use one board path and at most one of --next, --resume, --brief=#<ID>, or --spec=<ready-spec-path> (plus optional --sync / --check-locks).');
   process.exit(1);
+}
+
+function hasExternalBlocker(raw) {
+  const s = String(raw ?? '').replace(/`/g, '').trim();
+  return Boolean(s) && !/^(?:none|null|n\/a|-)$/i.test(s);
+}
+
+function writeAtomic(filePath, content) {
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, content, 'utf8');
+  fs.renameSync(tmp, filePath);
+}
+
+function updateTicketStatusInMarkdown(ticketPath, status) {
+  const raw = readBounded(ticketPath, 128 * 1024).toString('utf8');
+  const next = raw.replace(/^(\s*-\s*\*\*Status\*\*:\s*)`?[a-z-]+`?/im, `$1\`${status}\``);
+  if (next !== raw) {
+    writeAtomic(ticketPath, next);
+    return true;
+  }
+  return false;
+}
+
+function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus) {
+  const raw = readBounded(boardPath, 1024 * 1024).toString('utf8');
+  const lines = raw.split(/\r?\n/);
+  let inTrace = false;
+  let statusCol = -1;
+  let ticketCol = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^##\s+(?:\d+\.\s+)?Traceability\b/i.test(lines[i])) { inTrace = true; break; }
+    if (!inTrace && /^(\s*-\s*\*\*Board Status\*\*:\s*)`?[A-Z_]+`?/i.test(lines[i])) {
+      lines[i] = lines[i].replace(/^(\s*-\s*\*\*Board Status\*\*:\s*)`?[A-Z_]+`?/i, `$1\`${boardStatus}\``);
+      continue;
+    }
+    if (!lines[i].trimStart().startsWith('|')) continue;
+    if (/^\s*\|[\s:|\-]+\|$/.test(lines[i + 1] || '')) {
+      const hdr = lines[i].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().toLowerCase());
+      ticketCol = hdr.indexOf('ticket');
+      statusCol = hdr.indexOf('status');
+      continue;
+    }
+    if (ticketCol === -1 || statusCol === -1) continue;
+    const cols = lines[i].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/);
+    const idMatch = /#(\d+)/.exec(cols[ticketCol] || '');
+    if (!idMatch) continue;
+    const num = String(Number(idMatch[1]));
+    const targetStatus = statusByNum.get(num);
+    if (!targetStatus) continue;
+    cols[statusCol] = ` \`${targetStatus}\` `;
+    lines[i] = `|${cols.join('|')}|`;
+  }
+  const updated = lines.join('\n');
+  if (updated !== raw) {
+    writeAtomic(boardPath, updated);
+    return true;
+  }
+  return false;
 }
 
 function parseWaveOrder(raw) {
@@ -127,10 +188,11 @@ function validateAndHandleStateJson(stateFilePath) {
     }
   }
 
-  // DAG + wave monotonicity + blocker status
+  // DAG + wave monotonicity + blocker status + auto-unblock / stale-blocked detection
   const depsMap = new Map();
   const indeg = new Map();
   const adj = new Map();
+  const normNum = (raw) => String(Number(normId(raw)));
   for (const [id, t] of byId) {
     const deps = Array.isArray(t.blockedBy) ? t.blockedBy.map(normId) : [];
     if (new Set(deps).size !== deps.length) stErrors.push(`Ticket #${id} has duplicate blockedBy entries.`);
@@ -152,6 +214,79 @@ function validateAndHandleStateJson(stateFilePath) {
       }
       if (!adj.has(dep)) adj.set(dep, []);
       adj.get(dep).push(id);
+    }
+  }
+
+  const unblockedIds = [];
+  const updatedFiles = [];
+  const sprintDir = fs.realpathSync(path.dirname(stateFilePath));
+  if (syncBoard && stErrors.length === 0) {
+    let stateMutated = false;
+    for (const [id, t] of byId) {
+      const deps = depsMap.get(id) || [];
+      if (String(t.status).toLowerCase() === 'blocked' && !hasExternalBlocker(t.externalBlocker)
+          && deps.length > 0 && deps.every((dep) => String(byId.get(dep)?.status).toLowerCase() === 'done')) {
+        t.status = 'ready';
+        unblockedIds.push(`#${id}`);
+        stateMutated = true;
+      }
+    }
+    const vals = [...byId.values()].map((t) => String(t.status).toLowerCase());
+    const computedBoardStatus = vals.every((s) => s === 'done')
+      ? 'DONE'
+      : vals.some((s) => s === 'in-progress' || s === 'in-review')
+        ? 'IN_PROGRESS'
+        : vals.some((s) => s === 'ready')
+          ? 'READY'
+          : 'BLOCKED';
+    if (state.boardStatus !== computedBoardStatus) {
+      state.boardStatus = computedBoardStatus;
+      stateMutated = true;
+    }
+    if (stateMutated) {
+      writeAtomic(stateFilePath, JSON.stringify(state, null, 2) + '\n');
+      updatedFiles.push(path.basename(stateFilePath));
+    }
+    const statusByNum = new Map([...byId.entries()].map(([id, t]) => [normNum(id), String(t.status).toLowerCase()]));
+    const boardSibling = path.join(sprintDir, 'SPRINT.md');
+    if (fs.existsSync(boardSibling) && updateSprintBoardMarkdown(boardSibling, statusByNum, state.boardStatus)) {
+      updatedFiles.push('SPRINT.md');
+    }
+    for (const [, t] of byId) {
+      if (!t?.file || typeof t.file !== 'string' || path.isAbsolute(t.file)) continue;
+      try {
+        const candidate = fs.realpathSync(path.resolve(sprintDir, t.file));
+        const rel = path.relative(sprintDir, candidate);
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !/\.md$/i.test(rel)) continue;
+        if (updateTicketStatusInMarkdown(candidate, String(t.status).toLowerCase())) {
+          updatedFiles.push(rel.replace(/\\/g, '/'));
+        }
+      } catch {
+        // Optional ticket markdown file not yet created.
+      }
+    }
+  } else {
+    for (const [id, t] of byId) {
+      const deps = depsMap.get(id) || [];
+      if (String(t.status).toLowerCase() === 'blocked' && !hasExternalBlocker(t.externalBlocker)
+          && deps.length > 0 && deps.every((dep) => String(byId.get(dep)?.status).toLowerCase() === 'done')) {
+        stErrors.push(`Ticket #${id} is still 'blocked' while all blockers (${deps.map((d) => `#${d}`).join(', ')}) are 'done'. Flip it to 'ready' or run with --sync.`);
+      }
+    }
+    const boardSibling = path.join(sprintDir, 'SPRINT.md');
+    if (fs.existsSync(boardSibling)) {
+      const boardText = readBounded(boardSibling, 1024 * 1024).toString('utf8');
+      for (const line of boardText.split(/\r?\n/)) {
+        if (/^##\s+(?:\d+\.\s+)?Traceability\b/i.test(line)) break;
+        if (!line.trimStart().startsWith('|')) continue;
+        const idM = /\[`?#(\d+)`?\]|`#(\d+)`/.exec(line);
+        const stM = /`(blocked|ready|in-progress|in-review|done)`/i.exec(line);
+        if (!idM || !stM) continue;
+        const rowId = [...byId.keys()].find((k) => normNum(k) === normNum(idM[1] || idM[2]));
+        if (rowId && String(byId.get(rowId).status).toLowerCase() !== stM[1].toLowerCase()) {
+          stErrors.push(`Status mismatch for #${rowId}: STATE.json='${byId.get(rowId).status}' vs SPRINT.md='${stM[1].toLowerCase()}'. Run with --sync.`);
+        }
+      }
     }
   }
   const cmp = (a, b) => (parseWaveOrder(byId.get(a)?.wave) - parseWaveOrder(byId.get(b)?.wave)) || (Number(a) - Number(b));
@@ -231,6 +366,8 @@ function validateAndHandleStateJson(stateFilePath) {
       doNotInvent: t.doNotInvent || [],
       touchpoints: t.touchpoints || [],
       pendingBlockers: deps.filter((d) => String(byId.get(d).status).toLowerCase() !== 'done').map((d) => `#${d}`),
+      unblocks: (adj.get(tid) || []).map((u) => `#${u}`),
+      ...(hasExternalBlocker(t.externalBlocker) ? { externalBlocker: String(t.externalBlocker).trim() } : {}),
       upstreamContracts: deps.flatMap((d) => (byId.get(d).downstreamContracts || []).map((c) => ({ id: `#${d}`, contract: c }))),
       lockedDecisions: lockedDecisions.map(({ id, statement, rejected }) => ({ id, statement, rejected })),
       acceptance: (t.acceptance || []).map(({ id, ears, passes, decRefs }) => ({ id, ears, passes, decRefs })),
@@ -250,11 +387,11 @@ function validateAndHandleStateJson(stateFilePath) {
     for (const id of ordered) {
       const t = byId.get(id);
       const st = String(t.status).toLowerCase();
-      const item = { id: `#${id}`, file: t.file, status: st, ...(t.wave ? { wave: t.wave } : {}), title: t.title };
+      const item = { id: `#${id}`, file: t.file, status: st, ...(t.wave ? { wave: t.wave } : {}), title: t.title, ...(adj.get(id)?.length ? { unblocks: adj.get(id).map((u) => `#${u}`) } : {}) };
       if (st === 'done') doneCount++;
       else if (st === 'in-progress' || st === 'in-review') inProgress.push(item);
       else if (st === 'ready') ready.push(item);
-      else blocked.push({ ...item, waitingOn: (depsMap.get(id) || []).filter((d) => String(byId.get(d).status).toLowerCase() !== 'done').map((d) => `#${d}`) });
+      else blocked.push({ ...item, waitingOn: (depsMap.get(id) || []).filter((d) => String(byId.get(d).status).toLowerCase() !== 'done').map((d) => `#${d}`), ...(hasExternalBlocker(t.externalBlocker) ? { externalBlocker: String(t.externalBlocker).trim() } : {}) });
     }
     const boardStatus = doneCount === ordered.length ? 'DONE' : (inProgress.length ? 'IN_PROGRESS' : (ready.length ? 'READY' : 'BLOCKED'));
     if (emitResume) {
@@ -268,6 +405,11 @@ function validateAndHandleStateJson(stateFilePath) {
     } else {
       console.log(JSON.stringify({ boardStatus, done: doneCount, total: ordered.length, inProgress, ready, blocked }));
     }
+    process.exit(0);
+  }
+
+  if (syncBoard) {
+    console.log(JSON.stringify({ synced: true, boardStatus: state.boardStatus, unblocked: unblockedIds, updatedFiles }));
     process.exit(0);
   }
 
@@ -402,6 +544,8 @@ for (const { id, rel, boardStatus, boardWave } of ticketRefs) {
     verify: verifyMatch ? verifyMatch[1].trim() : undefined,
   });
 
+  const externalBlockerMatch = tText.match(/\*\*External blocker\*\*:\s*(.+)/i);
+  const externalBlocker = externalBlockerMatch ? externalBlockerMatch[1].trim() : '';
   const blockedMatch = tText.match(/\*\*Blocked by\*\*:[ \t]*([^|\r\n]+)/i);
   const blockers = blockedMatch?.[1].replaceAll('`', '').trim() ?? '';
   const entries = /^none$/i.test(blockers) ? [] : blockers.split(/,\s*(?=#)/);
@@ -410,6 +554,7 @@ for (const { id, rel, boardStatus, boardWave } of ticketRefs) {
     errors.push(`Ticket #${id} needs a valid Blocked by field (None or unique comma-separated ticket IDs).`);
   }
   edges.set(id, deps.filter(Boolean));
+  ticketMeta.get(id).externalBlocker = hasExternalBlocker(externalBlocker) ? externalBlocker : undefined;
 
   if (specArgs.length) {
     const sources = [...tText.matchAll(/\*\*(?:Source Requirements|Traceability)\*\*:[ \t]*([^|\r\n]+)/gi)];
@@ -477,6 +622,45 @@ while (queue.length) {
   }
 }
 if (topoOrder.size !== edges.size && errors.length === 0) errors.push('Cycle detected in Blocked by graph.');
+
+const mdUnblockedIds = [];
+const mdUpdatedFiles = [];
+if (syncBoard && errors.length === 0) {
+  for (const [id, deps] of edges) {
+    if (ticketStatuses.get(id) === 'blocked' && !ticketMeta.get(id)?.externalBlocker
+        && deps.length > 0 && deps.every((d) => ticketStatuses.get(d) === 'done')) {
+      ticketStatuses.set(id, 'ready');
+      mdUnblockedIds.push(`#${id}`);
+      const tp = ticketFiles.get(id);
+      if (tp && updateTicketStatusInMarkdown(tp, 'ready')) {
+        mdUpdatedFiles.push(path.relative(boardDir, tp).replace(/\\/g, '/'));
+      }
+    }
+  }
+  const vals = [...ticketStatuses.values()];
+  const computed = vals.every((s) => s === 'done')
+    ? 'DONE'
+    : vals.some((s) => s === 'in-progress' || s === 'in-review')
+      ? 'IN_PROGRESS'
+      : vals.some((s) => s === 'ready')
+        ? 'READY'
+        : 'BLOCKED';
+  const statusByNum = new Map([...ticketStatuses.entries()].map(([id, st]) => [String(Number(id)), st]));
+  if (updateSprintBoardMarkdown(boardPath, statusByNum, computed)) {
+    mdUpdatedFiles.push(path.basename(boardPath));
+  }
+  if (!emitNext && !emitResume && !briefArgs.length && !specArgs.length) {
+    console.log(JSON.stringify({ synced: true, boardStatus: computed, unblocked: mdUnblockedIds, updatedFiles: mdUpdatedFiles }));
+    process.exit(0);
+  }
+} else {
+  for (const [id, deps] of edges) {
+    if (ticketStatuses.get(id) === 'blocked' && !ticketMeta.get(id)?.externalBlocker
+        && deps.length > 0 && deps.every((d) => ticketStatuses.get(d) === 'done')) {
+      errors.push(`Ticket #${id} is still 'blocked' while all blockers (${deps.map((d) => `#${d}`).join(', ')}) are 'done'. Flip it to 'ready' or run with --sync.`);
+    }
+  }
+}
 
 function extractReadySpecIds(specPathArg) {
   const specPath = path.resolve(specPathArg);
@@ -603,6 +787,7 @@ if (briefArgs.length) {
     downstreamContracts: (ticketBodies.get(dep) || '').match(/\*\*Downstream Contracts\*\*:\s*(.+)/i)?.[1]?.trim() || null,
   }));
   const pendingBlockers = blockers.filter((b) => b.status !== 'done').map((b) => b.id);
+  const unblocks = (dependents.get(targetId) || []).map((u) => `#${u}`);
   console.log(JSON.stringify({
     ...meta,
     status: ticketStatuses.get(targetId),
@@ -611,6 +796,7 @@ if (briefArgs.length) {
     doNotInvent: extractBullet('Do-Not-Invent'),
     touchpoints: extractTouchpoints(body),
     pendingBlockers,
+    unblocks,
     upstreamContracts: blockers.filter((b) => b.downstreamContracts && !/^none$/i.test(b.downstreamContracts))
       .map(({ id, downstreamContracts }) => ({ id, contracts: downstreamContracts })),
     nextPendingStep: nextPendingStep || null,

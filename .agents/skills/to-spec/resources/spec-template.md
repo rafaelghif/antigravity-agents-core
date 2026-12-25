@@ -15,6 +15,12 @@
 - **In Scope**: <capabilities mapped to `REQ-###`>
 - **Out of Scope**: <explicit exclusions + compensating control if deferred> (`Source: DEC-###`)
 
+### Settled `/grill-me` / DDR Decisions Carried Through (Verbatim)
+
+| ID | Exact User Decision | Rejected Alternative(s) | Impacts (`REQ`/`SEC`/UI) |
+| :--- | :--- | :--- | :--- |
+| `DEC-001` | <verbatim agreed choice> | <what was rejected & why> | `REQ-001` |
+
 ## 2. Reusable Codebase Assets & Touchpoints (`CONTEXT.md`)
 
 - **Shared UI / Widgets & Tokens to Reuse/Extend**: <exact `path:symbol` or `N/A — no UI`>

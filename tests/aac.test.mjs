@@ -1512,8 +1512,14 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     assert.equal(nextJson.blocked.length, 1);
     assert.deepEqual(nextJson.blocked[0], { id: '#03', wave: 'Wave 1', waitingOn: ['#02'] });
 
-    // All remaining tickets blocked -> boardStatus: BLOCKED
+    // Stale blocked (#02 blocked solely by done #01, no External blocker) must fail validation
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), pipeTicket('02', 'blocked', '#01', '#03'));
+    const staleBlockedRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
+    assert.notEqual(staleBlockedRes.status, 0, 'blocked ticket with all blockers done and no External blocker must fail');
+    assert.match(staleBlockedRes.stderr, /still 'blocked'.*#01/i);
+
+    // Genuinely blocked (External blocker set) -> boardStatus: BLOCKED
+    fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), `${pipeTicket('02', 'blocked', '#01', '#03')}- **External blocker**: Waiting on API key\n`);
     const blockedBoardRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
     assert.equal(blockedBoardRes.status, 0, blockedBoardRes.stderr);
     assert.equal(JSON.parse(blockedBoardRes.stdout.trim()).boardStatus, 'BLOCKED');
@@ -2450,6 +2456,141 @@ test('v6.7.2 live sprint status guard: post-edit nudge, Stop drift/mismatch/fake
     fs.rmSync(statePath);
     const legacyRecite = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmp] }, repoRoot));
     assert.match(legacyRecite, /Active #01 \(in-review\) \| Read SPRINT\.md \+ HANDOFF\.md/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('v6.7.3 auto-unblock & lockstep sync: stale blocked detection, --sync, externalBlocker, unblocks[], and template parity', () => {
+  const boardScript = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const sessionHookCmd = hooks['lifecycle-session-bootstrap'].SessionStart[0].command;
+  const stopHookCmd = hooks['quality-gate-stop-sensor'].Stop[0].command;
+
+  // Template alignment checks
+  const specTpl = fs.readFileSync(path.join(repoRoot, '.agents/skills/to-spec/resources/spec-template.md'), 'utf8');
+  assert.match(specTpl, /Settled `\/grill-me` \/ DDR Decisions Carried Through/);
+  const ticketTpl = fs.readFileSync(path.join(repoRoot, '.agents/skills/to-tickets/resources/ticket-template.md'), 'utf8');
+  assert.match(ticketTpl, /\*\*Unblocks\*\*:/);
+  assert.match(ticketTpl, /`AC-01`:\s*\*\*WHEN\*\*/);
+  assert.match(ticketTpl, /--sync --check-locks/);
+  const stateTpl = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/skills/to-tickets/resources/state-template.json'), 'utf8'));
+  assert.equal(stateTpl.tickets[0].externalBlocker, null);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-unblock-'));
+  try {
+    const sprintDir = path.join(tmp, '.agents', 'memory', 'sprint');
+    const ticketsDir = path.join(sprintDir, 'tickets');
+    fs.mkdirSync(ticketsDir, { recursive: true });
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmp,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }));
+    fs.writeFileSync(path.join(tmp, 'app.js'), 'export const x = 1;\n');
+
+    const statePath = path.join(sprintDir, 'STATE.json');
+    const boardPath = path.join(sprintDir, 'SPRINT.md');
+    const t2Path = path.join(ticketsDir, '02-next.md');
+    const t3Path = path.join(ticketsDir, '03-last.md');
+    const state = {
+      version: 1,
+      feature: 'unblock-demo',
+      boardStatus: 'BLOCKED',
+      decisions: [{ id: 'DEC-001', statement: 'Keep sync atomic', rejected: 'Manual only', appliesTo: ['#01', '#02'], locked: true }],
+      verificationCommand: 'npm test',
+      tickets: [
+        {
+          id: '#01', wave: 'Wave 1', title: 'Base', file: 'tickets/01-base.md', status: 'done', blockedBy: [], externalBlocker: null,
+          steps: [{ text: 'Done step', done: true }],
+          acceptance: [{ id: 'AC-01', ears: 'WHEN run, THE app SHALL pass.', decRefs: ['DEC-001'], passes: true, evidence: 'npm test -> exit 0', locked: true }],
+          downstreamContracts: ['app.js:x'], reviewVerdict: 'APPROVE',
+        },
+        {
+          id: '#02', wave: 'Wave 2', title: 'Next', file: 'tickets/02-next.md', status: 'blocked', blockedBy: ['#01'], externalBlocker: null,
+          steps: [{ text: 'Build next', done: false }],
+          acceptance: [{ id: 'AC-02', ears: 'WHEN next runs, THE app SHALL succeed.', decRefs: ['DEC-001'], passes: false, evidence: '', locked: true }],
+          downstreamContracts: [], reviewVerdict: null,
+        },
+        {
+          id: '#03', wave: 'Wave 3', title: 'Last', file: 'tickets/03-last.md', status: 'blocked', blockedBy: ['#02'], externalBlocker: null,
+          steps: [{ text: 'Finish', done: false }],
+          acceptance: [{ id: 'AC-03', ears: 'WHEN finished, THE app SHALL complete.', decRefs: ['DEC-001'], passes: false, evidence: '', locked: true }],
+          downstreamContracts: [], reviewVerdict: null,
+        },
+      ],
+    };
+    const boardMd = [
+      '- **Board Status**: `BLOCKED`',
+      '| Wave | Ticket | Title | Status | Blocked By | Notes |',
+      '| :--- | :--- | :--- | :---: | :--- | :--- |',
+      '| `Wave 1` | [`#01`](tickets/01-base.md) | Base | `done` | `None` | — |',
+      '| `Wave 2` | [`#02`](tickets/02-next.md) | Next | `blocked` | `#01` | — |',
+      '| `Wave 3` | [`#03`](tickets/03-last.md) | Last | `blocked` | `#02` | — |',
+    ].join('\n');
+    const mkMd = (id, status, blockedBy) => `# Ticket #${id}\n- **Status**: \`${status}\`\n- **Blocked by**: ${blockedBy}\n- **Source Requirements**: REQ-001\n- **Source Decisions**: DEC-001\n## Reusable Codebase Assets\n## Exact File Touchpoints\n## Do-Not-Invent\n- **Verification Command**: \`npm test\`\n`;
+    fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+    fs.writeFileSync(boardPath, boardMd);
+    fs.writeFileSync(path.join(ticketsDir, '01-base.md'), mkMd('01', 'done', 'None'));
+    fs.writeFileSync(t2Path, mkMd('02', 'blocked', '#01'));
+    fs.writeFileSync(t3Path, mkMd('03', 'blocked', '#02'));
+    git('add', '.');
+    git('commit', '-qm', 'init');
+
+    // 1. Stale blocked #02 caught by validate-board.mjs, SessionStart, and Stop
+    const badRes = spawnSync(process.execPath, [boardScript, statePath], { encoding: 'utf8' });
+    assert.notEqual(badRes.status, 0);
+    assert.match(badRes.stderr, /#02 is still 'blocked'.*--sync/i);
+
+    const sessionMsg = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmp] }, repoRoot));
+    assert.match(sessionMsg, /UNBLOCK #02 -> ready/i);
+
+    fs.writeFileSync(path.join(tmp, 'app.js'), 'export const x = 2;\n');
+    const stopStale = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopStale.decision, 'continue');
+    assert.match(stopStale.reason, /#02 is still 'blocked'.*--sync/i);
+
+    // 2. --sync atomically unblocks #02 -> ready, keeps #03 blocked, updates boardStatus + SPRINT.md + ticket file
+    const syncRes = spawnSync(process.execPath, [boardScript, statePath, '--sync'], { encoding: 'utf8' });
+    assert.equal(syncRes.status, 0, syncRes.stderr);
+    const syncJson = JSON.parse(syncRes.stdout.trim());
+    assert.equal(syncJson.synced, true);
+    assert.equal(syncJson.boardStatus, 'READY');
+    assert.deepEqual(syncJson.unblocked, ['#02']);
+    assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).tickets[1].status, 'ready');
+    assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).tickets[2].status, 'blocked');
+    assert.match(fs.readFileSync(boardPath, 'utf8'), /`#02`.*`ready`/);
+    assert.match(fs.readFileSync(boardPath, 'utf8'), /Board Status\*\*:\s*`READY`/);
+    assert.match(fs.readFileSync(t2Path, 'utf8'), /\*\*Status\*\*:\s*`ready`/);
+    assert.match(fs.readFileSync(t3Path, 'utf8'), /\*\*Status\*\*:\s*`blocked`/);
+
+    // 3. --brief exposes unblocks[]
+    const brief2 = JSON.parse(execFileSync(process.execPath, [boardScript, statePath, '--brief=#02'], { encoding: 'utf8' }));
+    assert.deepEqual(brief2.unblocks, ['#03']);
+
+    // 4. Direct STATE.json validation catches SPRINT.md status mismatch
+    fs.writeFileSync(boardPath, boardMd);
+    const mismatchRes = spawnSync(process.execPath, [boardScript, statePath], { encoding: 'utf8' });
+    assert.notEqual(mismatchRes.status, 0);
+    assert.match(mismatchRes.stderr, /Status mismatch for #02/i);
+
+    // 5. externalBlocker keeps #02 legitimately blocked even after #01 is done
+    const extState = structuredClone(state);
+    extState.tickets[1].externalBlocker = 'Waiting on vendor webhook secret';
+    fs.writeFileSync(statePath, JSON.stringify(extState, null, 2));
+    fs.writeFileSync(boardPath, boardMd);
+    fs.writeFileSync(t2Path, mkMd('02', 'blocked', '#01'));
+    const extRes = spawnSync(process.execPath, [boardScript, statePath], { encoding: 'utf8' });
+    assert.equal(extRes.status, 0, extRes.stderr);
+
+    // 6. Legacy SPRINT.md-only --sync unblocks #02 and syncs ticket file
+    fs.rmSync(statePath);
+    const legSync = spawnSync(process.execPath, [boardScript, boardPath, '--sync'], { encoding: 'utf8' });
+    assert.equal(legSync.status, 0, legSync.stderr);
+    assert.deepEqual(JSON.parse(legSync.stdout.trim()).unblocked, ['#02']);
+    assert.match(fs.readFileSync(t2Path, 'utf8'), /\*\*Status\*\*:\s*`ready`/);
+    assert.match(fs.readFileSync(boardPath, 'utf8'), /`#02`.*`ready`/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

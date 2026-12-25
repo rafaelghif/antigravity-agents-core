@@ -45,8 +45,8 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 4. **Completion & Compact Handover**:
    - **Sprint tickets (Fresh-Context-Per-Ticket Default)**:
      - **Never** modify, delete, or soften any `locked: true` entry in `STATE.json` (`decisions[]` or `acceptance[].ears`). Only flip `steps[].done: true`, `acceptance[].passes: true` (with exact command + exit code in `evidence`), `reviewVerdict`, and `downstreamContracts`.
-     - Run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --check-locks` (when tracked in Git) to verify zero lock tampering before setting `done`.
-     - Sync ticket §7, `SPRINT.md` row, append 1 short row to `PROGRESS.md`, unblock eligible dependents, and refresh `/handoff`.
+     - Run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (when tracked in Git; drop `--check-locks` before baseline commit) — this verifies zero lock tampering, **automatically unblocks every `blocked` dependent whose `blockedBy` tickets are all `done`** (unless `externalBlocker` is set), recomputes `boardStatus`, and syncs `SPRINT.md` + ticket `**Status**:` lines.
+     - Populate ticket §7 (`Downstream Contracts`, `Verification Output`, `Post-Ticket Review`), append 1 short row to `PROGRESS.md`, and refresh `/handoff`.
      - If pausing mid-ticket before `done`, update `steps[].done` in `STATE.json`, append 1 short pause row to `PROGRESS.md`, and write `HANDOFF.md` so the next session resumes at `nextPendingStep` instead of restarting.
      - Set the board `DONE` only after sprint-wide acceptance passes. Otherwise **stop cleanly after 1 verified ticket** (max 2 tiny `S` tickets) and recommend opening a **fresh session** (or `/compact` naming the next ticket ID) so context never rots.
    - **Ad-hoc tasks**: Skip sprint bookkeeping. Commit only when authorized (Conventional Commits) and stop.

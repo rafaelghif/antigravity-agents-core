@@ -1,6 +1,6 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "6.7.2",
+  "version": "6.7.3",
   "description": "Research, ticket delivery, verified handoffs, and local quality gates for Google Antigravity",
   "publishConfig": {
     "access": "public"
