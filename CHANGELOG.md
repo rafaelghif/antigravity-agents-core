@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.7.1] - 2026-12-25
+
+### Fixed
+
+- Fixed `.agents/post-edit.cjs` rejecting legitimate files under OS path aliases (Windows 8.3 short paths such as `RUNNER~1` and macOS `/var` → `/private/var`) by checking `lstatSync().isSymbolicLink()` strictly inside `allowedRoots` while still enforcing `realpathSync.native()` containment.
+
 ## [6.7.0] - 2026-12-25
 
 Promoted from `6.6.3` to a minor release (`6.7.0`) for the polyglot harness, anti-drift task/session engine, and professional documentation overhaul.

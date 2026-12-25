@@ -32,18 +32,37 @@ function resolveRoot(payload, targetPath) {
   return roots[0] || process.cwd();
 }
 
+function hasSymlinkBetween(root, targetDir) {
+  let cur = path.resolve(targetDir);
+  const stop = path.resolve(root);
+  while (true) {
+    const rel = path.relative(stop, cur);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) break;
+    if (fs.lstatSync(cur).isSymbolicLink()) return true;
+    const next = path.dirname(cur);
+    if (next === cur) break;
+    cur = next;
+  }
+  return false;
+}
+
 function isContainedRegularFile(file, allowedRoots) {
   try {
     const st = fs.lstatSync(file);
     if (!st.isFile() || st.size > MAX_FILE_BYTES) return false;
-    const realParent = fs.realpathSync.native(path.dirname(file));
-    if (path.relative(realParent, path.dirname(file)) !== '') return false;
-    if (!allowedRoots.length) return true;
+    const parent = path.dirname(file);
+    const realParent = fs.realpathSync.native(parent);
+    if (!allowedRoots.length) return !fs.lstatSync(parent).isSymbolicLink();
     return allowedRoots.some((root) => {
       try {
         const realRoot = fs.realpathSync.native(root);
-        const rel = path.relative(realRoot, realParent);
-        return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+        const realRel = path.relative(realRoot, realParent);
+        if (realRel.startsWith('..') || path.isAbsolute(realRel)) return false;
+        const relFromRoot = path.relative(path.resolve(root), path.resolve(parent));
+        if (!relFromRoot.startsWith('..') && !path.isAbsolute(relFromRoot)) {
+          return !hasSymlinkBetween(root, parent);
+        }
+        return !fs.lstatSync(parent).isSymbolicLink();
       } catch {
         return false;
       }

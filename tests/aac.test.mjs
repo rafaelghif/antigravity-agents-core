@@ -1917,6 +1917,32 @@ test('polyglot-token-harness: harness-config, polyglot rules, post-command, post
     const xyz = path.join(tmpEdit, 'a.xyz');
     fs.writeFileSync(xyz, 'content\n');
     assert.deepEqual(runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: xyz } } }, repoRoot), {});
+    // Aliased workspace root (e.g. Windows 8.3 short paths / macOS /var) stays checked; inner symlinked dir is rejected.
+    const tmpAliasBase = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-post-alias-'));
+    try {
+      const aliasRoot = path.join(tmpAliasBase, 'root-link');
+      const realSub = path.join(tmpAliasBase, 'real-sub');
+      const innerLink = path.join(tmpEdit, 'inner-link');
+      fs.mkdirSync(realSub, { recursive: true });
+      fs.writeFileSync(path.join(realSub, 'broken.json'), '{bad');
+      fs.writeFileSync(path.join(tmpEdit, 'broken.json'), '{bad');
+      let symlinksReady = false;
+      try {
+        fs.symlinkSync(tmpEdit, aliasRoot, 'dir');
+        fs.symlinkSync(realSub, innerLink, 'dir');
+        symlinksReady = true;
+      } catch {
+        // Skip symlink creation where the OS denies unprivileged symlinks.
+      }
+      if (symlinksReady) {
+        const aliasRes = runHook(postEditHook, { workspacePaths: [aliasRoot], toolCall: { args: { Path: path.join(aliasRoot, 'broken.json') } } }, repoRoot);
+        assert.match(aliasRes.overwriteResult || '', /Invalid JSON in broken\.json/i);
+        const innerRes = runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: path.join(innerLink, 'broken.json') } } }, repoRoot);
+        assert.deepEqual(innerRes, {});
+      }
+    } finally {
+      fs.rmSync(tmpAliasBase, { recursive: true, force: true });
+    }
     assert.deepEqual(runHookRaw(postEditHook, '{ bad'), {});
   } finally {
     fs.rmSync(tmpEdit, { recursive: true, force: true });
