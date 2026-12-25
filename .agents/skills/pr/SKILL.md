@@ -9,7 +9,7 @@ Generate a high-signal PR description starting directly at `## Summary` with zer
 
 ## Decision tree
 
-1. **Has the current branch already passed tests/typecheck with no subsequent edits?**
+1. **Has the current branch already passed tests, typecheck, lint/build, and `audit-diff.mjs` with no subsequent edits?**
    - **No** → Run the repo's verification suite once via `run_command` so `## Evidence` cites real output.
    - **Yes** → Reuse the verified output and proceed to step 2.
 2. **Does the PR include an irreversible change (destructive migration, public API break, data deletion)?**

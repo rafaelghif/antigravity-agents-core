@@ -21,7 +21,7 @@ If explicitly asked for independent review, use at most one read-only reviewer (
 
 ## Direct review workflow
 1. Inspect the requested base and changed paths first, including staged and relevant untracked files. Read diff hunks and unchanged callers for changed contracts. Reuse evidence from the same snapshot.
-2. Trace acceptance criteria to implementation and verification. For each applicable lens, try to falsify the implementation with concrete boundary and failure cases. Upgrade to Tier 2 if the diff exposes a high-risk seam.
+2. Trace acceptance criteria to implementation and verification. For Tier 2 or recurring subsystems, check `node .agents/skills/self-learn/scripts/lessons.mjs --query '<scope>'`. For each applicable lens, try to falsify the implementation with concrete boundary and failure cases. Upgrade to Tier 2 if the diff exposes a high-risk seam.
 3. Report ranked findings (`🔴 Blocking`, `🟡 Structural`, `🟢 Nit`) with verified `file:line` citations and concrete fixes, ending with `APPROVE`, `APPROVE WITH NITS`, or `REQUEST CHANGES`.
 
 ## Stop & loop control

@@ -18,13 +18,15 @@ Usage:
   node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path> [--next | --resume | --spec=<ready-spec-path>]
 
 Options:
-  --next    Validate DAG and emit the full queue as JSON
+  --next    Validate DAG and emit the deterministically sorted queue as JSON
   --resume  Validate DAG and emit counts and up to three next candidates as JSON
   --spec    Verify explicit board traceability against a ready spec and its tickets
 
 Checks:
   - Ticket files referenced in SPRINT.md exist
   - No circular Blocked By dependencies
+  - Tickets cannot be placed in an earlier Wave than a blocker
+  - Ticket Wave/Status agree with the board row when both are declared
   - Tickets marked 'ready', 'in-progress', or 'in-review' have all Blocked By tickets in 'done'
   - Every ticket includes Reusable Codebase Assets, Source Requirements, Source Decisions, and Verification Command
   - Tickets marked 'ready' or 'in-progress' declare Exact File Touchpoints and Do-Not-Invent guards
@@ -36,6 +38,19 @@ if (Number(emitResume) + Number(emitNext) + specArgs.length > 1 || positional.le
     || args.some((arg) => arg.startsWith('-') && !['--next', '--resume'].includes(arg) && !arg.startsWith('--spec='))) {
   console.error('FAIL: Use one board path and at most one of --next, --resume, or --spec=<ready-spec-path>.');
   process.exit(1);
+}
+
+function parseWaveOrder(raw) {
+  if (!raw) return Number.POSITIVE_INFINITY;
+  const cleaned = String(raw).replace(/[*`]/g, '').trim();
+  const match = /\b(\d+)\b/.exec(cleaned);
+  return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+}
+
+function normalizeWave(raw) {
+  if (!raw) return undefined;
+  const cleaned = String(raw).replace(/[*`]/g, '').trim();
+  return cleaned || undefined;
 }
 
 const boardPath = path.resolve(positional[0]);
@@ -54,11 +69,15 @@ const cells = (line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).m
 const lines = board.split(/\r?\n/);
 const ticketRefs = [];
 let hasExecutionTable = false;
+let currentSectionWave;
 for (let i = 0; i < lines.length; i++) {
+  const headingWave = /^#{2,4}\s+(Wave\s+\d+[^#\r\n]*)/i.exec(lines[i].trim());
+  if (headingWave) currentSectionWave = normalizeWave(headingWave[1].replace(/\s*[—–-].*$/, ''));
   if (!lines[i].trim().startsWith('|') || !/^\s*\|[\s:|\-]+$/.test(lines[i + 1] || '')) continue;
   const header = cells(lines[i]);
   const ticketColumn = header.indexOf('Ticket');
   const statusColumn = header.indexOf('Status');
+  const waveColumn = header.findIndex((h) => /^wave$/i.test(h));
   if (ticketColumn === -1 || statusColumn === -1) continue;
   hasExecutionTable = true;
   for (i += 2; lines[i]?.trim().startsWith('|'); i++) {
@@ -70,7 +89,8 @@ for (let i = 0; i < lines.length; i++) {
     }
     const [, id, rel] = links[0];
     const status = row[statusColumn]?.replace(/^`|`$/g, '').toLowerCase() || '';
-    ticketRefs.push({ id, rel, boardStatus: status });
+    const boardWave = waveColumn !== -1 ? normalizeWave(row[waveColumn]) : currentSectionWave;
+    ticketRefs.push({ id, rel, boardStatus: status, boardWave });
   }
 }
 if (!hasExecutionTable) {
@@ -97,7 +117,7 @@ const sourcePattern = /\b(?:REQ|NFR|SEC|INV|ERR)-\d+\b/g;
 const unquote = (value) => value.trim().replace(/^`|`$/g, '');
 let remaining = 16 * 1024 * 1024;
 
-for (const { id, rel, boardStatus } of ticketRefs) {
+for (const { id, rel, boardStatus, boardWave } of ticketRefs) {
   let tPath;
   let tText;
   try {
@@ -139,12 +159,17 @@ for (const { id, rel, boardStatus } of ticketRefs) {
   }
 
   const waveMatch = tText.match(/\*\*Wave\*\*:\s*`?([^`\n|]+)`?/i);
+  const ticketWave = waveMatch ? normalizeWave(waveMatch[1]) : undefined;
+  if (boardWave && ticketWave && parseWaveOrder(boardWave) !== parseWaveOrder(ticketWave)) {
+    errors.push(`Ticket #${id} wave '${ticketWave}' disagrees with its board row '${boardWave}'.`);
+  }
+  const effectiveWave = boardWave ?? ticketWave;
   const riskMatch = tText.match(/\*\*Risk(?:\s+Tier)?\*\*:\s*`?([^`\n|]+)`?/i);
   const verifyMatch = tText.match(/\*\*Verification Command\*\*:\s*`([^`]+)`/i);
   ticketMeta.set(id, {
     id: `#${id}`,
     file: path.relative(process.cwd(), tPath).replace(/\\/g, '/'),
-    wave: waveMatch ? waveMatch[1].trim() : undefined,
+    ...(effectiveWave ? { wave: effectiveWave } : {}),
     risk: riskMatch ? riskMatch[1].trim() : undefined,
     verify: verifyMatch ? verifyMatch[1].trim() : undefined,
   });
@@ -152,7 +177,6 @@ for (const { id, rel, boardStatus } of ticketRefs) {
   const blockedMatch = tText.match(/\*\*Blocked by\*\*:[ \t]*([^|\r\n]+)/i);
   const blockers = blockedMatch?.[1].replaceAll('`', '').trim() ?? '';
   const entries = /^none$/i.test(blockers) ? [] : blockers.split(/,\s*(?=#)/);
-  // Older tickets keep the linked ticket's title after the ID.
   const deps = entries.map((entry) => /^#(\d+)(?:\s*:\s*\S[^#]*|\s*)$/.exec(entry)?.[1]);
   if (deps.includes(undefined) || new Set(deps).size !== deps.length) {
     errors.push(`Ticket #${id} needs a valid Blocked by field (None or unique comma-separated ticket IDs).`);
@@ -181,17 +205,22 @@ for (const { id, rel, boardStatus } of ticketRefs) {
   }
 }
 
-// Topological walk also handles long chains without recursion.
+// Topological walk + wave monotonicity validation (blocks backward wave dependencies).
 const dependents = new Map();
 const remainingDeps = new Map();
 for (const [id, deps] of edges) {
   remainingDeps.set(id, deps.length);
   const st = ticketStatuses.get(id);
+  const myWaveOrder = parseWaveOrder(ticketMeta.get(id)?.wave);
   for (const dep of deps) {
     const depStatus = ticketStatuses.get(dep);
     if (!depStatus) {
       errors.push(`Ticket #${id} blocked by unknown ticket #${dep}.`);
       continue;
+    }
+    const depWaveOrder = parseWaveOrder(ticketMeta.get(dep)?.wave);
+    if (Number.isFinite(myWaveOrder) && Number.isFinite(depWaveOrder) && myWaveOrder < depWaveOrder) {
+      errors.push(`Ticket #${id} (${ticketMeta.get(id).wave}) cannot depend on later-wave ticket #${dep} (${ticketMeta.get(dep).wave}).`);
     }
     if (statusWithProof.has(st) && depStatus !== 'done') {
       errors.push(`Ticket #${id} is '${st}' while blocker #${dep} is '${depStatus}' (must be 'done').`);
@@ -200,15 +229,26 @@ for (const [id, deps] of edges) {
     dependents.get(dep).push(id);
   }
 }
-const queue = [...remainingDeps].filter(([, count]) => count === 0).map(([id]) => id);
-for (let i = 0; i < queue.length; i++) {
-  for (const id of dependents.get(queue[i]) ?? []) {
+const compareTickets = (a, b) => {
+  const waveDiff = parseWaveOrder(ticketMeta.get(a)?.wave) - parseWaveOrder(ticketMeta.get(b)?.wave);
+  if (waveDiff !== 0) return waveDiff;
+  return Number(a) - Number(b);
+};
+const queue = [...remainingDeps].filter(([, count]) => count === 0).map(([id]) => id).sort(compareTickets);
+const topoOrder = new Map();
+while (queue.length) {
+  const current = queue.shift();
+  topoOrder.set(current, topoOrder.size);
+  for (const id of dependents.get(current) ?? []) {
     const remaining = remainingDeps.get(id) - 1;
     remainingDeps.set(id, remaining);
-    if (remaining === 0) queue.push(id);
+    if (remaining === 0) {
+      queue.push(id);
+      queue.sort(compareTickets);
+    }
   }
 }
-if (queue.length !== edges.size && errors.length === 0) errors.push('Cycle detected in Blocked by graph.');
+if (topoOrder.size !== edges.size && errors.length === 0) errors.push('Cycle detected in Blocked by graph.');
 
 if (specArgs.length && errors.length === 0) {
   let declared;
@@ -264,30 +304,57 @@ if (errors.length) {
 }
 
 if (emitNext || emitResume) {
+  const orderedIds = [...ticketStatuses.keys()].sort((a, b) => {
+    const waveDiff = parseWaveOrder(ticketMeta.get(a)?.wave) - parseWaveOrder(ticketMeta.get(b)?.wave);
+    if (waveDiff !== 0) return waveDiff;
+    const topoDiff = (topoOrder.get(a) ?? Number.MAX_SAFE_INTEGER) - (topoOrder.get(b) ?? Number.MAX_SAFE_INTEGER);
+    if (topoDiff !== 0) return topoDiff;
+    return Number(a) - Number(b);
+  });
+
   const inProgress = [];
   const ready = [];
   const blocked = [];
+  const waveCounts = new Map();
+  let hasAnyWave = false;
   let doneCount = 0;
-  for (const [id, st] of ticketStatuses.entries()) {
+
+  for (const id of orderedIds) {
+    const st = ticketStatuses.get(id);
+    const meta = ticketMeta.get(id);
+    if (meta.wave) {
+      hasAnyWave = true;
+      const entry = waveCounts.get(meta.wave) ?? { wave: meta.wave, order: parseWaveOrder(meta.wave), done: 0, inProgress: 0, ready: 0, blocked: 0, total: 0 };
+      entry.total++;
+      if (st === 'done') entry.done++;
+      else if (st === 'in-progress' || st === 'in-review') entry.inProgress++;
+      else if (st === 'ready') entry.ready++;
+      else if (st === 'blocked') entry.blocked++;
+      waveCounts.set(meta.wave, entry);
+    }
+
     if (st === 'done') doneCount++;
-    else if (st === 'in-progress' || st === 'in-review') inProgress.push({ ...ticketMeta.get(id), status: st });
-    else if (st === 'ready') ready.push(ticketMeta.get(id));
+    else if (st === 'in-progress' || st === 'in-review') inProgress.push({ ...meta, status: st });
+    else if (st === 'ready') ready.push(meta);
     else if (st === 'blocked') {
-      const waitingOn = (edges.get(id) || []).filter((d) => ticketStatuses.get(d) !== 'done').map((d) => `#${d}`);
-      blocked.push({ id: `#${id}`, waitingOn });
+      const waitingOn = (edges.get(id) || [])
+        .filter((d) => ticketStatuses.get(d) !== 'done')
+        .sort((a, b) => Number(a) - Number(b))
+        .map((d) => `#${d}`);
+      blocked.push({ id: `#${id}`, ...(meta.wave ? { wave: meta.wave } : {}), waitingOn });
     }
   }
   const boardStatus = doneCount === ticketStatuses.size ? 'DONE' : (inProgress.length ? 'IN_PROGRESS' : (ready.length ? 'READY' : 'BLOCKED'));
   if (emitResume) {
-    // Show work closest to completion first, then new work in board order.
+    // Show work closest to completion first, then unblocked work sorted by wave -> dependencies -> numeric ID.
     const review = inProgress.filter(({ status }) => status === 'in-review');
     const active = inProgress.filter(({ status }) => status === 'in-progress');
     const candidates = [...review, ...active, ...ready.map((ticket) => ({ ...ticket, status: 'ready' }))]
       .slice(0, 3)
-      .map(({ id, file, status }) => ({ id, file, status }));
+      .map(({ id, file, status, wave }) => ({ id, file, status, ...(wave ? { wave } : {}) }));
     if (candidates.length === 0) {
-      for (const { id, waitingOn } of blocked.slice(0, 3)) {
-        candidates.push({ id, status: 'blocked', waitingOn: waitingOn.slice(0, 3), blockerCount: waitingOn.length });
+      for (const { id, waitingOn, wave } of blocked.slice(0, 3)) {
+        candidates.push({ id, status: 'blocked', ...(wave ? { wave } : {}), waitingOn: waitingOn.slice(0, 3), blockerCount: waitingOn.length });
       }
     }
     console.log(JSON.stringify({
@@ -301,7 +368,18 @@ if (emitNext || emitResume) {
     }));
     process.exit(0);
   }
-  console.log(JSON.stringify({ boardStatus, done: doneCount, total: ticketStatuses.size, inProgress, ready, blocked }));
+  const waves = hasAnyWave
+    ? [...waveCounts.values()].sort((a, b) => a.order - b.order).map(({ order, ...rest }) => rest)
+    : undefined;
+  console.log(JSON.stringify({
+    boardStatus,
+    done: doneCount,
+    total: ticketStatuses.size,
+    ...(waves ? { waves } : {}),
+    inProgress,
+    ready,
+    blocked,
+  }));
   process.exit(0);
 }
 

@@ -4,9 +4,9 @@
   "builtin": "schedule",
   "restart_policy": "always",
   "args": [
-    "0 * * * *",
+    "0 9,13,17 * * 1-5",
     "agentapi",
     "new-conversation",
-    "Check git status and .scratch/handoff.md, and summarize any uncommitted drift or blocked engineering items."
+    "Run git status -sb and check if .scratch/handoff.md is active or stale. If clean and no blocked items exist, reply CLEAN and stop immediately; otherwise summarize drift or blockers concisely."
   ]
 }

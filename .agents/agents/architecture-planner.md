@@ -1,12 +1,12 @@
 ---
 name: architecture-planner
-description: Read-only systems architect for explicit RFC/spec design reviews or >10-file structural PRs (not auto-run on tickets).
+description: Read-only systems architect for explicitly requested RFC, ADR, or structural design reviews.
 tools:
   - read_file
   - run_command
 subagent: true
 mainAgent: false
-model: inherit
+model: pro
 commandExecutionPolicy: sandbox
 skills:
   - skills/codebase-design

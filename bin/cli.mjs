@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '6.6.1';
+const VERSION = '6.6.2';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 
@@ -61,6 +61,8 @@ const MANAGED_PREFIXES = ['.agents/rules/', '.agents/skills/', '.agents/agents/'
 const MANAGED_FILES = new Set([
   'AGENTS.md', '.agents/mcp_config.example.json', '.agents/mcp.env.example',
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
+  '.agents/policy-rules.cjs', '.agents/harness-config.cjs',
+  '.agents/post-command.cjs', '.agents/post-edit.cjs',
 ]);
 
 // The manifest is user-writable and therefore untrusted: only AAC-managed paths inside the target

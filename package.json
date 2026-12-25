@@ -1,6 +1,6 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "6.6.1",
+  "version": "6.6.2",
   "description": "Research, ticket delivery, verified handoffs, and local quality gates for Google Antigravity",
   "publishConfig": {
     "access": "public"
@@ -42,6 +42,7 @@
     ".agents/",
     "!.agents/memory/",
     "!.agents/memory/**",
+    "!.agents/harness.json",
     "!.agents/mcp_config.json",
     "!.agents/mcp.env",
     "AGENTS.md",

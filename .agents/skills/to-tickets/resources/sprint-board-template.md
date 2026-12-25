@@ -7,10 +7,10 @@
 
 ## 1. Ticket Queue (DAG)
 
-| Ticket | Title | Status |
-| :--- | :--- | :---: |
-| [`#01`](tickets/01-<slug>.md) | <Outcome Title> | `ready` |
-| [`#02`](tickets/02-<slug>.md) | <Outcome Title> | `blocked` |
+| Wave | Ticket | Title | Status |
+| :--- | :--- | :--- | :---: |
+| `Wave 1` | [`#01`](tickets/01-<slug>.md) | <Outcome Title> | `ready` |
+| `Wave 2` | [`#02`](tickets/02-<slug>.md) | <Outcome Title> | `blocked` |
 
 ## 2. Traceability Matrix
 

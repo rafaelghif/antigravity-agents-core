@@ -25,7 +25,7 @@ Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources
    - Carry the outcome, scope, risk tier, Reusable Assets (`path:symbol`), exact file touchpoints, upstream contract deltas, and observable acceptance criteria. Include relevant data bounds, errors, auth, and failure modes.
    - Link stable contracts by source ID or section. State decisions and values needed to implement the slice. Keep generic workflow and unrelated criteria at their source.
    - Split by independently verifiable behavior through a public seam. Include the minimum UI, API, data or migration work that makes that behavior complete. A discovery spike is appropriate when its output is measured evidence that unblocks a decision. Split again when a ticket has multiple demoable outcomes or needs another session to verify safely.
-3. **Acyclic Queue**: Compute `Blocked by` from real dependencies. List tickets in delivery order. Waves may group related milestones in existing boards. The main agent completes one ticket at a time.
+3. **Acyclic, Wave-Ordered Queue**: Compute `Blocked by` from real dependencies. Assign `Wave` numbers strictly monotonically (no ticket in an earlier wave may depend on a later wave) and list rows sorted by `Wave → dependency order → numeric #ID`. `validate-board.mjs --next` / `--resume` enforce and emit that exact deterministic order. The main agent completes one ticket at a time.
 4. **Validate**:
    ```bash
    node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --spec=.agents/memory/specs/<feature-slug>.md

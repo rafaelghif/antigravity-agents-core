@@ -20,4 +20,4 @@ Restructure internals and eliminate duplication while keeping 100% of observable
 
 1. **Baseline**: Check callers (`rg -n`) and confirm typecheck + tests pass once.
 2. **Atomic Steps**: Consolidate duplicated UI/helpers, collapse shallow wrappers, or replace boolean flag clusters with sum types strictly within the requested scope.
-3. **Verify & Stop**: Run focused checks per step; if a step fails cleanly revert only your edit (`edit_file` or `git stash push -- <file>`). Run full verification once at the end (`exit 0`) and stop—no scope creep.
+3. **Verify & Stop**: Run focused checks per step; if a step fails, cleanly revert only your edit (via `edit_file`; never stash or discard pre-existing user changes). Run full verification once at the end (`exit 0`) and stop—no scope creep.

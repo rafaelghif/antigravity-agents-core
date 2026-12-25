@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: "*.tsx, *.jsx, *.vue, *.svelte, *.astro, *.html, *.css, *.scss, *.dart, **/components/**, **/widgets/**, **/screens/**, **/pages/**, **/ui/**, **/app/**, **/features/**"
+globs: "*.tsx, *.jsx, *.vue, *.svelte, *.astro, *.html, *.css, *.scss, *.dart, **/components/**, **/widgets/**, **/screens/**, **/pages/**, **/ui/**"
 description: "Web & Dart/Flutter UI DRY rules: Reuse->Extend->Compose->Create, design tokens, UI states, disposal, and rendering perf."
 ---
 

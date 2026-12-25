@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readBounded from '../../../bounded-file.cjs';
+import policy from '../../../policy-rules.cjs';
+import harnessConfig from '../../../harness-config.cjs';
 
 const maxFileBytes = 8 * 1024 * 1024;
 const maxFindings = 40;
@@ -26,32 +28,56 @@ let rootDir = process.cwd();
 const rootIdx = args.indexOf('--root');
 if (rootIdx !== -1 && args[rootIdx + 1]) rootDir = path.resolve(args[rootIdx + 1]);
 
-function isDocOrExample(file) {
-  return /\.md$|\.example(?:\.[^.]+)?$|aac\.test\.mjs$|(?:^|[\\/])(?:hooks|package)\.json$/i.test(file);
+function parseAddedLinesFromDiff(diffText) {
+  const added = [];
+  let lineNo = 0;
+  let inHunk = false;
+  for (const line of diffText.split('\n')) {
+    const hunkMatch = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunkMatch) {
+      lineNo = Number(hunkMatch[1]);
+      inHunk = true;
+      continue;
+    }
+    if (!inHunk) continue;
+    if (line.startsWith('+++') || line.startsWith('diff --git ')) {
+      inHunk = false;
+      continue;
+    }
+    if (line.startsWith('+')) {
+      added.push({ ln: lineNo, text: line.slice(1) });
+      lineNo++;
+    } else if (line.startsWith(' ')) {
+      lineNo++;
+    }
+  }
+  return added;
 }
 
-function isExempt(file) {
-  return /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift))|(?:^|[\\/])(?:test|tests|__tests__|integration_test|fixtures?|mocks?)[\\/]/i.test(file) || isDocOrExample(file);
-}
-
-let diffFiles;
+let entries;
 let repoRoot;
+let git;
+let loadedHarnessConfig;
 let step = 'resolve the Git repository';
 try {
-  const git = (cwd, ...args) => execFileSync('git', ['--literal-pathspecs', ...args], {
+  git = (cwd, ...gitArgs) => execFileSync('git', ['--literal-pathspecs', ...gitArgs], {
     cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, killSignal: 'SIGKILL', maxBuffer: maxFileBytes,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
   });
   const directory = fs.realpathSync.native(rootDir);
   const prefix = git(directory, 'rev-parse', '--show-prefix').toString().replace(/\r?\n$/, '');
-  // Git emits root-relative paths in porcelain output, even with a scoped working directory.
   repoRoot = path.resolve(directory, ...prefix.split('/').filter(Boolean).map(() => '..'));
+  step = 'load .agents/harness.json';
+  loadedHarnessConfig = harnessConfig.loadHarnessConfig(repoRoot);
   step = 'read the scoped Git status';
   const raw = git(directory, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', '.');
   const status = raw.toString('utf8');
   if (!raw.equals(Buffer.from(status))) throw new Error('Unsupported path encoding');
-  diffFiles = status.split('\0').slice(0, -1).map((entry) => entry.slice(3));
-  if (diffFiles.length > 4096) throw new Error('Changed-file limit');
+  entries = status.split('\0').slice(0, -1).map((entry) => ({
+    xy: entry.slice(0, 2),
+    rel: entry.slice(3),
+  }));
+  if (entries.length > 4096) throw new Error('Changed-file limit');
 } catch (error) {
   const detail = Number.isInteger(error.status) ? ` (exit ${error.status})`
     : /^[A-Z_]+$/.test(error.code ?? '') ? ` (${error.code})` : '';
@@ -67,60 +93,75 @@ const addFinding = (finding) => {
   findingCount++;
   if (findings.length < maxFindings) findings.push(finding);
 };
-const secretRules = [
-  ['aws-key', /(?:A3T[A-Z0-9]|AKIA|ASIA)[A-Z0-9]{16}/],
-  ['github-token', /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}/],
-  ['slack-token', /xox[baprs]-[0-9a-zA-Z-]{10,48}/],
-  ['gcp-key', /AIza[0-9A-Za-z\-_]{35}/],
-  ['stripe-key', /sk_(?:live|test)_[0-9a-zA-Z]{16,}/],
-  ['db-uri-password', /(?:postgres|postgresql|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^:\s/${}<>]+:[^@\s/${}<>]{4,}@[^\s/]+/i],
-  ['jwt-literal', /(?:^|[\s=:'"`])eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
-  ['private-key', /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/],
-];
-const disallowedPatternRe = /(?:\b(?:const|let|var|final)\s+(?:mock|fake|dummy|stub)\w*\s*(?::[^=]+)?=|\b(?:function|class)\s+\w*(?:mock|fake|dummy|stub)\w*|\b(?:dummy|fake|mock|stub)[-_]?(?:id|token|key|user|db|store|repo|repository)\b|TODO:\s*(?:implement|add|fix))/i;
-const tamperRe = /\b(?:\.skip\s*\(|it\.skip|test\.skip|describe\.skip|xit\s*\(|xdescribe\s*\(|skip:\s*true|@pytest\.mark\.(?:skip|xfail)|@unittest\.skip|\bt\.Skip\b|expect\s*\(\s*true\s*\)\.toBe\s*\(\s*true\s*\)|expect\s*\(\s*true\s*,\s*isTrue\s*\)|\bassert(?:\.ok)?\s*\(\s*true\s*\))/;
-const hardcodedUrlRe = /https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i;
 
-for (const rel of diffFiles) {
+function scanLines(rel, label, linesToScan) {
+  const configExempt = harnessConfig.isExemptFromConfig(rel, repoRoot, loadedHarnessConfig);
+  const docOrExample = policy.isDocOrExample(rel) || configExempt;
+  const exemptFromSynthetic = policy.isSyntheticExempt(rel) || configExempt;
+  const testOnly = policy.isTestOnly(rel);
+  for (const { ln, text } of linesToScan) {
+    if (!docOrExample) {
+      for (const ruleId of policy.matchSecretRules(text)) {
+        addFinding(`${label}:${ln} [SECRET:${ruleId}] Credential/key literal detected (<REDACTED>).`);
+      }
+    }
+    if (!exemptFromSynthetic) {
+      if (policy.hasSyntheticDataViolation(text)) addFinding(`${label}:${ln} [FAKE/STUB] Mock/dummy/TODO pattern in production file.`);
+      if (policy.hardcodedUrlRe.test(text)) addFinding(`${label}:${ln} [CONFIG] Hardcoded localhost URL in production code—externalize to config.`);
+    }
+    if (testOnly && !configExempt && policy.tamperingRe.test(text)) {
+      addFinding(`${label}:${ln} [TEST-TAMPER] Test skip or tautological assertion detected.`);
+    }
+  }
+}
+
+for (const { xy, rel } of entries) {
   const full = path.join(repoRoot, rel);
   const label = /[\u0000-\u001f\u007f]/.test(rel) ? JSON.stringify(rel) : rel;
-  let content;
+  const info = fs.lstatSync(full, { throwIfNoEntry: false });
+  if (!info) continue;
+
   try {
-    const info = fs.lstatSync(full, { throwIfNoEntry: false });
-    if (!info) continue;
     const parent = fs.realpathSync.native(path.dirname(full));
     if (path.relative(parent, path.dirname(full)) !== '' || !info.isFile()) throw new Error('Unsupported file');
-    const bytes = readBounded(full, Math.min(remaining, maxFileBytes));
-    remaining -= bytes.length;
-    content = bytes.toString('utf8');
-    scanned++;
   } catch {
     addFinding(`${label} [UNVERIFIED] Changed file is outside the regular-file scan or size budget. Inspect it directly.`);
     continue;
   }
 
-  const lines = content.split('\n');
-  const testOrDoc = isExempt(rel);
-  const docOrExample = isDocOrExample(rel);
-  const isTestOnly = /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift))|(?:^|[\\/])(?:test|tests|__tests__|integration_test)[\\/]/i.test(rel);
+  if (xy === '??') {
+    let content;
+    try {
+      const bytes = readBounded(full, Math.min(remaining, maxFileBytes));
+      remaining -= bytes.length;
+      content = bytes.toString('utf8');
+      scanned++;
+    } catch {
+      addFinding(`${label} [UNVERIFIED] Changed file is outside the regular-file scan or size budget. Inspect it directly.`);
+      continue;
+    }
+    scanLines(rel, label, content.split('\n').map((text, idx) => ({ ln: idx + 1, text })));
+    continue;
+  }
 
-  lines.forEach((line, idx) => {
-    const ln = idx + 1;
-    if (!docOrExample) {
-      for (const [ruleId, ruleRe] of secretRules) {
-        if (ruleRe.test(line)) {
-          addFinding(`${label}:${ln} [SECRET:${ruleId}] Credential/key literal detected (<REDACTED>).`);
-        }
-      }
+  // Tracked file: scan ONLY added/modified lines from staged + unstaged unified=0 diffs.
+  try {
+    const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '--no-renames', '--unified=0'];
+    const stagedDiff = git(repoRoot, ...diffArgs, '--cached', '--', rel).toString('utf8');
+    const unstagedDiff = git(repoRoot, ...diffArgs, '--', rel).toString('utf8');
+    const seen = new Set();
+    const added = [];
+    for (const item of [...parseAddedLinesFromDiff(stagedDiff), ...parseAddedLinesFromDiff(unstagedDiff)]) {
+      const key = `${item.ln}:${item.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      added.push(item);
     }
-    if (!testOrDoc) {
-      if (disallowedPatternRe.test(line)) addFinding(`${label}:${ln} [FAKE/STUB] Mock/dummy/TODO pattern in production file.`);
-      if (hardcodedUrlRe.test(line)) addFinding(`${label}:${ln} [CONFIG] Hardcoded localhost URL in production code—externalize to config.`);
-    }
-    if (isTestOnly && tamperRe.test(line) && !/aac\.test\.mjs$/i.test(rel)) {
-      addFinding(`${label}:${ln} [TEST-TAMPER] Test skip or tautological assertion detected.`);
-    }
-  });
+    scanned++;
+    scanLines(rel, label, added);
+  } catch {
+    addFinding(`${label} [UNVERIFIED] Unable to compute unified diff for tracked file. Inspect it directly.`);
+  }
 }
 
 if (findingCount) {

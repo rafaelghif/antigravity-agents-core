@@ -7,7 +7,7 @@
 **A project-level engineering workflow for Google Antigravity, from the first requirement to a verified handoff.**
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.6.1-blue.svg?style=flat-square" alt="Version 6.6.1" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.6.2-blue.svg?style=flat-square" alt="Version 6.6.2" /></a>
   <a href="https://antigravity.google/docs"><img src="https://img.shields.io/badge/platform-Google_Antigravity-6366f1.svg?style=flat-square" alt="Platform: Google Antigravity" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/badge/npm-@rafaelghif%2Faac--core-cb3837.svg?style=flat-square" alt="npm package" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg?style=flat-square" alt="License: MIT" /></a>
@@ -17,12 +17,12 @@
 
 ---
 
-## Install AAC 6.6.1
+## Install AAC 6.6.2
 
 From the project you open in Antigravity, run this command with a current patch release of Node.js 22 or later on `PATH`. Git is required for workspace snapshots and diff checks.
 
 ```bash
-npx @rafaelghif/aac-core@6.6.1 init
+npx @rafaelghif/aac-core@6.6.2 init
 ```
 
 Open the project in Antigravity and run `/index-project` to record its stack, entry points, and verification commands. Use `/implement` for a clear change, or start with `/discover` when an open decision affects behavior.
@@ -34,15 +34,15 @@ Open the project in Antigravity and run `/index-project` to record its stack, en
 - **Run local checks.** Native Antigravity hooks flag suspect edits, check supported JavaScript and JSON syntax, and run applicable workspace checks under one deadline. Your own test and CI suites remain the source of release verification.
 - **Keep project knowledge with the project.** AAC initializes a clean `CONTEXT.md` and stores agent memory separately under `.agents/memory/`. The CLI preserves project memory and puts conflicts with locally edited managed files in `*.aac-new`.
 
-The default workflow runs in a single Antigravity session and can be used with Gemini Helium on Free, Plus, or Pro, subject to your plan limits. [Platform guide](docs/agents/antigravity-platform.md) · [What changed in 6.6.1](CHANGELOG.md#661---2026-12-21)
+The default workflow runs in a single Antigravity session and can be used with Gemini Helium on Free, Plus, or Pro, subject to your plan limits. [Platform guide](docs/agents/antigravity-platform.md) · [What changed in 6.6.2](CHANGELOG.md#662---2026-12-25)
 
 ## Upgrade or install elsewhere
 
 ```bash
-npx @rafaelghif/aac-core@6.6.1 init --target /path/to/project
-npx @rafaelghif/aac-core@6.6.1 upgrade --dry-run
-npx @rafaelghif/aac-core@6.6.1 upgrade
-npx @rafaelghif/aac-core@6.6.1 uninstall
+npx @rafaelghif/aac-core@6.6.2 init --target /path/to/project
+npx @rafaelghif/aac-core@6.6.2 upgrade --dry-run
+npx @rafaelghif/aac-core@6.6.2 upgrade
+npx @rafaelghif/aac-core@6.6.2 uninstall
 ```
 
 Use `upgrade --force` to replace modified managed files after reviewing the dry run. Upgrade backups are under `.scratch/backups/`. Existing Wave boards can still be opened with the deprecated `/wave-execute` command, which runs their tickets sequentially.
@@ -57,23 +57,23 @@ Configure the scope in your user `.npmrc` and set `GITHUB_TOKEN` to a classic Gi
 ```
 
 ```bash
-npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.6.1 init
+npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.6.2 init
 ```
 
 ### Bash and PowerShell from the release tag
 
-Download and inspect the installer before running it. Both scripts delegate workspace changes to the same CLI as the npm package and default to the `v6.6.1` archive outside a checkout.
+Download and inspect the installer before running it. Both scripts delegate workspace changes to the same CLI as the npm package and default to the `v6.6.2` archive outside a checkout.
 
 ```bash
 # Linux / macOS (download, inspect, then run)
-curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.1/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.2/install.sh
 less install.sh
 bash install.sh
 ```
 
 ```powershell
 # Windows PowerShell (download, inspect, then run)
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.1/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.6.2/install.ps1 -OutFile install.ps1
 notepad install.ps1
 powershell -NoProfile -File .\install.ps1
 ```
@@ -83,7 +83,7 @@ powershell -NoProfile -File .\install.ps1
 > Supported on **Antigravity App only**. Requires `--project-id <id>`, writes `~/.gemini/config/config.json`, and consumes AI credits when scheduled runs execute.
 
 ```bash
-npx @rafaelghif/aac-core@6.6.1 init --with-sidecar --project-id "<your-antigravity-project-id>"
+npx @rafaelghif/aac-core@6.6.2 init --with-sidecar --project-id "<your-antigravity-project-id>"
 ```
 
 ---
@@ -151,7 +151,7 @@ flowchart LR
 
 | Category | Skills | Helper Scripts (`--help`) |
 | :--- | :--- | :--- |
-| **Indexing, Research & Design** | `/index-project`, `/research`, `/discover` (pairs with built-in `/grill-me`), `/domain-modeling`, `/codebase-design` | [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) |
+| **Indexing, Research & Design** | `/index-project`, `/research`, `/discover` (pairs with built-in `/grill-me`), `/domain-modeling`, `/codebase-design` | [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs), [`repo-map.mjs`](.agents/skills/index-project/scripts/repo-map.mjs) |
 | **Planning & Execution** | `/to-spec`, `/to-tickets`, `/implement`, `/tdd`, `/safe-refactor`, `/database-migration`, `/diagnosing-bugs` | [`validate-spec.mjs`](.agents/skills/to-spec/scripts/validate-spec.mjs), [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) (`--resume`, `--next`, `--spec=<path>`), [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) |
 | **Review, Learning & Automation** | `/code-review`, `/perf-audit`, `/self-learn`, `/handoff`, `/pr`, `/browsing`, `/office` | [`checkpoint.mjs`](.agents/skills/handoff/scripts/checkpoint.mjs), [`run-browser.mjs`](.agents/skills/browsing/scripts/run-browser.mjs), [`extract-office.py`](.agents/skills/office/scripts/extract-office.py) |
 
@@ -160,16 +160,17 @@ flowchart LR
 - **Optional subagents** (`commandExecutionPolicy: sandbox`):
   - `codebase-investigator` (`flash`): Maps tech stacks, shared UI/utilities, execution flows, and callers.
   - `verification-runner` (`flash`): Executes build, typecheck, lint, and test suites and returns compact failure traces.
-  - `implementation-reviewer` (`flash`, read-only): Tier 1 review of spec fidelity, reuse, production behavior and test integrity.
-  - `adversarial-reviewer` (`inherit`, read-only): Tier 2 review of the core rubric plus security, concurrency and architecture.
-  - `security-auditor` (`inherit`, read-only): Dedicated application security review.
-  - `architecture-planner` (`inherit`, read-only): Dedicated architecture and design review.
+  - `implementation-reviewer` (`inherit`, read-only): Tier 1 review of spec fidelity, reuse, production behavior and test integrity.
+  - `adversarial-reviewer` (`pro`, read-only): Tier 2 review of the core rubric plus security, concurrency and architecture.
+  - `security-auditor` (`pro`, read-only): Dedicated application security review.
+  - `architecture-planner` (`pro`, read-only): Dedicated architecture and design review.
 - **Lifecycle Hooks** (cross-platform Node commands; documented threat model in [SECURITY.md](SECURITY.md)):
   - `SessionStart`: Points to unfinished handoffs or boards and flags an unindexed `CONTEXT.md`. Omits routine reminders for indexed workspaces with no unfinished work and for subagent sessions with conversation metadata. Supports legacy resume paths and `AAC_PERSONA=neutral`.
   - `PreToolUse` (`run_command`): Intercepts protected-branch pushes (`main`/`master`/`release/*`/`production`/`staging`), `reset --hard`, `clean -fd`/`-fdx`, and raw `--force` pushes via `.agents/git-guard.cjs` (`AAC_GIT_GUARD_MODE=legacy` fallback; `--force-with-lease` on feature branches allowed).
-  - `PreToolUse` (file writes, including `edit_file` `Edits` arrays): Intercepts mock/dummy/TODO placeholders, expanded OWASP/Gitleaks secret patterns (non-echoing `<REDACTED>`), and test tampering (`decision: "ask"`).
-  - `PostToolUse` checks edited JS and JSON syntax for regular files up to 1 MiB. Syntax feedback identifies the file without copying parser output into context.
-  - `Stop` audits changed tests and runs configured checks in changed workspaces under one deadline (`AAC_STOP_TEST_TIMEOUT_MS`, 60 seconds by default, capped at 110 seconds). It suppresses raw check output, terminates timed-out process groups on POSIX, and attempts Windows process-tree cleanup. The worktree-local cache reuses evidence only for matching Git-visible inputs and conversation metadata. After dependency, environment, or ignored-input changes, run the check directly or set `AAC_STOP_NO_CACHE=1`.
+  - `PreToolUse` (file writes, including `edit_file` `Edits` arrays): Intercepts mock/dummy/TODO placeholders, expanded polyglot OWASP/Gitleaks secret patterns (non-echoing `<REDACTED>`), and test tampering (`decision: "ask"`). Supports optional project-owned `.agents/harness.json`.
+  - `PostToolUse` (`run_command`): Redacts secrets before output reaches context and deterministically compresses oversized outputs (`> 4 KB` or `> 80` lines), spilling the bounded redacted log to `.scratch/last-cmd.log`.
+  - `PostToolUse` (file writes): Checks edited JSON, JS/MJS/CJS, Python, Go, and shell syntax (plus optional `.agents/harness.json` `syntax` rules) for regular files up to 1 MiB, skipping absent binaries gracefully.
+  - `Stop` audits changed tests and runs configured checks (including Gradle, Maven, Composer, Gemfile, `.csproj`/`.sln`, `go.work`, Python `uv`/`poetry`/`ruff`/`mypy`, and optional `.agents/harness.json` `gates`/`arch`) under one deadline (`AAC_STOP_TEST_TIMEOUT_MS`, 60 seconds by default, capped at 110 seconds). Includes a deterministic doom-loop circuit breaker (`AAC_STOP_MAX_RETRIES`, default `3`: `PIVOT REQUIRED` on attempt 2, halt auto-continue on attempt 3). The worktree-local cache reuses evidence only for matching Git-visible inputs and conversation metadata.
 
 ---
 
@@ -184,7 +185,7 @@ npm run pack:check  # Verify npm tarball contents (excludes .agents/memory/)
 
 ### Publishing a release
 
-Publish the GitHub Release for tag `v6.6.1` on the commit where `package.json` declares `6.6.1`. The workflow verifies the code before publishing `@rafaelghif/aac-core@6.6.1` to npm and GitHub Packages. To retry, dispatch [Verify & Publish Packages](.github/workflows/publish-package.yml) on the same tag.
+Publish the GitHub Release for tag `v6.6.2` on the commit where `package.json` declares `6.6.2`. The workflow verifies the code before publishing `@rafaelghif/aac-core@6.6.2` to npm and GitHub Packages. To retry, dispatch [Verify & Publish Packages](.github/workflows/publish-package.yml) on the same tag.
 
 npm requires a Trusted Publisher tied to `publish-package.yml` with direct publishing enabled, or the repository's configured `NPM_TOKEN` with publishing access. GitHub Packages requires the repository token to have write access to the package, or the configured `GH_PAT`. The version-pinned install commands resolve after their respective registry jobs succeed. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) · [GitHub Packages publishing](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 

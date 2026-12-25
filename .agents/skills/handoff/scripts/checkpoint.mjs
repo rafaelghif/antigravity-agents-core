@@ -8,36 +8,43 @@ const usage = 'Usage: node .agents/skills/handoff/scripts/checkpoint.mjs [snapsh
 const [expected, ...extra] = process.argv.slice(2);
 const maxBytes = 8 * 1024 * 1024;
 const maxUntrackedFiles = 512;
-const exclusions = ['.scratch/handoff.md', '.agents/memory/sprint/HANDOFF.md']
-  .map((file) => `:(top,exclude,literal)${file}`);
+const exclusions = [
+  '.scratch/handoff.md',
+  '.scratch/last-gate.log',
+  '.scratch/hook-audit.jsonl',
+  '.agents/memory/sprint/HANDOFF.md',
+].map((file) => `:(top,exclude,literal)${file}`);
 
 function fingerprint() {
-  const root = fs.realpathSync(process.cwd());
-  const git = (...args) => execFileSync('git', args, {
-    cwd: root,
+  const cwd = fs.realpathSync(process.cwd());
+  const git = (base, ...args) => execFileSync('git', args, {
+    cwd: base,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     stdio: ['ignore', 'pipe', 'ignore'],
     maxBuffer: maxBytes,
     timeout: 5000,
   });
-  if (git('rev-parse', '--show-prefix').toString().trim() !== '') throw new Error('Repository root required');
+  const top = git(cwd, 'rev-parse', '--show-toplevel').toString().replace(/\r?\n$/, '');
+  const root = fs.realpathSync.native(top);
+  const runGit = (...args) => git(root, ...args);
 
   const hash = createHash('sha256');
   const add = (value) => hash.update(`${Buffer.byteLength(value)}:`).update(value);
-  add('aac-checkpoint-v1');
-  add(git('rev-parse', '--verify', 'HEAD'));
-  if (git('ls-files', '--unmerged', '-z').length > 0) throw new Error('Unmerged index');
-  const tracked = git('ls-files', '-v', '-z', '--', ...exclusions).toString();
+  add('aac-checkpoint-v2');
+  add(process.version);
+  add(runGit('rev-parse', '--verify', 'HEAD'));
+  if (runGit('ls-files', '--unmerged', '-z').length > 0) throw new Error('Unmerged index');
+  const tracked = runGit('ls-files', '-v', '-z', '--', ...exclusions).toString();
   if (/(?:^|\0)[a-zS] /.test(tracked)) throw new Error('Index suppresses worktree changes');
 
   const diff = ['--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', '--full-index',
     '--ignore-submodules=none', '--submodule=short', 'HEAD', '--', ...exclusions];
-  add(git('diff', '--cached', ...diff));
-  const worktree = git('diff', ...diff);
+  add(runGit('diff', '--cached', ...diff));
+  const worktree = runGit('diff', ...diff);
   if (/^\+Subproject commit [a-f0-9]+-dirty$/m.test(worktree.toString())) throw new Error('Dirty submodule');
   add(worktree);
 
-  const listing = git('ls-files', '--others', '--exclude-standard', '-z', '--', ...exclusions);
+  const listing = runGit('ls-files', '--others', '--exclude-standard', '-z', '--', ...exclusions);
   const names = listing.toString('utf8');
   if (!listing.equals(Buffer.from(names))) throw new Error('Non-UTF-8 path');
   const files = names.split('\0').slice(0, -1).sort();

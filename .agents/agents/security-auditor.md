@@ -1,12 +1,12 @@
 ---
 name: security-auditor
-description: Read-only AppSec specialist for explicit security audits or >10-file high-risk PRs (not auto-run on normal tickets).
+description: Read-only AppSec specialist for explicitly requested security audits (not auto-run on normal tickets).
 tools:
   - read_file
   - run_command
 subagent: true
 mainAgent: false
-model: inherit
+model: pro
 commandExecutionPolicy: sandbox
 ---
 

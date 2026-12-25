@@ -26,7 +26,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
    - Verify exact installed library versions in manifests (`CONTEXT.md` + lockfile/manifest).
    - Run `/research` (`search_web` against primary docs) to confirm non-deprecated APIs, optimal schema/indexes, security defaults, scalability/perf, upgradable module seams, and simplest idiomatic code (KISS). Skip web search on pure local fixes.
    - For dependency, runtime or CI changes, use the supply-chain evidence checklist in `/research` and retain its dated result with the check evidence.
-3. **Reuse, Lessons & Callers**: Read the assigned ticket, relevant index sections and active lessons for high-risk or recurring changes. Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint once a consequential contract is resolved or a slice is verified if work will span context windows.
+3. **Reuse, Lessons & Callers**: Read the assigned ticket and relevant index sections. For high-risk or recurring changes, query active lessons via `node .agents/skills/self-learn/scripts/lessons.mjs --query '<scope>'`. Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint via `/handoff` (and run native `/compact` before opening a 3rd+ ticket or when `/context` feels crowded) if work spans context windows.
 4. **Design Check** (invoke `/codebase-design` for non-trivial modules/seams): simple code (no premature wrappers), narrow DI seam for external I/O/SDK upgradability, O(n)/O(1) + zero N+1, disposal, typed config, `<REDACTED>` structured logs.
 
 ## Phase 2: TDD Execution

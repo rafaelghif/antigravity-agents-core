@@ -6,7 +6,7 @@ tools:
   - run_command
 subagent: true
 mainAgent: false
-model: inherit
+model: pro
 commandExecutionPolicy: sandbox
 ---
 

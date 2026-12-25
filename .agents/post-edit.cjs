@@ -1,0 +1,157 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const cp = require('node:child_process');
+const { redactText } = require('./policy-rules.cjs');
+
+let harnessConfig = null;
+try {
+  harnessConfig = require('./harness-config.cjs');
+} catch {
+  // Optional standalone fallback when harness-config.cjs is absent.
+}
+
+const MAX_STDIN_BYTES = 262144;
+const MAX_FILE_BYTES = 1048576;
+const SYNTAX_TIMEOUT_MS = 3000;
+
+function resolveRoot(payload, targetPath) {
+  const roots = Array.isArray(payload?.workspacePaths)
+    ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
+    : [];
+  if (targetPath && path.isAbsolute(targetPath)) {
+    const matched = roots.find((r) => {
+      const rel = path.relative(r, targetPath);
+      return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+    });
+    if (matched) return matched;
+  }
+  return roots[0] || process.cwd();
+}
+
+function resolveTargetFile(payload) {
+  const args = payload?.toolCall?.args || payload?.tool_input || {};
+  const rawFile = String(args.TargetFile || args.Path || '').trim();
+  if (!rawFile || rawFile.includes('\0')) return null;
+  const roots = Array.isArray(payload?.workspacePaths)
+    ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
+    : [];
+  const candidates = path.isAbsolute(rawFile)
+    ? [rawFile]
+    : [...roots, process.cwd()].map((base) => path.resolve(base, rawFile));
+  return candidates.find((file) => {
+    try {
+      const st = fs.lstatSync(file);
+      return st.isFile() && st.size <= MAX_FILE_BYTES;
+    } catch {
+      return false;
+    }
+  }) || null;
+}
+
+function runSyntaxCheck(bin, args) {
+  return cp.spawnSync(bin, args, {
+    encoding: 'utf8',
+    timeout: SYNTAX_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    maxBuffer: 65536,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function formatError(target, rawErr) {
+  const cleaned = redactText(String(rawErr || '')).replace(/\r?\n/g, ' ').trim();
+  const loc = /:(\d+)(?::(\d+))?/.exec(cleaned) || /line\s+(\d+)/i.exec(cleaned);
+  const kind = /\b((?:Syntax|Reference|Indentation|Parse)Error:[^]{0,100})/.exec(cleaned);
+  const detail = [loc ? `line ${loc[1]}` : '', kind ? kind[1].trim() : ''].filter(Boolean).join(': ');
+  return {
+    overwriteResult: `PostToolUse Back-Pressure: Syntax error in ${path.basename(target)}${detail ? ` (${detail})` : ''}. Fix immediately before proceeding.`,
+  };
+}
+
+function processPostEdit(payload) {
+  const target = resolveTargetFile(payload);
+  if (!target) return {};
+  const ext = path.extname(target).toLowerCase();
+  const rootDir = resolveRoot(payload, target);
+
+  let customSyntax = {};
+  if (harnessConfig) {
+    try {
+      customSyntax = harnessConfig.loadHarnessConfig(rootDir).syntax || {};
+    } catch {
+      // Malformed config is enforced fail-closed by PreToolUse/Stop; keep post-edit quiet.
+      customSyntax = {};
+    }
+  }
+
+  if (ext === '.json') {
+    if (/\.vscode[\\/]|(?:^|[\\/])(?:ts|js)config[^\\/]*\.json$/i.test(target)) return {};
+    try {
+      JSON.parse(fs.readFileSync(target, 'utf8'));
+      return {};
+    } catch (err) {
+      const m = /position\s+(\d+)/i.exec(String(err?.message || ''));
+      const where = m ? ` at char ${m[1]}` : '';
+      return {
+        overwriteResult: `PostToolUse Back-Pressure: Invalid JSON in ${path.basename(target)}${where}. Fix immediately before proceeding.`,
+      };
+    }
+  }
+
+  if (Array.isArray(customSyntax[ext]) && customSyntax[ext].length > 0) {
+    const [bin, ...rawArgs] = customSyntax[ext];
+    const hasPlaceholder = rawArgs.some((a) => a.includes('{file}'));
+    const args = hasPlaceholder ? rawArgs.map((a) => a.replaceAll('{file}', target)) : [...rawArgs, target];
+    const res = runSyntaxCheck(bin, args);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
+    return formatError(target, res.stderr || res.stdout);
+  }
+
+  if (ext === '.mjs' || ext === '.cjs' || ext === '.js') {
+    const res = runSyntaxCheck(process.execPath, ['--check', target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
+    return formatError(target, res.stderr);
+  }
+
+  if (ext === '.py') {
+    const pyScript = 'import ast,sys; ast.parse(open(sys.argv[1],"rb").read(), sys.argv[1])';
+    const res = runSyntaxCheck('python3', ['-B', '-c', pyScript, target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
+    return formatError(target, res.stderr);
+  }
+
+  if (ext === '.go') {
+    const res = runSyntaxCheck('gofmt', ['-e', target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
+    return formatError(target, res.stderr);
+  }
+
+  if (ext === '.sh') {
+    const res = runSyntaxCheck('bash', ['-n', target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
+    return formatError(target, res.stderr);
+  }
+
+  return {};
+}
+
+if (require.main === module) {
+  let parts = [];
+  let size = 0;
+  const out = (j) => process.stdout.write(JSON.stringify(j) + '\n');
+  process.stdin.on('data', (chunk) => {
+    size += chunk.length;
+    if (size <= MAX_STDIN_BYTES) parts.push(chunk);
+  }).on('end', () => {
+    try {
+      if (size > MAX_STDIN_BYTES) return out({});
+      const payload = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
+      parts = [];
+      out(processPostEdit(payload));
+    } catch {
+      out({});
+    }
+  });
+} else {
+  module.exports = { processPostEdit };
+}

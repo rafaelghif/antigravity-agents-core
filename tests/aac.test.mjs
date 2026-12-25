@@ -165,6 +165,11 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'git-guard.cjs')), true, 'init must install .agents/git-guard.cjs');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'stop-quality.cjs')), true, 'init must install the Stop runner');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'bounded-file.cjs')), true, 'init must install the shared input reader');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'policy-rules.cjs')), true, 'init must install the shared policy rules');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness-config.cjs')), true, 'init must install harness-config.cjs');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-command.cjs')), true, 'init must install post-command.cjs');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-edit.cjs')), true, 'init must install post-edit.cjs');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.json')), false, 'init must not copy AAC repo-local harness.json into target repos');
     execFileSync(process.execPath, [cliPath, 'upgrade', '--target', tmpDir], { encoding: 'utf8' });
     assert.equal(fs.existsSync(path.join(tmpDir, '.scratch', 'backups')), false, 'unchanged hook configuration needs no backup');
     assert.doesNotMatch(fs.readFileSync(mcpExamplePath, 'utf8'), /"(?:token|password|secret|apiKey)"\s*:\s*"[^"$]/, 'MCP template must not embed literal credentials');
@@ -265,6 +270,10 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(mcpEnvExamplePath), false, 'unmodified MCP env template must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'git-guard.cjs')), false, 'unmodified git-guard.cjs must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'stop-quality.cjs')), false, 'unmodified Stop runner must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'policy-rules.cjs')), false, 'unmodified policy-rules.cjs must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness-config.cjs')), false, 'unmodified harness-config.cjs must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-command.cjs')), false, 'unmodified post-command.cjs must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-edit.cjs')), false, 'unmodified post-edit.cjs must be removed on uninstall');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -410,10 +419,16 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     'git push -f origin feat/new-branch',
     'git push --force-with-lease -f origin feat/new-branch',
     'echo --force-with-lease && git push -f origin feat/new-branch',
+    'git push --all',
+    'git push --mirror',
     'git reset --hard',
     'git clean -fd',
     'git clean -fdx',
     'git clean -f -d',
+    'git branch -D main',
+    'git restore .',
+    'git checkout -- .',
+    'bash -c "git reset --hard"',
   ];
 
   for (const cmd of strictBlockedGitCorpus) {
@@ -432,7 +447,6 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     'git checkout -b feat/new-branch',
     'git checkout main',
     'git branch -d merged-branch',
-    'git branch -D main',
     'git log -1 --oneline',
     'git stash list',
     'git stash',
@@ -441,6 +455,7 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     'git remote -v',
     'git diff HEAD~1',
     'git commit -m "feat: standard commit"',
+    'git commit -m "avoid git push origin main"',
     'git config --get user.name',
     'git switch -c feat/x',
   ];
@@ -499,6 +514,8 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     'const users = []',
     'const paymentGateway = createStripeGateway(process.env.STRIPE_KEY)',
     'const repository = new PostgresUserRepository(pool)',
+    'const mockups = []',
+    'const stubHeight = 20',
   ];
   for (const snippet of safeProductionSnippets) {
     const out = runHook(mockHookCmd, { toolCall: { args: { TargetFile: 'src/service/payment.ts', CodeContent: snippet } } });
@@ -578,22 +595,22 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     const badJsonPath = path.join(tmpPostDir, 'bad.json');
     const privateValue = 'private-diagnostic-sentinel';
     fs.writeFileSync(badJsonPath, `{${privateValue} broken json `);
-    const badJsonOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { TargetFile: badJsonPath } } }, tmpPostDir);
+    const badJsonOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { TargetFile: badJsonPath } } }, repoRoot);
     assert.match(badJsonOut.overwriteResult || '', /PostToolUse Back-Pressure: Invalid JSON/i, 'PostToolUse must return Antigravity overwriteResult on malformed JSON');
     assert.equal(badJsonOut.decision, undefined, 'PostToolUse must not emit non-Antigravity decision/hookSpecificOutput keys');
     assert.ok(!badJsonOut.overwriteResult.includes(privateValue));
 
     const badJsPath = path.join(tmpPostDir, 'bad.mjs');
     fs.writeFileSync(badJsPath, 'export function broken( { return 1; }\n');
-    const badJsOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { Path: badJsPath } } }, tmpPostDir);
-    assert.match(badJsOut.overwriteResult || '', /PostToolUse Back-Pressure: Syntax error/i, 'PostToolUse must return Antigravity overwriteResult on JS/ESM syntax error');
+    const badJsOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { Path: badJsPath } } }, repoRoot);
+    assert.match(badJsOut.overwriteResult || '', /PostToolUse Back-Pressure: Syntax error.*line 1.*SyntaxError/i, 'PostToolUse must return Antigravity overwriteResult with bounded line/error diagnostic on JS/ESM syntax error');
 
     const goodJsPath = path.join(tmpPostDir, 'good.mjs');
     fs.writeFileSync(goodJsPath, 'export const ok = 1;\n');
-    const goodJsOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { Path: goodJsPath } } }, tmpPostDir);
+    const goodJsOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { Path: goodJsPath } } }, repoRoot);
     assert.deepEqual(goodJsOut, {}, 'PostToolUse must return empty object {} on syntactically valid JS/ESM');
 
-    const mdOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { Path: path.join(tmpPostDir, 'README.md') } } }, tmpPostDir);
+    const mdOut = runHook(postHookCmd, { workspacePaths: [tmpPostDir], toolCall: { args: { Path: path.join(tmpPostDir, 'README.md') } } }, repoRoot);
     assert.deepEqual(mdOut, {}, 'PostToolUse must fast-path return {} for non-JSON/non-JS files');
   } finally {
     fs.rmSync(tmpPostDir, { recursive: true, force: true });
@@ -752,7 +769,7 @@ test('Stop shares its deadline across gates and terminates timed-out descendants
   try {
     fs.mkdirSync(cwd);
     fs.mkdirSync(path.join(repo, '.agents'), { recursive: true });
-    for (const name of ['stop-quality.cjs', 'bounded-file.cjs']) {
+    for (const name of ['stop-quality.cjs', 'bounded-file.cjs', 'policy-rules.cjs']) {
       fs.copyFileSync(path.join(repoRoot, '.agents', name), path.join(repo, '.agents', name));
     }
     execFileSync('git', ['init', '--quiet'], { cwd: repo });
@@ -869,6 +886,20 @@ test('P1-1: SessionStart routes actionable hints by workspace and keeps routine 
       assert.deepEqual(ctxOut.injectSteps, [], 'An indexed workspace remains quiet even with unrelated unfilled domain sections');
     } finally {
       fs.rmSync(contextOnlyDir, { recursive: true, force: true });
+    }
+
+    // Stale .scratch/handoff.md older than max age (default 14 days) must be suppressed
+    const staleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-session-stale-'));
+    try {
+      fs.mkdirSync(path.join(staleDir, '.scratch'), { recursive: true });
+      const staleFile = path.join(staleDir, '.scratch', 'handoff.md');
+      fs.writeFileSync(staleFile, '# Old v6.4.0 Handoff\n');
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000);
+      fs.utimesSync(staleFile, thirtyDaysAgo, thirtyDaysAgo);
+      assert.deepEqual(runHook(sessionHookCmd, { workspacePaths: [staleDir] }, repoRoot).injectSteps, [], 'Stale .scratch/handoff.md must be suppressed');
+      assert.match(JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [staleDir] }, repoRoot, { AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS: '0' })), /\.scratch\/handoff\.md/, 'AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS=0 must disable staleness cutoff');
+    } finally {
+      fs.rmSync(staleDir, { recursive: true, force: true });
     }
 
     const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-session-empty-'));
@@ -991,7 +1022,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     assert.match(skillBody, /## Decision tree/, `Missing '## Decision tree' in ${dir}`);
     const descLine = (frontmatter.match(/^description:(.*)$/m) || [])[1] || '';
     assert.doesNotMatch(descLine, /:\s/, `Unquoted colon-space in ${dir} description breaks YAML parsing`);
-    const builtinSlash = new Set(['plan', 'compact', 'agents', 'teamwork', 'browser', 'grill-me', 'learn']);
+    const builtinSlash = new Set(['plan', 'compact', 'context', 'agents', 'teamwork', 'browser', 'grill-me', 'learn']);
     for (const ref of skillBody.matchAll(/(?:^|[\s(`])\/([a-z][a-z-]+)\b/g)) {
       if (builtinSlash.has(ref[1])) continue;
       assert.equal(fs.existsSync(path.join(skillsDir, ref[1], 'SKILL.md')), true, `${dir} routes to unknown skill /${ref[1]}`);
@@ -1014,7 +1045,12 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     'Subagent set drifted from the documented catalog',
   );
   const readOnlyReviewers = new Set(['adversarial-reviewer.md', 'architecture-planner.md', 'implementation-reviewer.md', 'security-auditor.md']);
-  const reviewTiers = new Map([['implementation-reviewer.md', 'flash'], ['adversarial-reviewer.md', 'inherit']]);
+  const reviewTiers = new Map([
+    ['implementation-reviewer.md', 'inherit'],
+    ['adversarial-reviewer.md', 'pro'],
+    ['security-auditor.md', 'pro'],
+    ['architecture-planner.md', 'pro'],
+  ]);
   for (const file of agentFiles) {
     const content = fs.readFileSync(path.join(agentsDir, file), 'utf8');
     const frontmatter = readFrontmatter(path.join(agentsDir, file));
@@ -1265,7 +1301,7 @@ test('Sprint resume validates the complete board and returns a bounded actionabl
     const nextWaveResume = run('--resume');
     assert.equal(nextWaveResume.status, 0, nextWaveResume.stderr);
     assert.equal(JSON.parse(nextWaveResume.stdout).boardStatus, 'READY');
-    assert.deepEqual(JSON.parse(nextWaveResume.stdout).candidates, [{ id: '#02', file: '02.md', status: 'ready' }]);
+    assert.deepEqual(JSON.parse(nextWaveResume.stdout).candidates, [{ id: '#02', file: '02.md', status: 'ready', wave: 'Wave 2' }]);
 
     fs.writeFileSync(board, rows);
     for (const id of ids) writeTicket(id, 'blocked');
@@ -1525,7 +1561,7 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     assert.equal(nextJson.ready.length, 1);
     assert.equal(nextJson.ready[0].id, '#02');
     assert.equal(nextJson.blocked.length, 1);
-    assert.deepEqual(nextJson.blocked[0], { id: '#03', waitingOn: ['#02'] });
+    assert.deepEqual(nextJson.blocked[0], { id: '#03', wave: 'Wave 1', waitingOn: ['#02'] });
 
     // All remaining tickets blocked -> boardStatus: BLOCKED
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), pipeTicket('02', 'blocked', '#01', '#03'));
@@ -1553,4 +1589,515 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
   } finally {
     fs.rmSync(tmpAuditDir, { recursive: true, force: true });
   }
+});
+
+test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session stop cache, redacted tail log, and opt-in audit log', () => {
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const gitHookCmd = hookCommand(hooks, 'git-destructive-guard');
+  const stopHookCmd = hooks['quality-gate-stop-sensor'].Stop[0].command;
+  const mockHookCmd = hookCommand(hooks, 'production-no-mock-guard');
+  const auditScript = path.join(repoRoot, '.agents/skills/implement/scripts/audit-diff.mjs');
+
+  // 1. git-destructive-guard resolves from workspacePaths when cwd is outside repo, and fails closed if missing
+  const outsideCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-outside-cwd-'));
+  try {
+    const resolved = runHook(gitHookCmd, { workspacePaths: [repoRoot], toolCall: { args: { CommandLine: 'git push origin main' } } }, outsideCwd);
+    assert.equal(resolved.decision, 'ask');
+    const missing = runHook(gitHookCmd, { workspacePaths: [outsideCwd], toolCall: { args: { CommandLine: 'git status' } } }, outsideCwd);
+    assert.equal(missing.decision, 'ask', 'Missing git-guard.cjs must fail closed');
+    assert.match(missing.reason, /fail-closed/i);
+
+    // Opt-in audit log records sanitized metadata only
+    const logged = runHook(mockHookCmd, {
+      workspacePaths: [outsideCwd],
+      conversationId: 'conv-audit-1',
+      toolCall: { args: { Path: 'src/a.ts', Content: `const s = '${'sk_' + 'live_' + '1234567890abcdef1234'}';` } },
+    }, repoRoot, { AAC_HOOK_AUDIT_LOG: '1' });
+    assert.equal(logged.decision, 'ask');
+    const auditLog = fs.readFileSync(path.join(outsideCwd, '.scratch', 'hook-audit.jsonl'), 'utf8').trim();
+    const record = JSON.parse(auditLog);
+    assert.equal(record.hook, 'production-no-mock-guard');
+    assert.equal(record.decision, 'ask');
+    assert.equal(record.rule, 'secret:stripe-key');
+    assert.equal(record.conversationId, 'conv-audit-1');
+    assert.ok(!auditLog.includes('1234567890abcdef1234'), 'Audit log must never store secrets or payloads');
+  } finally {
+    fs.rmSync(outsideCwd, { recursive: true, force: true });
+  }
+
+  // 2. audit-diff.mjs scans only added lines for tracked files (ignores pre-existing untouched lines)
+  const tmpHunk = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-audit-hunk-'));
+  try {
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmpHunk,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.writeFileSync(path.join(tmpHunk, 'legacy.ts'), [
+      '// TODO: fix old legacy debt',
+      'export const devUrl = "http://localhost:3000";',
+      'export const ok = 1;',
+      '',
+    ].join('\n'));
+    git('add', '.');
+    git('commit', '-qm', 'legacy baseline');
+
+    // Touch unrelated line only -> must PASS
+    fs.writeFileSync(path.join(tmpHunk, 'legacy.ts'), [
+      '// TODO: fix old legacy debt',
+      'export const devUrl = "http://localhost:3000";',
+      'export const ok = 2;',
+      '',
+    ].join('\n'));
+    const cleanHunk = spawnSync(process.execPath, [auditScript, '--root', tmpHunk], { encoding: 'utf8' });
+    assert.equal(cleanHunk.status, 0, `Untouched legacy lines must not fail hunk-only audit: ${cleanHunk.stderr}`);
+
+    // Add violation on new line 4 -> must FAIL pointing to line 4
+    fs.writeFileSync(path.join(tmpHunk, 'legacy.ts'), [
+      '// TODO: fix old legacy debt',
+      'export const devUrl = "http://localhost:3000";',
+      'export const ok = 2;',
+      'export const badUrl = "http://localhost:8080";',
+      '',
+    ].join('\n'));
+    const badHunk = spawnSync(process.execPath, [auditScript, '--root', tmpHunk], { encoding: 'utf8' });
+    assert.notEqual(badHunk.status, 0);
+    assert.match(badHunk.stderr, /legacy\.ts:4 \[CONFIG\]/);
+  } finally {
+    fs.rmSync(tmpHunk, { recursive: true, force: true });
+  }
+
+  // 3. stop-quality.cjs cross-session cache toggle & redacted failure tail in .scratch/last-gate.log
+  const tmpStop = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-v662-'));
+  const countPath = path.join(os.tmpdir(), `aac-stop-v662-count-${process.pid}-${Date.now()}.txt`);
+  try {
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmpStop,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.writeFileSync(path.join(tmpStop, 'count.mjs'), `import fs from 'node:fs'; const n = fs.existsSync(${JSON.stringify(countPath)}) ? Number(fs.readFileSync(${JSON.stringify(countPath)}, 'utf8')) : 0; fs.writeFileSync(${JSON.stringify(countPath)}, String(n + 1));\n`);
+    fs.writeFileSync(path.join(tmpStop, 'package.json'), JSON.stringify({ scripts: { test: 'node count.mjs' } }));
+    fs.writeFileSync(path.join(tmpStop, 'index.js'), 'export const x = 1;\n');
+    git('add', '.');
+    git('commit', '-qm', 'init');
+
+    fs.writeFileSync(path.join(tmpStop, 'index.js'), 'export const x = 2;\n');
+    const s1 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', conversationId: 'conv-a', workspacePaths: [tmpStop] }, repoRoot, { AAC_STOP_CACHE_CROSS_SESSION: '1' });
+    assert.equal(s1.decision, 'allow');
+    assert.equal(fs.readFileSync(countPath, 'utf8'), '1');
+
+    const s2 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', conversationId: 'conv-b', workspacePaths: [tmpStop] }, repoRoot, { AAC_STOP_CACHE_CROSS_SESSION: '1' });
+    assert.equal(s2.decision, 'allow');
+    assert.equal(fs.readFileSync(countPath, 'utf8'), '1', 'Cross-session cache must reuse passing snapshot across conversation IDs');
+
+    const secretToken = 'gh' + 'p_' + '1234567890abcdefghij123456';
+    fs.writeFileSync(path.join(tmpStop, 'package.json'), JSON.stringify({
+      scripts: { test: `node -e "process.stderr.write('BOOM token=${secretToken}'); process.exit(1)"` },
+    }));
+    const failed = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', conversationId: 'conv-c', workspacePaths: [tmpStop] }, repoRoot);
+    assert.equal(failed.decision, 'continue');
+    assert.match(failed.reason, /\.scratch\/last-gate\.log/);
+    assert.ok(!failed.reason.includes('BOOM'), 'Stop reason must never echo raw gate output');
+    const tail = fs.readFileSync(path.join(tmpStop, '.scratch', 'last-gate.log'), 'utf8');
+    assert.match(tail, /BOOM/);
+    assert.match(tail, /<REDACTED:github-token>/);
+    assert.ok(!tail.includes(secretToken), 'Failure tail log must redact secret literals');
+  } finally {
+    fs.rmSync(tmpStop, { recursive: true, force: true });
+    fs.rmSync(countPath, { force: true });
+  }
+});
+
+test('Harness hardening: wave/topo/numeric sorting, lessons.mjs validator/query, subdir checkpoint, and completed HANDOFF quietness', () => {
+  // 1. validate-board.mjs sorts Wave 2 < Wave 10, topo deps, numeric #2 < #10, and catches bad waves
+  const tmpBoard = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-wave-sort-'));
+  const boardScript = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+  const writeTicket = (id, status, wave, blockedBy = 'None') => {
+    fs.writeFileSync(path.join(tmpBoard, `${id}.md`), [
+      `# Ticket #${id}`,
+      `- **Status**: \`${status}\` | **Wave**: \`${wave}\``,
+      `- **Blocked by**: \`${blockedBy}\``,
+      '- **Source Requirements**: REQ-001',
+      '- **Source Decisions**: DEC-001',
+      '## Reusable Codebase Assets',
+      '## Exact File Touchpoints',
+      '## Do-Not-Invent',
+      '- **Verification Command**: `npm test`',
+    ].join('\n'));
+  };
+  try {
+    // Deliberately scrambled order in SPRINT.md (Wave 10 #10 before Wave 2 #2, #3 before #1)
+    fs.writeFileSync(path.join(tmpBoard, 'SPRINT.md'), [
+      '| Wave | Ticket | Title | Status |',
+      '| :--- | :--- | :--- | :--- |',
+      '| Wave 10 | [`#10`](10.md) | Later wave | `blocked` |',
+      '| Wave 2 | [`#2`](2.md) | Wave 2 early | `blocked` |',
+      '| Wave 2 | [`#11`](11.md) | Wave 2 later | `blocked` |',
+      '| Wave 1 | [`#3`](3.md) | Wave 1 second | `ready` |',
+      '| Wave 1 | [`#1`](1.md) | Wave 1 first | `ready` |',
+    ].join('\n'));
+    writeTicket('1', 'ready', 'Wave 1', 'None');
+    writeTicket('3', 'ready', 'Wave 1', 'None');
+    writeTicket('2', 'blocked', 'Wave 2', '#1');
+    writeTicket('11', 'blocked', 'Wave 2', '#3');
+    writeTicket('10', 'blocked', 'Wave 10', '#2');
+
+    const next = spawnSync(process.execPath, [boardScript, path.join(tmpBoard, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
+    assert.equal(next.status, 0, next.stderr);
+    const nextJson = JSON.parse(next.stdout);
+    assert.deepEqual(nextJson.ready.map((t) => t.id), ['#1', '#3']);
+    assert.deepEqual(nextJson.blocked.map((t) => t.id), ['#2', '#11', '#10']);
+    assert.deepEqual(nextJson.waves.map((w) => w.wave), ['Wave 1', 'Wave 2', 'Wave 10']);
+
+    const resume = spawnSync(process.execPath, [boardScript, path.join(tmpBoard, 'SPRINT.md'), '--resume'], { encoding: 'utf8' });
+    assert.equal(resume.status, 0, resume.stderr);
+    assert.deepEqual(JSON.parse(resume.stdout).candidates.map((c) => `${c.id}@${c.wave}`), ['#1@Wave 1', '#3@Wave 1']);
+
+    // Backward wave dependency (Wave 1 blocked by Wave 2) must FAIL
+    writeTicket('1', 'blocked', 'Wave 1', '#2');
+    fs.writeFileSync(path.join(tmpBoard, 'SPRINT.md'), fs.readFileSync(path.join(tmpBoard, 'SPRINT.md'), 'utf8').replace('| Wave 1 | [`#1`](1.md) | Wave 1 first | `ready` |', '| Wave 1 | [`#1`](1.md) | Wave 1 first | `blocked` |'));
+    const backward = spawnSync(process.execPath, [boardScript, path.join(tmpBoard, 'SPRINT.md')], { encoding: 'utf8' });
+    assert.notEqual(backward.status, 0);
+    assert.match(backward.stderr, /cannot depend on later-wave ticket/i);
+
+    // Wave disagreement between board row and ticket must FAIL
+    writeTicket('1', 'blocked', 'Wave 5', '#2');
+    const mismatch = spawnSync(process.execPath, [boardScript, path.join(tmpBoard, 'SPRINT.md')], { encoding: 'utf8' });
+    assert.notEqual(mismatch.status, 0);
+    assert.match(mismatch.stderr, /wave 'Wave 5' disagrees with its board row 'Wave 1'/i);
+  } finally {
+    fs.rmSync(tmpBoard, { recursive: true, force: true });
+  }
+
+  // 2. lessons.mjs validates cap/secrets/provenance and queries cross-platform with legacy fallback
+  const lessonsScript = path.join(repoRoot, '.agents/skills/self-learn/scripts/lessons.mjs');
+  const repoLessonsVal = spawnSync(process.execPath, [lessonsScript, '--validate', '--root', repoRoot], { encoding: 'utf8' });
+  assert.equal(repoLessonsVal.status, 0, repoLessonsVal.stderr);
+  assert.match(repoLessonsVal.stdout, /PASS:/);
+
+  const tmpLessons = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-lessons-'));
+  try {
+    fs.mkdirSync(path.join(tmpLessons, 'docs', 'learnings'), { recursive: true });
+    fs.writeFileSync(path.join(tmpLessons, 'docs', 'learnings', 'LESSONS.md'), [
+      '# Lessons',
+      '| `L-001` | `code-review` | auth | Always scope queries by tenant_id | `src/auth.ts:10` | `active` |',
+      '| `L-002` | `test-failure` | auth | Old rule | `src/auth.ts:12` | `superseded` |',
+    ].join('\n'));
+    const q = spawnSync(process.execPath, [lessonsScript, '--query', 'auth', '--root', tmpLessons], { encoding: 'utf8' });
+    assert.equal(q.status, 0, q.stderr);
+    const hits = JSON.parse(q.stdout);
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].id, 'L-001');
+
+    const badLessons = path.join(tmpLessons, '.agents', 'memory', 'LESSONS.md');
+    fs.mkdirSync(path.dirname(badLessons), { recursive: true });
+    const rows = Array.from({ length: 51 }, (_, i) => `| \`L-${String(i + 1).padStart(3, '0')}\` | \`code-review\` | s | r | ref | \`active\` |`);
+    rows.push(`| \`L-001\` | \`code-review\` | dup | ${'gh' + 'p_' + '1234567890abcdefghij123456'} |  | \`bogus\` |`);
+    fs.writeFileSync(badLessons, rows.join('\n'));
+    const badVal = spawnSync(process.execPath, [lessonsScript, '--validate', '--root', tmpLessons], { encoding: 'utf8' });
+    assert.notEqual(badVal.status, 0);
+    assert.match(badVal.stderr, /Duplicate lesson ID L-001/);
+    assert.match(badVal.stderr, /invalid status 'bogus'/);
+    assert.match(badVal.stderr, /missing provenance/);
+    assert.match(badVal.stderr, /secret literal detected/);
+    assert.match(badVal.stderr, /exceeds cap \(50\)/);
+  } finally {
+    fs.rmSync(tmpLessons, { recursive: true, force: true });
+  }
+
+  // 3. checkpoint.mjs works from subdirectory and excludes ephemeral hook logs
+  const checkpointScript = path.join(repoRoot, '.agents/skills/handoff/scripts/checkpoint.mjs');
+  const tmpCp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cp-sub-'));
+  try {
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmpCp,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.mkdirSync(path.join(tmpCp, 'nested', 'dir'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCp, 'nested', 'dir', 'a.js'), 'export const a = 1;\n');
+    git('add', '.');
+    git('commit', '-qm', 'init');
+
+    const snap = spawnSync(process.execPath, [checkpointScript], { cwd: path.join(tmpCp, 'nested', 'dir'), encoding: 'utf8' });
+    assert.equal(snap.status, 0, snap.stderr);
+    const id = snap.stdout.trim();
+    assert.match(id, /^v1:[a-f0-9]{64}$/);
+
+    // Write unignored ephemeral hook logs -> snapshot must stay CURRENT
+    fs.mkdirSync(path.join(tmpCp, '.scratch'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCp, '.scratch', 'last-gate.log'), 'gate=test\n');
+    fs.writeFileSync(path.join(tmpCp, '.scratch', 'hook-audit.jsonl'), '{"hook":"x"}\n');
+    const check = spawnSync(process.execPath, [checkpointScript, id], { cwd: path.join(tmpCp, 'nested', 'dir'), encoding: 'utf8' });
+    assert.equal(check.status, 0, check.stderr);
+    assert.equal(check.stdout.trim(), 'CURRENT');
+  } finally {
+    fs.rmSync(tmpCp, { recursive: true, force: true });
+  }
+
+  // 4. SessionStart stays quiet on completed HANDOFF.md even when SPRINT.md is absent
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const sessionHookCmd = hooks['lifecycle-session-bootstrap'].SessionStart[0].command;
+  const tmpDone = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-handoff-done-'));
+  try {
+    fs.mkdirSync(path.join(tmpDone, '.agents', 'memory', 'sprint'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDone, '.agents', 'memory', 'sprint', 'HANDOFF.md'), '# Session Handoff\n- **Next action**: Complete.\n');
+    assert.deepEqual(runHook(sessionHookCmd, { workspacePaths: [tmpDone] }, repoRoot).injectSteps, []);
+  } finally {
+    fs.rmSync(tmpDone, { recursive: true, force: true });
+  }
+});
+
+test('polyglot-token-harness: harness-config, polyglot rules, post-command, post-edit, Stop doom-loop/arch, repo-map, and README drift', () => {
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const postCmdHook = hooks['post-command-output-filter'].PostToolUse[0].hooks[0].command;
+  const postEditHook = hooks['post-edit-backpressure'].PostToolUse[0].hooks[0].command;
+  const stopHookCmd = hooks['quality-gate-stop-sensor'].Stop[0].command;
+  const repoMapScript = path.join(repoRoot, '.agents/skills/index-project/scripts/repo-map.mjs');
+
+  // 1. harness-config.cjs & polyglot policy-rules.cjs
+  const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-harness-cfg-'));
+  try {
+    const checkScript = `
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const hc = require(${JSON.stringify(path.join(repoRoot, '.agents/harness-config.cjs'))});
+      const pr = require(${JSON.stringify(path.join(repoRoot, '.agents/policy-rules.cjs'))});
+      const dir = ${JSON.stringify(tmpCfg)};
+
+      // Absent config returns defaults
+      assert.deepEqual(hc.loadHarnessConfig(dir), hc.defaultHarnessConfig());
+
+      // Malformed JSON, unknown key, prototype key, traversal exemptFiles fail closed
+      const cfgPath = path.join(dir, '.agents', 'harness.json');
+      fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+      for (const bad of [
+        '{ bad json',
+        JSON.stringify({ version: 2 }),
+        JSON.stringify({ version: 1, extra: true }),
+        '{"version":1,"syntax":{"__proto__":["echo"]}}',
+        JSON.stringify({ version: 1, exemptFiles: ['../escape.js'] }),
+        JSON.stringify({ version: 1, exemptFiles: ['/abs/file.js'] }),
+      ]) {
+        fs.writeFileSync(cfgPath, bad);
+        assert.throws(() => hc.loadHarnessConfig(dir), /Invalid harness\\.json/);
+      }
+
+      // Valid config works and exempts declared file
+      fs.writeFileSync(cfgPath, JSON.stringify({ version: 1, exemptFiles: ['fixtures/corpus.js'], stop: { maxRetries: 2 } }));
+      const loaded = hc.loadHarnessConfig(dir);
+      assert.equal(hc.isExemptFromConfig('fixtures/corpus.js', dir, loaded), true);
+      assert.equal(hc.isExemptFromConfig('src/app.js', dir, loaded), false);
+
+      // Expanded polyglot secrets (non-echoing)
+      for (const [id, secret] of [
+        ['openai-key', 'sk-' + 'proj-' + '1234567890abcdefghijklmnop'],
+        ['anthropic-key', 'sk-' + 'ant-api03-' + '1234567890abcdefghijklmnop'],
+        ['github-pat', 'github_' + 'pat_' + '1234567890abcdefghijklmnopqrstuv'],
+        ['npm-token', 'npm_' + '1234567890abcdefghijklmnopqrstuvwxyz12'],
+        ['pypi-token', 'pypi-' + 'a'.repeat(52)],
+        ['hf-token', 'hf_' + '1234567890abcdefghijklmnopqrstuvwxyz'],
+        ['private-key', '-----BEGIN ENCRYPTED ' + 'PRIVATE KEY-----'],
+      ]) {
+        assert.ok(pr.matchSecretRules(secret).includes(id), 'Expected secret rule ' + id);
+        assert.ok(!pr.redactText(secret).includes(secret), 'Must redact ' + id);
+      }
+
+      // Polyglot mocks & stubs
+      for (const snippet of [
+        'mockRepo := NewRepo()',
+        'mock_db = {}',
+        'let mock_users = vec![];',
+        'todo!()',
+        'unimplemented!()',
+        'TODO("implement later")',
+        'throw new NotImplementedException("x");',
+        "throw new LogicException('TODO');",
+      ]) {
+        assert.equal(pr.hasSyntheticDataViolation(snippet), true, 'Expected synthetic violation: ' + snippet);
+      }
+
+      // Polyglot test tampering
+      for (const snippet of [
+        '#[ignore]',
+        't.Skipf("flaky %s", name)',
+        '@Disabled',
+        '@Ignore',
+        '[Fact(Skip = "broken")]',
+        'markTestSkipped("nope")',
+        'pytest.skip("nope")',
+      ]) {
+        assert.equal(pr.tamperingRe.test(snippet), true, 'Expected tamper match: ' + snippet);
+      }
+
+      // Hardcoded aac.test.mjs exemption removed from generic rule
+      assert.equal(pr.isDocOrExample('tests/aac.test.mjs'), false);
+    `;
+    const res = spawnSync(process.execPath, ['-e', checkScript], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+  } finally {
+    fs.rmSync(tmpCfg, { recursive: true, force: true });
+  }
+
+  // 2. post-command.cjs: passthrough, secret redaction even when disabled, compression + spill log + latency
+  const tmpPostCmd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-post-cmd-'));
+  try {
+    const secret = 'sk_' + 'live_' + '9876543210fedcba9876';
+    // Small clean output passes through unchanged
+    assert.deepEqual(runHook(postCmdHook, { workspacePaths: [tmpPostCmd], result: 'ok\npassed 3 tests\n' }, repoRoot), {});
+    // Small secret output redacted even with compression disabled
+    const smallSecret = runHook(postCmdHook, { workspacePaths: [tmpPostCmd], result: `TOKEN=${secret}\n` }, repoRoot, { AAC_CMD_COMPRESS_DISABLE: '1' });
+    assert.ok(smallSecret.overwriteResult.includes('<REDACTED:stripe-key>'));
+    assert.equal(smallSecret.overwriteResult.includes(secret), false);
+    // Large verbose output (> 200 KB) with ANSI, repeats, error line, and secret
+    const repeated = Array.from({ length: 2200 }, () => `\x1b[32mPASS\x1b[0m checking module ok padding-bytes-0123456789abcdef0123456789`).join('\n');
+    const bigOutput = `start run\n${repeated}\nFAIL src/billing.test.ts:42 AssertionError: expected 200 got 500\nleak=${secret}\ndone\n`;
+    assert.ok(Buffer.byteLength(bigOutput, 'utf8') > 120000);
+    const t0 = performance.now();
+    const compressed = runHook(postCmdHook, { workspacePaths: [tmpPostCmd], result: bigOutput }, repoRoot);
+    const elapsed = performance.now() - t0;
+    assert.ok(elapsed < 1000, `post-command hook took ${elapsed} ms`);
+    assert.ok(compressed.overwriteResult.includes('FAIL src/billing.test.ts:42'), 'Must preserve failure line');
+    assert.ok(compressed.overwriteResult.includes('.scratch/last-cmd.log'));
+    assert.equal(compressed.overwriteResult.includes(secret), false, 'Must never echo secret in overwriteResult');
+    assert.ok(compressed.overwriteResult.length < bigOutput.length / 20, 'Must compress verbose output substantially');
+    const spilledLog = fs.readFileSync(path.join(tmpPostCmd, '.scratch', 'last-cmd.log'), 'utf8');
+    assert.equal(spilledLog.includes(secret), false, 'Must redact secret before spilling to .scratch/last-cmd.log');
+    assert.ok(spilledLog.includes('<REDACTED:stripe-key>'));
+    // Malformed stdin returns {}
+    assert.deepEqual(runHookRaw(postCmdHook, '{ not json'), {});
+  } finally {
+    fs.rmSync(tmpPostCmd, { recursive: true, force: true });
+  }
+
+  // 3. post-edit.cjs: polyglot syntax checks + graceful skip for absent binaries + malformed stdin
+  const tmpEdit = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-post-edit-'));
+  try {
+    if (canRun('python3', ['--version'])) {
+      const badPy = path.join(tmpEdit, 'bad.py');
+      fs.writeFileSync(badPy, 'def broken(:\n  pass\n');
+      const pyOut = runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: badPy } } }, repoRoot);
+      assert.match(pyOut.overwriteResult || '', /Syntax error in bad\.py/i);
+      const goodPy = path.join(tmpEdit, 'good.py');
+      fs.writeFileSync(goodPy, 'def ok():\n    return 1\n');
+      assert.deepEqual(runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: goodPy } } }, repoRoot), {});
+    }
+    if (canRun('gofmt', ['-h'])) {
+      const badGo = path.join(tmpEdit, 'bad.go');
+      fs.writeFileSync(badGo, 'package main\nfunc broken( {\n');
+      const goOut = runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: badGo } } }, repoRoot);
+      assert.match(goOut.overwriteResult || '', /Syntax error in bad\.go/i);
+    }
+    if (process.platform !== 'win32' && canRun('bash', ['-c', 'exit 0'])) {
+      const badSh = path.join(tmpEdit, 'bad.sh');
+      fs.writeFileSync(badSh, 'if true; then echo hi\n');
+      const shOut = runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: badSh } } }, repoRoot);
+      assert.match(shOut.overwriteResult || '', /Syntax error in bad\.sh/i);
+    }
+    // Missing custom configured binary skips gracefully
+    fs.mkdirSync(path.join(tmpEdit, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmpEdit, '.agents', 'harness.json'), JSON.stringify({
+      version: 1,
+      syntax: { '.xyz': ['definitely-not-installed-binary-xyz'] },
+    }));
+    const xyz = path.join(tmpEdit, 'a.xyz');
+    fs.writeFileSync(xyz, 'content\n');
+    assert.deepEqual(runHook(postEditHook, { workspacePaths: [tmpEdit], toolCall: { args: { Path: xyz } } }, repoRoot), {});
+    assert.deepEqual(runHookRaw(postEditHook, '{ bad'), {});
+  } finally {
+    fs.rmSync(tmpEdit, { recursive: true, force: true });
+  }
+
+  // 4. stop-quality.cjs: doom-loop circuit breaker (1 -> 2 PIVOT -> 3 allow escalate), clear on pass, corrupt state, arch gate
+  const tmpStop = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-breaker-'));
+  try {
+    spawnSync('git', ['init'], { cwd: tmpStop });
+    fs.writeFileSync(path.join(tmpStop, 'package.json'), JSON.stringify({
+      scripts: { test: 'node -e "process.stderr.write(\'boom-constant\'); process.exit(1)"' },
+    }));
+    fs.writeFileSync(path.join(tmpStop, 'app.js'), 'export const x = 1;\n');
+    spawnSync('git', ['add', '.'], { cwd: tmpStop });
+    spawnSync('git', ['commit', '-m', 'init'], {
+      cwd: tmpStop,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    fs.writeFileSync(path.join(tmpStop, 'app.js'), 'export const x = 2;\n');
+
+    const payload = { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpStop], conversationId: 'conv-breaker' };
+    const r1 = runHook(stopHookCmd, payload, repoRoot);
+    assert.equal(r1.decision, 'continue');
+    assert.doesNotMatch(r1.reason, /PIVOT REQUIRED/);
+
+    const r2 = runHook(stopHookCmd, payload, repoRoot);
+    assert.equal(r2.decision, 'continue');
+    assert.match(r2.reason, /PIVOT REQUIRED/);
+
+    const r3 = runHook(stopHookCmd, payload, repoRoot);
+    assert.equal(r3.decision, 'allow');
+    assert.match(r3.reason || '', /Escalated/i);
+
+    // Passing check clears retry streak; corrupt state resets cleanly
+    fs.writeFileSync(path.join(tmpStop, '.scratch', 'hook-state.json'), '{ corrupt');
+    fs.writeFileSync(path.join(tmpStop, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }));
+    assert.equal(runHook(stopHookCmd, payload, repoRoot).decision, 'allow');
+
+    // Optional arch gate fails Stop when command exits non-zero
+    fs.mkdirSync(path.join(tmpStop, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmpStop, '.agents', 'harness.json'), JSON.stringify({
+      version: 1,
+      arch: [[process.execPath, '-e', 'process.exit(1)']],
+    }));
+    const archFail = runHook(stopHookCmd, payload, repoRoot);
+    assert.equal(archFail.decision, 'continue');
+    assert.match(archFail.reason, /arch-1/);
+
+    // Malformed .agents/harness.json fails closed
+    fs.writeFileSync(path.join(tmpStop, '.agents', 'harness.json'), '{ broken');
+    const cfgFail = runHook(stopHookCmd, payload, repoRoot);
+    assert.equal(cfgFail.decision, 'continue');
+    assert.match(cfgFail.reason, /Invalid harness\.json/);
+  } finally {
+    fs.rmSync(tmpStop, { recursive: true, force: true });
+  }
+
+  // 5. repo-map.mjs: polyglot outline, strict budget cap, traversal/missing root failures, --help
+  const tmpMap = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-repo-map-'));
+  try {
+    assert.equal(spawnSync(process.execPath, [repoMapScript, '--help'], { encoding: 'utf8' }).status, 0);
+    fs.mkdirSync(path.join(tmpMap, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmpMap, 'src', 'auth.ts'), 'export function login(user: string) {}\nexport class AuthService {}\n');
+    fs.writeFileSync(path.join(tmpMap, 'src', 'worker.py'), 'class JobRunner:\n    pass\ndef process_job(job_id):\n    pass\n');
+    fs.writeFileSync(path.join(tmpMap, 'src', 'server.go'), 'package main\ntype Config struct{}\nfunc StartServer() {}\n');
+    fs.writeFileSync(path.join(tmpMap, 'src', 'lib.rs'), 'pub struct Engine {}\npub fn run_engine() {}\n');
+    fs.writeFileSync(path.join(tmpMap, 'src', 'model.dart'), 'class AccountModel {}\n');
+    fs.writeFileSync(path.join(tmpMap, 'src', 'App.java'), 'public class BillingApp {}\n');
+
+    const t0 = performance.now();
+    const mapRes = spawnSync(process.execPath, [repoMapScript, '--root', tmpMap, '--json'], { encoding: 'utf8' });
+    assert.equal(mapRes.status, 0, mapRes.stderr);
+    assert.ok(performance.now() - t0 < 2000);
+    const parsed = JSON.parse(mapRes.stdout);
+    const flat = parsed.files.flatMap((f) => f.symbols);
+    for (const sym of ['login', 'AuthService', 'JobRunner', 'process_job', 'Config', 'StartServer', 'Engine', 'run_engine', 'AccountModel', 'BillingApp']) {
+      assert.ok(flat.includes(sym), `repo-map.mjs missed symbol ${sym}`);
+    }
+
+    const capped = spawnSync(process.execPath, [repoMapScript, '--root', tmpMap, '--budget-chars', '500'], { encoding: 'utf8' });
+    assert.equal(capped.status, 0, capped.stderr);
+    assert.ok(capped.stdout.trimEnd().length <= 500, 'repo-map.mjs must honor --budget-chars strictly');
+
+    assert.notEqual(spawnSync(process.execPath, [repoMapScript, '--root', path.join(tmpMap, 'missing')], { encoding: 'utf8' }).status, 0);
+    assert.notEqual(spawnSync(process.execPath, [repoMapScript, '--root', tmpMap, '--scope', '../escape'], { encoding: 'utf8' }).status, 0);
+  } finally {
+    fs.rmSync(tmpMap, { recursive: true, force: true });
+  }
+
+  // 6. README subagent model tiers match frontmatter
+  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+  assert.match(readme, /`implementation-reviewer`\s*\(`inherit`,\s*read-only\)/);
+  assert.match(readme, /`adversarial-reviewer`\s*\(`pro`,\s*read-only\)/);
+  assert.match(readme, /`security-auditor`\s*\(`pro`,\s*read-only\)/);
+  assert.match(readme, /`architecture-planner`\s*\(`pro`,\s*read-only\)/);
 });

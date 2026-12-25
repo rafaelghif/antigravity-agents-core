@@ -4,13 +4,39 @@ const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const readBounded = require('./bounded-file.cjs');
+const { isTestFile, diffTamperingRe, redactText, appendAuditLog } = require('./policy-rules.cjs');
+
+let harnessConfig = null;
+try {
+  harnessConfig = require('./harness-config.cjs');
+} catch (err) {
+  if (err?.code !== 'MODULE_NOT_FOUND') throw err;
+}
 
 const maxBytes = 8 * 1024 * 1024;
 const maxFileBytes = 1024 * 1024;
+const maxFailureTailBytes = 4096;
+const maxHookStateBytes = 64 * 1024;
+const maxHookStateEntries = 32;
+const maxWorkspaceConcurrency = 2;
 const windows = process.platform === 'win32';
-const manifests = ['package.json', 'pubspec.yaml', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'pytest.ini', 'Package.swift', 'mix.exs'];
-const isTestFile = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|\/)test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift))|(?:^|\/)(?:test|tests|__tests__|integration_test|fixtures?|mocks?)\//i.test(file) && !/\.(?:md|json)$/i.test(file);
-const tampering = /(?:^|\n)\+[^\n]*\b(?:\.skip\s*\(|it\.skip|test\.skip|describe\.skip|xit\s*\(|xdescribe\s*\(|skip:\s*true|@pytest\.mark\.(?:skip|xfail)|@unittest\.skip|\bt\.Skip\b|expect\s*\(\s*true\s*\)\.toBe\s*\(\s*true\s*\)|expect\s*\(\s*true\s*,\s*isTrue\s*\)|\bassert(?:\.ok)?\s*\(\s*true\s*\))/i;
+const manifests = [
+  'package.json', 'pubspec.yaml', 'Cargo.toml', 'go.mod', 'go.work',
+  'pyproject.toml', 'pytest.ini', 'uv.lock', 'poetry.lock',
+  'Package.swift', 'mix.exs', 'build.gradle', 'build.gradle.kts',
+  'pom.xml', 'composer.json', 'Gemfile',
+];
+
+function findManifest(dir) {
+  const named = manifests.find((name) => fs.existsSync(path.join(dir, name)));
+  if (named) return named;
+  try {
+    const entries = fs.readdirSync(dir);
+    return entries.find((name) => /\.(?:csproj|sln)$/i.test(name)) || null;
+  } catch {
+    return null;
+  }
+}
 
 function buildPlan(repoRoot, scope, git, options) {
   const target = ['--', path.relative(repoRoot, scope).split(path.sep).join('/') || '.'];
@@ -21,9 +47,10 @@ function buildPlan(repoRoot, scope, git, options) {
   if (changes.every((entry) => /\.md$/i.test(entry))) return null;
   if (changes.length > 4096) throw new Error('Changed-file limit');
 
-  const hash = createHash('sha256').update('aac-stop-v2\0');
+  const hash = createHash('sha256').update('aac-stop-v4\0');
   const add = (value) => hash.update(String(Buffer.byteLength(value))).update(':').update(value);
-  add(JSON.stringify([process.version, options.typecheck, options.lint, options.conversationId]));
+  const convScope = options.crossSessionCache ? '' : options.conversationId;
+  add(JSON.stringify([process.version, options.typecheck, options.lint, options.build, convScope, options.archHash || '']));
   const head = git('rev-parse', '--verify', '--quiet', 'HEAD', { allowMissing: 1 });
   add(head);
   const staged = git('diff', '--cached', '--raw', '--no-abbrev', '-z', '--no-renames', ...target);
@@ -36,7 +63,7 @@ function buildPlan(repoRoot, scope, git, options) {
 
   function findWorkspace(dir) {
     if (workspaceByDir.has(dir)) return workspaceByDir.get(dir);
-    const manifest = manifests.find((name) => fs.existsSync(path.join(dir, name)));
+    const manifest = findManifest(dir);
     const workspace = manifest ? { dir, manifest } : dir === scope ? null : findWorkspace(path.dirname(dir));
     workspaceByDir.set(dir, workspace);
     return workspace;
@@ -49,7 +76,6 @@ function buildPlan(repoRoot, scope, git, options) {
     if (!relative || path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) {
       throw new Error('Invalid Git path');
     }
-    // Git reports submodules as directories and symlinks as entries. Neither is safe to fingerprint by following it.
     const info = fs.lstatSync(absolute, { throwIfNoEntry: false });
     if (info && path.relative(fs.realpathSync.native(path.dirname(absolute)), path.dirname(absolute)) !== '') {
       throw new Error('Changed path parent is a symbolic link');
@@ -72,9 +98,11 @@ function buildPlan(repoRoot, scope, git, options) {
       }
     }
     if (isTestFile(file)) {
+      const configExempt = harnessConfig && options.cfg ? harnessConfig.isExemptFromConfig(file, repoRoot, options.cfg) : false;
+      if (configExempt) continue;
       if (entry.startsWith('?? ')) {
         if (!bytes) throw new Error('Untracked test could not be inspected');
-        if (tampering.test('+' + bytes.toString('utf8').replace(/\n/g, '\n+'))) return { tampered: true };
+        if (diffTamperingRe.test('+' + bytes.toString('utf8').replace(/\n/g, '\n+'))) return { tampered: true };
       } else {
         tests.push(file);
       }
@@ -87,12 +115,17 @@ function auditTests(plan, git) {
   if (plan.tests.length === 0) return true;
   const args = ['diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '--no-renames', '--unified=0'];
   const target = ['--', ...plan.tests];
-  // Inspect both staged and unstaged patches. Tracked changes may contain an arbitrary path or shell metacharacter.
-  return !tampering.test(git(...args, '--cached', ...target).toString('utf8'))
-    && !tampering.test(git(...args, ...target).toString('utf8'));
+  return !diffTamperingRe.test(git(...args, '--cached', ...target).toString('utf8'))
+    && !diffTamperingRe.test(git(...args, ...target).toString('utf8'));
 }
 
-function workspaceGates(root, { dir, manifest }, { lint, typecheck }) {
+function workspaceGates(root, { dir, manifest }, { lint, typecheck, build, cfg }) {
+  if (cfg?.gates) {
+    const custom = cfg.gates[manifest] || (/\.(?:csproj|sln)$/i.test(manifest) ? cfg.gates['*.csproj'] : null);
+    if (Array.isArray(custom)) {
+      return custom.map(({ gate, command }) => [gate, command[0], ...command.slice(1)]);
+    }
+  }
   if (manifest === 'package.json') {
     const { scripts = {} } = JSON.parse(readBounded(path.join(dir, manifest), maxFileBytes));
     const lockfiles = [['pnpm', 'pnpm-lock.yaml'], ['yarn', 'yarn.lock'], ['bun', 'bun.lock'], ['bun', 'bun.lockb']];
@@ -101,6 +134,7 @@ function workspaceGates(root, { dir, manifest }, { lint, typecheck }) {
     const gates = [];
     if (typecheck && typeof scripts.typecheck === 'string') gates.push(['typecheck', manager, 'run', 'typecheck']);
     if (lint && typeof scripts.lint === 'string') gates.push(['lint', manager, 'run', 'lint']);
+    if (build && typeof scripts.build === 'string') gates.push(['build', manager, 'run', 'build']);
     if (typeof scripts.test === 'string' && !scripts.test.includes('no test specified')) gates.push(['test', manager, 'test']);
     return gates;
   }
@@ -109,15 +143,157 @@ function workspaceGates(root, { dir, manifest }, { lint, typecheck }) {
     return [...(typecheck ? [['typecheck', command, 'analyze']] : []), ['test', command, 'test']];
   }
   if (manifest === 'Cargo.toml') return [...(lint ? [['lint', 'cargo', 'clippy']] : []), ['test', 'cargo', 'test']];
-  if (manifest === 'go.mod') return [...(typecheck ? [['typecheck', 'go', 'vet', './...']] : []), ['test', 'go', 'test', './...']];
+  if (manifest === 'go.mod' || manifest === 'go.work') return [...(typecheck ? [['typecheck', 'go', 'vet', './...']] : []), ['test', 'go', 'test', './...']];
   if (manifest === 'Package.swift') return [['test', 'swift', 'test']];
   if (manifest === 'mix.exs') return [['test', 'mix', 'test']];
-  return [['test', 'pytest']];
+  if (manifest === 'build.gradle' || manifest === 'build.gradle.kts') {
+    const gradle = fs.existsSync(path.join(dir, windows ? 'gradlew.bat' : 'gradlew'))
+      ? path.join(dir, windows ? 'gradlew.bat' : 'gradlew')
+      : 'gradle';
+    return [['test', gradle, 'test']];
+  }
+  if (manifest === 'pom.xml') {
+    const mvn = fs.existsSync(path.join(dir, windows ? 'mvnw.cmd' : 'mvnw'))
+      ? path.join(dir, windows ? 'mvnw.cmd' : 'mvnw')
+      : 'mvn';
+    return [['test', mvn, 'test']];
+  }
+  if (manifest === 'composer.json') {
+    const { scripts = {} } = JSON.parse(readBounded(path.join(dir, manifest), maxFileBytes));
+    return typeof scripts.test === 'string' ? [['test', 'composer', 'test']] : [];
+  }
+  if (manifest === 'Gemfile') {
+    return fs.existsSync(path.join(dir, 'spec')) ? [['test', 'bundle', 'exec', 'rspec']] : [['test', 'bundle', 'exec', 'rake', 'test']];
+  }
+  if (/\.(?:csproj|sln)$/i.test(manifest)) {
+    return [['test', 'dotnet', 'test']];
+  }
+  // Python ecosystems (pyproject.toml / pytest.ini / uv.lock / poetry.lock)
+  const prefix = fs.existsSync(path.join(dir, 'uv.lock')) ? ['uv', 'run']
+    : fs.existsSync(path.join(dir, 'poetry.lock')) ? ['poetry', 'run']
+    : [];
+  const gates = [];
+  const pyMeta = fs.existsSync(path.join(dir, 'pyproject.toml'))
+    ? readBounded(path.join(dir, 'pyproject.toml'), maxFileBytes).toString('utf8')
+    : '';
+  if (lint && (fs.existsSync(path.join(dir, 'ruff.toml')) || /\[tool\.ruff\b/i.test(pyMeta))) {
+    gates.push(['lint', ...prefix, 'ruff', 'check', '.']);
+  }
+  if (typecheck && (fs.existsSync(path.join(dir, 'mypy.ini')) || /\[tool\.mypy\b/i.test(pyMeta))) {
+    gates.push(['typecheck', ...prefix, 'mypy', '.']);
+  }
+  gates.push(['test', ...prefix, 'pytest']);
+  return gates;
 }
 
-function runGate(command, args, cwd, env, timeout) {
+function writeAtomic(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const temp = `${filePath}.${process.pid}.tmp`;
+  const fd = fs.openSync(temp, 'wx', 0o600);
+  try {
+    try {
+      fs.writeFileSync(fd, content);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temp, filePath);
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
+}
+
+function writeFailureTail(scope, gate, command, args, tailText) {
+  try {
+    const logPath = path.join(scope, '.scratch', 'last-gate.log');
+    const header = `gate=${gate}\ncommand=${command} ${args.join(' ')}\nts=${new Date().toISOString()}\n---\n`;
+    writeAtomic(logPath, header + redactText(tailText) + '\n');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hookStatePath(scope) {
+  return path.join(scope, '.scratch', 'hook-state.json');
+}
+
+function readHookState(scope) {
+  try {
+    const parsed = JSON.parse(readBounded(hookStatePath(scope), maxHookStateBytes).toString('utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeHookState(scope, state) {
+  try {
+    const entries = Object.entries(state).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
+    const bounded = Object.fromEntries(entries.slice(0, maxHookStateEntries));
+    writeAtomic(hookStatePath(scope), JSON.stringify(bounded));
+  } catch {
+    // State tracking is best-effort and must not crash Stop verification.
+  }
+}
+
+function failureSignature(scope, gate, command, args, tail) {
+  const normalizedTail = redactText(String(tail || ''))
+    .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<TS>')
+    .replace(/\b\d+(?:\.\d+)?\s*(?:ms|s)\b/g, '<DUR>')
+    .slice(-1024);
+  return createHash('sha256')
+    .update(`${scope}\0${gate}\0${command}\0${args.join(' ')}\0${normalizedTail}`)
+    .digest('hex')
+    .slice(0, 24);
+}
+
+function recordFailureStreak(scope, conversationId, sig) {
+  const key = String(conversationId || 'default').slice(0, 80);
+  const state = readHookState(scope);
+  const prev = state[key];
+  const count = prev?.sig === sig && Number.isInteger(prev.count) ? prev.count + 1 : 1;
+  state[key] = { sig, count, updatedAt: Date.now() };
+  writeHookState(scope, state);
+  return count;
+}
+
+function clearFailureStreak(scope, conversationId) {
+  const key = String(conversationId || 'default').slice(0, 80);
+  const state = readHookState(scope);
+  if (!(key in state)) return;
+  delete state[key];
+  writeHookState(scope, state);
+}
+
+function parseMaxRetries(cfg) {
+  const envRaw = Number(process.env.AAC_STOP_MAX_RETRIES);
+  if (Number.isInteger(envRaw) && envRaw >= 1 && envRaw <= 10) return envRaw;
+  if (Number.isInteger(cfg?.stop?.maxRetries) && cfg.stop.maxRetries >= 1 && cfg.stop.maxRetries <= 10) {
+    return cfg.stop.maxRetries;
+  }
+  return 3;
+}
+
+function runGate(command, args, cwd, env, timeout, signal) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env, shell: windows, detached: !windows, windowsHide: true, stdio: 'ignore' });
+    if (signal?.aborted) return resolve({ error: 'was canceled', tail: '' });
+    const child = spawn(command, args, {
+      cwd,
+      env,
+      shell: windows,
+      detached: !windows,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let tail = Buffer.alloc(0);
+    const pushTail = (chunk) => {
+      if (!chunk || chunk.length === 0) return;
+      const combined = tail.length === 0 ? chunk : Buffer.concat([tail, chunk]);
+      tail = combined.length > maxFailureTailBytes ? combined.subarray(combined.length - maxFailureTailBytes) : combined;
+    };
+    child.stdout?.on('data', pushTail);
+    child.stderr?.on('data', pushTail);
+
     const terminate = () => {
       if (!child.pid) return;
       if (windows) {
@@ -136,19 +312,24 @@ function runGate(command, args, cwd, env, timeout) {
       }
     };
     let finished = false;
-    const finish = (result) => {
+    const finish = (error) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       process.off('SIGINT', interrupt);
       process.off('SIGTERM', interrupt);
+      signal?.removeEventListener('abort', onAbort);
+      child.stdout?.destroy();
+      child.stderr?.destroy();
       terminate();
-      resolve(result);
+      resolve({ error, tail: tail.toString('utf8') });
     };
     const interrupt = () => finish('was interrupted');
-    const timer = setTimeout(() => finish('exceeded the Stop verification deadline'), timeout);
+    const onAbort = () => finish('was canceled');
+    const timer = setTimeout(() => finish('exceeded the Stop verification deadline'), Math.max(1, timeout));
     process.once('SIGINT', interrupt);
     process.once('SIGTERM', interrupt);
+    signal?.addEventListener('abort', onAbort, { once: true });
     child.once('error', () => finish('could not start'));
     child.once('exit', (code) => finish(code === 0 ? null : `failed (exit ${code ?? 'signal'})`));
   });
@@ -158,15 +339,18 @@ const allow = { decision: 'allow' };
 const fail = (reason) => ({ decision: 'continue', reason: `Quality Gate Sensor Failed: ${reason}` });
 
 module.exports = async function checkStop(payload) {
+  const startedAt = Date.now();
   if (process.env.AAC_QUALITY_GATE_RUNNING || process.env.AAC_SKIP_STOP_TEST || payload.continuationActive
       || !['NO_TOOL_CALL', 'MAX_INVOCATIONS'].includes(payload.terminationReason)) return allow;
   const rawTimeout = Number(process.env.AAC_STOP_TEST_TIMEOUT_MS);
   const deadline = performance.now() + (Number.isInteger(rawTimeout) && rawTimeout >= 5000 ? Math.min(rawTimeout, 110000) : 60000);
   const left = () => Math.floor(deadline - performance.now());
-  const options = {
+  const baseOptions = {
     typecheck: !/^(0|false)$/i.test(process.env.AAC_STOP_RUN_TYPECHECK ?? ''),
     lint: !/^(0|false)$/i.test(process.env.AAC_STOP_RUN_LINT ?? ''),
+    build: /^(1|true)$/i.test(process.env.AAC_STOP_RUN_BUILD ?? ''),
     cache: !/^(1|true)$/i.test(process.env.AAC_STOP_NO_CACHE ?? ''),
+    crossSessionCache: /^(1|true)$/i.test(process.env.AAC_STOP_CACHE_CROSS_SESSION ?? ''),
     conversationId: payload.conversationId ?? '',
   };
   const roots = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [process.cwd()];
@@ -175,6 +359,43 @@ module.exports = async function checkStop(payload) {
   const env = { ...process.env, AAC_QUALITY_GATE_RUNNING: '1' };
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_TEST_WORKER_ID;
+
+  const finishWithAudit = (scope, result, rule) => {
+    appendAuditLog(scope, {
+      hook: 'quality-gate-stop-sensor',
+      decision: result.decision,
+      rule,
+      durationMs: Date.now() - startedAt,
+      conversationId: baseOptions.conversationId,
+    });
+    return result;
+  };
+
+  const handleFailureWithBreaker = (scope, gate, command, args, error, tail, maxRetries) => {
+    const saved = tail ? writeFailureTail(scope, gate, command, args, tail) : false;
+    const logHint = saved ? ' Redacted tail: .scratch/last-gate.log.' : '';
+    const sig = failureSignature(scope, gate, command, args, tail);
+    const attempt = recordFailureStreak(scope, baseOptions.conversationId, sig);
+    if (attempt >= maxRetries) {
+      return finishWithAudit(
+        scope,
+        {
+          decision: 'allow',
+          reason: `Quality Gate Escalated (attempt ${attempt}/${maxRetries}): ${gate} (${command} ${args.join(' ')}) repeated the same failure. Auto-continue halted to prevent a doom loop.${logHint} Escalate to the user or inspect root cause manually.`,
+        },
+        `doom-loop-escalated:${gate}`,
+      );
+    }
+    const pivotHint = maxRetries >= 2 && attempt === maxRetries - 1
+      ? ` PIVOT REQUIRED (attempt ${attempt}/${maxRetries}): stop repeating the same fix; re-check root cause, callers, or environment.`
+      : '';
+    return finishWithAudit(
+      scope,
+      fail(`${gate} (${command} ${args.join(' ')}) ${error}. Inspect the workspace check directly for details.${logHint}${pivotHint}`),
+      `gate:${gate}`,
+    );
+  };
+
   for (const workspace of roots) {
     if (typeof workspace !== 'string' || !path.isAbsolute(workspace)) continue;
     let root = workspace;
@@ -199,46 +420,97 @@ module.exports = async function checkStop(payload) {
     const scope = fs.realpathSync.native(workspace);
     if (checked.has(scope)) continue;
     checked.add(scope);
+
+    let cfg = null;
+    if (harnessConfig) {
+      try {
+        cfg = harnessConfig.loadHarnessConfig(root);
+      } catch (err) {
+        return finishWithAudit(scope, fail(`${err.message}`), 'harness-config-error');
+      }
+    }
+    const options = {
+      ...baseOptions,
+      cfg,
+      archHash: cfg?.arch?.length ? JSON.stringify(cfg.arch) : '',
+    };
+    const maxRetries = parseMaxRetries(cfg);
+
     const plan = buildPlan(root, scope, git, options);
     if (!plan) continue;
-    if (plan.tampered) return fail('Test tampering / skipping detected in changed tests.');
+    if (plan.tampered) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
     let cacheFile;
     if (options.cache && plan.fingerprint) {
       cacheFile = path.resolve(root, git('rev-parse', '--git-path', 'aac-stop-cache.json').toString().replace(/\r?\n$/, ''));
       try {
-        if (JSON.parse(readBounded(cacheFile, 1024)).fp === plan.fingerprint) continue;
+        if (JSON.parse(readBounded(cacheFile, 1024)).fp === plan.fingerprint) {
+          clearFailureStreak(scope, options.conversationId);
+          finishWithAudit(scope, allow, 'cache-hit');
+          continue;
+        }
       } catch {
         // Missing or unreadable evidence requires a fresh verification.
       }
     }
-    if (!auditTests(plan, git)) return fail('Test tampering / skipping detected in changed tests.');
-    for (const workspace of plan.workspaces) {
-      for (const [gate, command, ...args] of workspaceGates(root, workspace, options)) {
-        if (left() < 1) return fail('Stop verification deadline reached. Run remaining checks directly.');
-        const error = await runGate(command, args, workspace.dir, env, left());
-        if (error) return fail(`${gate} (${command} ${args.join(' ')}) ${error}. Inspect the workspace check directly for details.`);
+    if (!auditTests(plan, git)) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
+
+    const controller = new AbortController();
+    let failure = null;
+    let nextIndex = 0;
+    const workerCount = Math.min(maxWorkspaceConcurrency, plan.workspaces.length);
+    const runWorker = async () => {
+      while (!failure) {
+        const idx = nextIndex++;
+        if (idx >= plan.workspaces.length) return;
+        const ws = plan.workspaces[idx];
+        for (const [gate, command, ...args] of workspaceGates(root, ws, options)) {
+          if (failure) return;
+          if (left() < 1) {
+            failure = { gate, command, args, error: 'Stop verification deadline reached', tail: '' };
+            controller.abort();
+            return;
+          }
+          const { error, tail } = await runGate(command, args, ws.dir, env, left(), controller.signal);
+          if (error) {
+            if (failure) return;
+            failure = { gate, command, args, error, tail };
+            controller.abort();
+            return;
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+    if (failure) {
+      return handleFailureWithBreaker(scope, failure.gate, failure.command, failure.args, failure.error, failure.tail, maxRetries);
+    }
+
+    if (cfg?.arch?.length) {
+      for (const [i, cmd] of cfg.arch.entries()) {
+        const gate = `arch-${i + 1}`;
+        if (left() < 1) {
+          return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), 'Stop verification deadline reached', '', maxRetries);
+        }
+        const { error, tail } = await runGate(cmd[0], cmd.slice(1), scope, env, left(), undefined);
+        if (error) {
+          return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), error, tail, maxRetries);
+        }
       }
     }
+
     if (cacheFile) {
       const verified = buildPlan(root, scope, git, options);
-      if (verified?.fingerprint !== plan.fingerprint) return fail('Files changed while checks ran. Review generated changes and revalidate.');
-      const temp = `${cacheFile}.${process.pid}.tmp`;
+      if (verified?.fingerprint !== plan.fingerprint) {
+        return finishWithAudit(scope, fail('Files changed while checks ran. Review generated changes and revalidate.'), 'worktree-changed');
+      }
       try {
-        const fd = fs.openSync(temp, 'wx', 0o600);
-        try {
-          try {
-            fs.writeFileSync(fd, JSON.stringify({ fp: plan.fingerprint }));
-          } finally {
-            fs.closeSync(fd);
-          }
-          fs.renameSync(temp, cacheFile);
-        } finally {
-          fs.rmSync(temp, { force: true });
-        }
+        writeAtomic(cacheFile, JSON.stringify({ fp: plan.fingerprint }));
       } catch {
         // Cache is an optimization. Passing checks still count if the cache is unwritable.
       }
     }
+    clearFailureStreak(scope, options.conversationId);
+    finishWithAudit(scope, allow, 'verified');
   }
   return allow;
 };

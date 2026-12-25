@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.6.2] - 2026-12-25
+
+### Added
+
+- Extracted shared `.agents/policy-rules.cjs` as the single source of truth for secret scanning, mock/stub detection, test-tampering patterns, redaction, and opt-in metadata audit logging (`AAC_HOOK_AUDIT_LOG=1` → `.scratch/hook-audit.jsonl`), expanded with polyglot secret prefixes (`sk-proj-`, `sk-ant-`, `github_pat_`, `npm_`, `pypi-`, `hf_`, `ENCRYPTED PRIVATE KEY`), mock/stub patterns (Go/Python/Rust/Kotlin/C#/PHP), and test-skip patterns (`#[ignore]`, `t.Skipf(`, `@Disabled`, `@Ignore`, `[Fact(Skip=`, `markTestSkipped(`, `pytest.skip(`).
+- Added optional project-owned `.agents/harness.json` support via fail-closed validator `.agents/harness-config.cjs` (`version: 1`, `<= 64 KB`) for `exemptFiles`, custom `syntax` checkers, `gates`, `arch` structural lint commands, and `stop.maxRetries`. Moved AAC's `tests/aac.test.mjs` exemption out of generic `policy-rules.cjs` into repo-local `.agents/harness.json` (excluded from published tarballs).
+- Added `PostToolUse` `run_command` filter `.agents/post-command.cjs` (`post-command-output-filter`): always redacts secrets before output reaches context or `.scratch/last-cmd.log` (`<= 512 KB`, atomic `0600`), passes small clean outputs (`<= 4096` B and `<= 80` lines) through unchanged, and deterministically compresses verbose logs while preserving high-signal failure/summary lines (`AAC_CMD_COMPRESS_MIN_BYTES`, `AAC_CMD_COMPRESS_MIN_LINES`, `AAC_CMD_COMPRESS_DISABLE`).
+- Extracted `post-edit-backpressure` into `.agents/post-edit.cjs` with fast polyglot syntax checks (`.json`, `.js/.mjs/.cjs`, `.py` via `python3 -B`, `.go` via `gofmt -e`, `.sh` via `bash -n`, plus custom `.agents/harness.json` `syntax` rules) that skip absent binaries gracefully under a `3,000 ms` timeout.
+- Added zero-dependency, on-demand polyglot symbol outline script `.agents/skills/index-project/scripts/repo-map.mjs` (`--root`, `--scope`, `--budget-chars`, `--json`) covering JS/TS, Python, Go, Rust, Dart, Java/Kotlin, Swift, PHP, Ruby, C#, and Elixir without adding bytes to `SessionStart` or `AGENTS.md`.
+- Added deterministic `Stop` doom-loop circuit breaker backed by `.scratch/hook-state.json` (`AAC_STOP_MAX_RETRIES`, default `3`: `PIVOT REQUIRED` on attempt 2, halts auto-continue with escalation note on attempt 3, clears on pass). Extended `Stop` manifest detection to Gradle, Maven, Composer, Gemfile, `.csproj`/`.sln`, `go.work`, and Python `uv`/`poetry`/`ruff`/`mypy`.
+- Added cross-platform `.agents/skills/self-learn/scripts/lessons.mjs` (`--query` and `--validate`) enforcing the `<= 50` active cap, unique IDs, provenance, and zero secrets, replacing the Unix-only `rg` snippet.
+- Added opt-in cross-session `Stop` cache reuse (`AAC_STOP_CACHE_CROSS_SESSION=1`), opt-in build gate (`AAC_STOP_RUN_BUILD=1`), bounded redacted failure tails saved to `.scratch/last-gate.log`, and parallel workspace verification (concurrency 2) under the single shared deadline.
+
+### Changed
+
+- Upgraded independent Tier 2 reviewer subagents (`adversarial-reviewer`, `security-auditor`, `architecture-planner`) to `model: pro` and `implementation-reviewer` to `model: inherit` so reviews are never downgraded relative to a Gemini Helium High executor. Aligned `security-auditor` and `architecture-planner` descriptions with explicit-request policy.
+- Updated `validate-board.mjs` to validate `Wave` agreement between board rows and tickets, reject backward wave dependencies (earlier wave depending on a later wave), emit ordered `waves` summaries in `--next`, and sort `--next`/`--resume` deterministically by `Wave → topological order → numeric #ID`.
+- Updated `checkpoint.mjs` to resolve repo root from any subdirectory, include Node runtime version (`process.version`), and exclude `.scratch/last-gate.log` and `.scratch/hook-audit.jsonl`.
+- Updated `lifecycle-session-bootstrap` to also suppress completed `.agents/memory/sprint/HANDOFF.md` (`Next action: Complete`) when `SPRINT.md` is absent, and aligned `implement`, `code-review`, `diagnosing-bugs`, `safe-refactor`, and `pr` skills (removed risky `git stash push -- <files>` advice and wired `lessons.mjs --query`).
+- Narrowed `.agents/rules/ui-and-dry.md` globs to remove overly broad `**/app/**` and `**/features/**` triggers that loaded UI rules in pure backend/CLI repositories.
+- Reduced the optional `repo-health` sidecar schedule from hourly (`0 * * * *`) to weekday work hours (`0 9,13,17 * * 1-5`) with an early-exit prompt when clean.
+- Refined `production-no-mock-guard` fake/stub regex to avoid false positives on ordinary names like `mockups` and `stubHeight`.
+
+### Fixed
+
+- Resolved `git-destructive-guard` via `workspacePaths` (with fail-closed `decision: "ask"` when missing), parsed Git subcommands to eliminate false positives on commit messages (e.g. `git commit -m "avoid git push origin main"`), and hardened `strict` mode against `git push --all`/`--mirror`, `git branch -D <protected>`, `git restore .`, and `git checkout -- .`.
+- Ignored stale `.scratch/handoff.md` pointers older than `AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS` (default `14` days) during `SessionStart`.
+- Fixed `audit-diff.mjs` to scan only added lines from staged and unstaged unified diffs (`--unified=0`) for tracked files instead of failing on untouched legacy lines.
+- Fixed `README.md` subagent model-tier documentation drift (`implementation-reviewer: inherit`; `adversarial-reviewer`, `security-auditor`, and `architecture-planner: pro`) to match frontmatter and tests.
+- Surfaced bounded, redacted `node --check` line/error diagnostics in `post-edit-backpressure` without leaking source lines or JSON contents.
+
 ## [6.6.1] - 2026-12-21
 
 ### Fixed
@@ -490,7 +521,8 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
 - **Comprehensive Antigravity Settings Sanitizer**: Implemented `sanitize_antigravity_settings` in `scripts/health_check.py`.
 - **Consumer Workspace Validation Scope**: Scoped global CLI settings validation in `scripts/validate.py` to framework development runs only.
 
-[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.1...HEAD
+[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.2...HEAD
+[6.6.2]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.1...v6.6.2
 [6.6.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.0...v6.6.1
 [6.6.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.5.0...v6.6.0
 [6.5.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.4.0...v6.5.0

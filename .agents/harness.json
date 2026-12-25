@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "exemptFiles": [
+    "tests/aac.test.mjs"
+  ]
+}

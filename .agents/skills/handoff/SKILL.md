@@ -18,9 +18,11 @@ Use the [handoff template](resources/handoff-template.md) at a verified mileston
 2. On resume, confirm the task, ref and board status. For an unscoped sprint resume, use `validate-board.mjs --resume` and open one ticket. Apply the handoff's `Read ONLY` scope where it matches. Verify its snapshot before treating checks as current. If the snapshot is missing, stale or unavailable, recover decisions from their sources and rerun affected gates before sign-off. Changes to ignored inputs, runtime or dependencies also invalidate affected checks.
 3. Native `/compact` is a conversation checkpoint. Write the repository handoff first when unfinished work would be hard to reconstruct. Keep the same conversation for the same task, or start fresh for unrelated work. After compaction, revisit only the task constraints, current state and pending verification.
 
-Run from the repository root:
+Run from inside the repository (resolves repository root automatically; includes Node runtime version and excludes `.scratch/last-gate.log` and `.scratch/hook-audit.jsonl`):
 
 ```sh
 node .agents/skills/handoff/scripts/checkpoint.mjs             # capture: prints one snapshot ID
 node .agents/skills/handoff/scripts/checkpoint.mjs '<snapshot-id>' # exit 0 current, 1 stale, 2 unavailable
 ```
+
+Note: `checkpoint.mjs` snapshots verify recorded handoff evidence (separate from `Stop`'s `aac-stop-cache.json`). Keep handoffs concise (`<= 2 KB` / `~450` tokens).
