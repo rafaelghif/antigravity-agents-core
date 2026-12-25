@@ -9,9 +9,9 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 
 ## Decision tree
 
-1. **Pre-Code Understanding Check — any gap, vague detail, or conflict (`AGENTS.md` §1)?**
-   Check before editing: *(a) exact user flow & edge cases, (b) exact auth/data/error behavior, (c) existing files/symbols to reuse, (d) for UI: visual direction, layout density, copy & all states.*
-   - **Yes / Unsure** → **STOP immediately.** Cite exact gaps (`ticket/DDR` vs `file:line`) and call `ask_question` with concrete `(Recommended)` options. **Never guess or assume "sensible defaults" to move faster.**
+1. **Pre-Code Understanding & Anti-Shortcut Check (`AGENTS.md` §1)?**
+   Check before editing: *(a) exact user flow & edge cases, (b) exact auth/data/error behavior, (c) existing files/master tables/registries to reuse, (d) for UI: visual direction, layout density, copy & all states, (e) **Zero-Hardcoding / Long-Term Check**: does any requested list, category, role, fee, status, option, or rule belong in a DB master table or config registry instead of hardcoded code/band-aid?*
+   - **Yes / Unsure** → **STOP immediately.** Read existing reality first, cite exact gaps (`ticket/DDR` vs `file:line`), and call `ask_question` with `(Recommended)` enterprise long-term options. **Never guess or ship hasty shortcuts/hardcoding.**
    - **No** → Step 2.
 2. **Sprint ticket?** Reconcile the ticket with `.agents/memory/sprint/SPRINT.md`.
    - `blocked` → Report the blockers. `done` → Confirm authorization before reopening.

@@ -9,8 +9,9 @@ Walk through every applicable dimension below during `/discover` (skip only genu
 3. **Architecture, Modularity & Upgradeability**:
    - Feature-first / modular boundaries, dependency inversion seams for external APIs/DBs/storage, plain imports vs existing aliases.
    - Live-researched (`search_web` 2026) framework idioms and maintained library versions (e.g., Riverpod/BLoC, Next/React, Go stdlib, FastAPI).
-4. **Configurability & Secret Hygiene**:
+4. **Configurability, Master Data & Secret Hygiene**:
    - Exact environment / `--dart-define` / config keys required (no hardcoded URLs, limits, or secrets; server secrets kept off mobile/client binaries).
+   - **Data-Driven Audit (Anti-Hardcoding)**: Classify every list, category, status/workflow, role/permission, fee/pricing/tax, dropdown option, template, and routing rule—propose **DB master/reference tables** (with `code`, `label`, `is_active`, `sort_order`, `tenant_id`, seeds, and audit fields) or config registries instead of hardcoded arrays/`switch` chains. Challenge any requested temporary band-aid with a long-term enterprise alternative.
 5. **Security, Authorization & Abuse Cases**:
    - AuthN/AuthZ model, `tenant_id` / owner query scoping (BOLA/IDOR), strict boundary parsing, idempotency keys, rate limits, PII classification/retention.
 6. **UI / UX States (Web & Mobile)**:

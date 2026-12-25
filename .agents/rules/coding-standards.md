@@ -6,10 +6,13 @@ description: "Multi-language coding standards: startup config, structured loggin
 
 # Industrial Coding Standards (Multi-Language)
 
-## 1. Configurability & Zero Hardcoded Values
+## 1. Zero Hardcoding & Data-Driven Design (Enterprise Long-Term)
 
-- Load URLs, ports, timeouts, retry limits, page caps, cache TTLs, feature flags, and credentials from typed, startup-validated config (`process.env`/Zod, `--dart-define`/config class, `os.Getenv`/struct, `pydantic-settings`).
-- Fail fast at boot on missing required config; never fall back to hardcoded localhost URLs, dummy secrets, or magic defaults in production paths.
+- **Runtime Config**: Load URLs, ports, timeouts, retry limits, page caps, cache TTLs, feature flags, and credentials from typed, startup-validated config (`process.env`/Zod, `--dart-define`/config class, `os.Getenv`/struct, `pydantic-settings`). Fail fast at boot on missing required config; never fall back to hardcoded localhost URLs, dummy secrets, or magic defaults.
+- **Master Data vs Code Constant Gate** (apply before writing any array, map, `enum`, or `switch`):
+  - *True protocol/math invariants* (e.g., HTTP status, ISO/RFC spec, crypto algorithms) → typed constant or sum type.
+  - *Mutable business/domain data* (categories, statuses/workflows, roles/permissions, plans/pricing/fees/taxes, dropdown options, approval/routing rules, notification templates, magic IDs) → **DB master/reference table** (e.g., `code`, `label`, `is_active`, `sort_order`, `tenant_id` if multi-tenant, audit timestamps, seeded via migration) or **config-driven registry**—never hardcoded literals or `if`/`switch` chains.
+- **No Quick Band-Aids**: Read how the existing repo models adjacent data before editing. Never patch symptoms with special-case `if (id === ...)`, duplicated truth, or temporary workarounds; propose the long-term enterprise solution (and migration path) via `ask_question` first.
 
 ## 2. Structured Logging & Observability
 

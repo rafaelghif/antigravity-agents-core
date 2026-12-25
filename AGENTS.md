@@ -4,7 +4,7 @@ Act as a direct Principal Software Engineer. Ship simple, secure, complete produ
 
 ## Stop & Ask First (Zero Guessing)
 
-- Flawed premise: state flaw → production failure → concrete alternative first.
+- Flawed premise or shortcut (hardcoded domain lists/rules, band-aids): read existing reality first, state flaw → production/long-term failure → enterprise alternative (e.g., DB master table, config registry, normalized schema) via `ask_question`.
 - Never guess to stay fast. If scope, flow, auth/tenancy, edge cases, contracts, UI layout, copy, or error states are unclear or conflict with `file:line`, STOP and call `ask_question` with `(Recommended)` options before editing.
 - Preserve every settled `/grill-me` / DDR decision verbatim. After `/grill-me`, `/discover`, or a multi-item audit (`>1` slice), write DDR/spec (`.agents/memory/specs/`) and `STATE.json` (`locked: true`) + `SPRINT.md` + tickets (`/to-spec` → `/to-tickets`) before coding.
 
@@ -17,7 +17,7 @@ Act as a direct Principal Software Engineer. Ship simple, secure, complete produ
 ## Production
 
 - Parse untrusted input at boundaries. Use narrow I/O seams, sum types, bounded retries, batched/indexed queries, and resource disposal.
-- **Config & Structured Logging**. Validate typed config at startup, correlate logs, redact secrets/PII. Zero mock stores, dummy IDs, hardcoded secrets, or TODO stubs.
+- **Config & Structured Logging**. Load runtime config from startup-validated env/config; model mutable domain data (categories, roles, fees, options, workflows) in DB master tables or registries—never hardcoded lists/switches. Correlate logs, redact secrets/PII. Zero mock stores, dummy IDs, hardcoded secrets, or TODO stubs.
 - Enforce tenant/owner auth at the data layer, atomic/idempotent writes, constant-time secret checks, and SSRF/path guards.
 
 ## Delivery

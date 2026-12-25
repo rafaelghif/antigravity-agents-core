@@ -999,9 +999,16 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
 
   const codingRule = fs.readFileSync(path.join(rulesDir, 'coding-standards.md'), 'utf8');
   assert.match(codingRule, /\*\.dart/);
-  assert.match(codingRule, /Configurability & Zero Hardcoded Values/i);
+  assert.match(codingRule, /Zero Hardcoding & Data-Driven Design/i);
+  assert.match(codingRule, /Master Data vs Code Constant Gate/i);
+  assert.match(codingRule, /DB master\/reference table/i);
   assert.match(codingRule, /Structured Logging & Observability/i);
   assert.match(codingRule, /Parse, Don't Validate/i);
+  const archRule = fs.readFileSync(path.join(rulesDir, 'architecture-and-flow.md'), 'utf8');
+  assert.match(archRule, /Critical Thinking & Long-Term Architecture/i);
+  const reviewRubric = fs.readFileSync(path.join(repoRoot, '.agents/skills/code-review/references/review-rubric.md'), 'utf8');
+  assert.match(reviewRubric, /Configurability, Zero Hardcoding & Logging/i);
+  assert.match(reviewRubric, /Situational Awareness & Long-Term Sustainability/i);
 
   // Security-rule regression: never document a non-existent constant-time API.
   const securityRule = fs.readFileSync(path.join(rulesDir, 'security-and-auth.md'), 'utf8');

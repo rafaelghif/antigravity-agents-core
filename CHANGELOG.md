@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.7.4] - 2026-12-25
+
+### Changed
+
+- **Zero Hardcoding & Data-Driven Long-Term Design (`AGENTS.md`, `coding-standards.md`)**: Upgraded the constitution and polyglot coding standards to distinguish true protocol/math invariants from mutable business/domain data (categories, statuses/workflows, roles/permissions, plans/pricing/fees/taxes, dropdown options, notification templates, routing rules), directing agents to propose DB master/reference tables (with `code`, `label`, `is_active`, `sort_order`, `tenant_id`, audit fields, and seeded migrations) or config-driven registries instead of hardcoded arrays, `switch` chains, or temporary band-aids.
+- **Critical Thinking & Anti-Shortcut Architecture (`architecture-and-flow.md`, `discovery-checklist.md`, `implement/SKILL.md`)**: Required reading existing adjacent patterns first and pushing back constructively on shortcuts/band-aids with *(current reality/gap → long-term failure → enterprise alternative → Expand-Migrate-Contract rollout)* via `ask_question`.
+- **Code Review Rubric (`review-rubric.md`)**: Expanded item #3 (`Configurability, Zero Hardcoding & Logging`) to reject hardcoded mutable domain data (`🔴 Blocking` when bypassing an existing master table or locking multi-tenant behavior) and added item #8 (`Situational Awareness & Long-Term Sustainability`).
+
 ## [6.7.3] - 2026-12-25
 
 ### Added
