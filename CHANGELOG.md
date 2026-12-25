@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.7.2] - 2026-12-25
+
+### Added
+
+- **Live Sprint Status Enforcement (`.agents/policy-rules.cjs`, `post-edit.cjs`, `stop-quality.cjs`)**:
+  - Added shared `inspectSprintState(rootDir)` in `.agents/policy-rules.cjs` validating `STATE.json` (JSON validity, status values, anti-fake-`done` evidence/steps/`reviewVerdict`, and `STATE.json` ↔ `SPRINT.md` lockstep parity) with legacy `SPRINT.md`-only board fallback.
+  - Added real-time `PostToolUse` Sprint State Guard in `.agents/post-edit.cjs` that warns immediately on the first code edit while no ticket is `in-progress`/`in-review` (combined cleanly with any syntax error diagnostic).
+  - Added deterministic `Stop` sprint-state gate in `.agents/stop-quality.cjs` (before cache-hit and after passing checks, bounded by the doom-loop breaker) blocking premature stops when code changed with no active ticket status flip, on `STATE.json` ↔ `SPRINT.md` mismatch, on fake `done` entries, or when an active `in-progress` ticket / status change lacks a `in-review`, `PROGRESS.md`, or `HANDOFF.md` update.
+- **Legacy `SPRINT.md` `SessionStart` Recitation**: Extended `lifecycle-session-bootstrap` in `.agents/hooks.json` to recite the active ticket (`in-review` > `in-progress` > `ready`) from `SPRINT.md` when `STATE.json` is absent.
+- **Mandatory Spec/Ticket Chain & Live Status Rules (`AGENTS.md`, `git-and-context.md`, `/discover`, `/implement`)**: Enforced writing DDR/spec (`STATE.json`, `SPRINT.md`, tickets) after `/grill-me`, `/discover`, or multi-item audits (`>1` slice) before editing code, and flipping `STATE.json`, `SPRINT.md`, and the ticket file together across `in-progress` → `in-review` → `done` (+ `PROGRESS.md`/`HANDOFF.md`).
+
+### Fixed
+
+- Fixed `.agents/skills/implement/SKILL.md` omitting `STATE.json` from its `in-progress`/`in-review` status flip instructions and missing mid-ticket `steps[].done` / `PROGRESS.md` pause instructions.
+- Fixed `.agents/skills/handoff/resources/handoff-template.md` boot command to reference `STATE.json --check-locks` and `--brief=#<NN>`.
+
 ## [6.7.1] - 2026-12-25
 
 ### Fixed

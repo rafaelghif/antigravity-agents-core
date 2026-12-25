@@ -26,5 +26,5 @@
 
 ## 4. Next Session Boot Protocol
 - **Read ONLY**: <1–3 exact file paths (with line ranges if large) needed to resume>
-- **First Command to Run**: `node .agents/skills/handoff/scripts/checkpoint.mjs <snapshot-id>` (plus `validate-board.mjs .agents/memory/sprint/SPRINT.md --brief=#<NN>` for sprints)
+- **First Command to Run**: `node .agents/skills/handoff/scripts/checkpoint.mjs <snapshot-id>` (plus `validate-board.mjs .agents/memory/sprint/STATE.json --check-locks` and `--brief=#<NN>` for sprints)
 - **Next Action**: <ONE exact, concrete edit or command to run immediately after verification>

@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: "Apply when committing, managing branches/worktrees, updating CONTEXT.md or ADRs, or writing sprint handoffs."
+description: "Apply when committing, managing branches/worktrees, updating CONTEXT.md or ADRs, turning /grill-me or audit findings into specs/tickets, or writing sprint handoffs."
 ---
 
 # Git, CONTEXT.md, Docs Isolation & Handover Rules
@@ -15,3 +15,10 @@ description: "Apply when committing, managing branches/worktrees, updating CONTE
 6. **Scoped Cross-Machine Handover**:
    - Use `/handoff` for tracked sprint checkpoints and local ad-hoc pauses. Verify its snapshot before reusing checks after a context boundary.
 7. **ADRs & DDRs**: Write `.agents/memory/adr/NNNN-<slug>.md` only when a decision passes all 3 ADR gates; store DDRs in `.agents/memory/discovery/<feature-slug>.md`.
+8. **Mandatory Spec & Ticket Chain (After `/grill-me`, `/discover`, or Audits)**: Whenever `/grill-me`, `/discover`, or an audit produces `> 1` actionable fix or slice, do **not** jump straight into code edits. First persist settled decisions verbatim in `.agents/memory/discovery/<slug>.md` (DDR), generate `.agents/memory/specs/<slug>.md` (`/to-spec`), and create `.agents/memory/sprint/STATE.json`, `SPRINT.md`, `PROGRESS.md`, and `tickets/<NN>-<slug>.md` (`/to-tickets`) before editing source files (skip only if the user explicitly declines tickets or requests a single inline fix).
+9. **Live Ticket Status Transitions (Lockstep Across 3 Files)**: Never edit source code on an active sprint while zero tickets are `in-progress`/`in-review`. Keep `STATE.json`, `SPRINT.md`, and `tickets/<NN>-<slug>.md` synchronized on every transition:
+   - Before the first source edit: `ready` → **`in-progress`**.
+   - As each checklist step finishes: tick `steps[].done: true` in `STATE.json` and `- [x]` in the ticket file.
+   - Before running final verification/review: `in-progress` → **`in-review`**.
+   - After passing verification, `/code-review`, and `--check-locks`: `in-review` → **`done`**, append 1 row to `PROGRESS.md`, and refresh `HANDOFF.md`.
+   - On any pause mid-ticket: update `steps[].done`, append `PROGRESS.md`, and write `HANDOFF.md` so the next session resumes instead of restarting.

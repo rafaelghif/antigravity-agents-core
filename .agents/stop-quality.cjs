@@ -4,7 +4,7 @@ const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const readBounded = require('./bounded-file.cjs');
-const { isTestFile, diffTamperingRe, redactText, appendAuditLog } = require('./policy-rules.cjs');
+const { isTestFile, diffTamperingRe, redactText, appendAuditLog, inspectSprintState } = require('./policy-rules.cjs');
 
 let harnessConfig = null;
 try {
@@ -116,7 +116,49 @@ function buildPlan(repoRoot, scope, git, options) {
       }
     }
   }
-  return { workspaces: [...changed.values()], tests, fingerprint: cacheable ? hash.digest('hex') : null };
+  return { workspaces: [...changed.values()], tests, changedPaths: changes.map((entry) => entry.slice(3)), fingerprint: cacheable ? hash.digest('hex') : null };
+}
+
+function checkSprintTransition(scope, changedPaths, gatesPassed) {
+  const info = inspectSprintState(scope);
+  if (!info) return null;
+  if (info.errors.length) {
+    return info.errors[0];
+  }
+  if (info.done) return null;
+
+  const norm = (p) => String(p || '').replace(/\\/g, '/');
+  const paths = (changedPaths || []).map(norm);
+  const codeChanged = paths.some((f) => !f.startsWith('.agents/memory/') && !f.startsWith('.scratch/') && !/\.md$/i.test(f));
+  if (!codeChanged) return null;
+
+  const stateChanged = paths.some((f) => f === '.agents/memory/sprint/STATE.json' || f.endsWith('/.agents/memory/sprint/STATE.json'));
+  const boardChanged = paths.some((f) => f === '.agents/memory/sprint/SPRINT.md' || f.endsWith('/.agents/memory/sprint/SPRINT.md'));
+  const progressOrHandoffChanged = paths.some((f) =>
+    f === '.agents/memory/sprint/PROGRESS.md'
+    || f === '.agents/memory/sprint/HANDOFF.md'
+    || f.endsWith('/.agents/memory/sprint/PROGRESS.md')
+    || f.endsWith('/.agents/memory/sprint/HANDOFF.md'));
+  const statusFileChanged = info.mode === 'state' ? stateChanged : boardChanged;
+  const nextLabel = info.nextTicket ? `${info.nextTicket.id}` : 'the active ticket';
+
+  if (!info.hasActive && !statusFileChanged) {
+    const where = info.mode === 'state'
+      ? `STATE.json, SPRINT.md, and ${info.nextTicket?.file || 'the ticket file'}`
+      : 'SPRINT.md and the ticket file';
+    return `Sprint State Drift: code changed while no ticket is in-progress/in-review (next: ${nextLabel}). Flip ${where} to in-progress (or in-review/done with evidence) before stopping.`;
+  }
+
+  if (gatesPassed && info.hasActive && !info.hasInReview && !progressOrHandoffChanged) {
+    return `Sprint State Drift: code changed and checks passed, but active ticket ${nextLabel} is still 'in-progress' without a PROGRESS.md/HANDOFF.md update. Move ${nextLabel} to 'in-review' (before /code-review) or 'done' (+ PROGRESS.md), or save a pause checkpoint in PROGRESS.md + HANDOFF.md.`;
+  }
+
+  if (gatesPassed && !info.hasActive && statusFileChanged && !progressOrHandoffChanged) {
+    const statusFile = info.mode === 'state' ? 'STATE.json' : 'SPRINT.md';
+    return `Sprint State Drift: ${statusFile} changed with code edits without updating PROGRESS.md or HANDOFF.md. Append a concise row to PROGRESS.md (and refresh HANDOFF.md) so the next session resumes cleanly.`;
+  }
+
+  return null;
 }
 
 function auditTests(plan, git) {
@@ -463,11 +505,19 @@ module.exports = async function checkStop(payload) {
     const plan = buildPlan(root, scope, git, options);
     if (!plan) continue;
     if (plan.tampered) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
+    const preSprintErr = checkSprintTransition(scope, plan.changedPaths, false);
+    if (preSprintErr) {
+      return handleFailureWithBreaker(scope, 'sprint-state', 'STATE.json', [], preSprintErr, '', maxRetries, plan.fingerprint);
+    }
     let cacheFile;
     if (options.cache && plan.fingerprint) {
       cacheFile = path.resolve(root, git('rev-parse', '--git-path', 'aac-stop-cache.json').toString().replace(/\r?\n$/, ''));
       try {
         if (JSON.parse(readBounded(cacheFile, 1024)).fp === plan.fingerprint) {
+          const cachedSprintErr = checkSprintTransition(scope, plan.changedPaths, true);
+          if (cachedSprintErr) {
+            return handleFailureWithBreaker(scope, 'sprint-state', 'STATE.json', [], cachedSprintErr, '', maxRetries, plan.fingerprint);
+          }
           clearFailureStreak(scope, options.conversationId);
           finishWithAudit(scope, allow, 'cache-hit');
           continue;
@@ -520,6 +570,11 @@ module.exports = async function checkStop(payload) {
           return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), error, tail, maxRetries, plan.fingerprint);
         }
       }
+    }
+
+    const postSprintErr = checkSprintTransition(scope, plan.changedPaths, true);
+    if (postSprintErr) {
+      return handleFailureWithBreaker(scope, 'sprint-state', 'STATE.json', [], postSprintErr, '', maxRetries, plan.fingerprint);
     }
 
     if (cacheFile) {

@@ -7,7 +7,7 @@
 **A zero-dependency, polyglot engineering harness for Google Antigravity — strict guardrails, anti-drift ticketing, token-lean hooks, and verified session handoffs.**
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.7.1-blue.svg?style=flat-square" alt="Version 6.7.1" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.7.2-blue.svg?style=flat-square" alt="Version 6.7.2" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/badge/npm-@rafaelghif%2Faac--core-cb3837.svg?style=flat-square" alt="npm package" /></a>
   <a href="https://antigravity.google/docs"><img src="https://img.shields.io/badge/platform-Google_Antigravity-6366f1.svg?style=flat-square" alt="Platform: Google Antigravity" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg?style=flat-square" alt="License: MIT" /></a>
@@ -40,7 +40,7 @@ AAC drops a structured, project-level `.agents/` engineering harness into any re
 Requires **Node.js 22+** and **Git** on `PATH`. Run from the root of the project you open in Antigravity:
 
 ```bash
-npx @rafaelghif/aac-core@6.7.1 init
+npx @rafaelghif/aac-core@6.7.2 init
 ```
 
 Then open the project in Antigravity and run:
@@ -51,10 +51,10 @@ Then open the project in Antigravity and run:
 ### Other Actions & Install Methods
 
 ```bash
-npx @rafaelghif/aac-core@6.7.1 init --target /path/to/project
-npx @rafaelghif/aac-core@6.7.1 upgrade --dry-run
-npx @rafaelghif/aac-core@6.7.1 upgrade
-npx @rafaelghif/aac-core@6.7.1 uninstall
+npx @rafaelghif/aac-core@6.7.2 init --target /path/to/project
+npx @rafaelghif/aac-core@6.7.2 upgrade --dry-run
+npx @rafaelghif/aac-core@6.7.2 upgrade
+npx @rafaelghif/aac-core@6.7.2 uninstall
 ```
 
 Pass `--force` on `upgrade` only after reviewing the dry run if you want to replace locally modified managed files.
@@ -72,23 +72,23 @@ Configure your user `.npmrc` with a classic PAT (`read:packages`) in `GITHUB_TOK
 ```
 
 ```bash
-npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.7.1 init
+npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.7.2 init
 ```
 
-#### Bash / PowerShell (pinned to release tag `v6.7.1`)
+#### Bash / PowerShell (pinned to release tag `v6.7.2`)
 
 Both scripts verify Node `>= 22` and delegate every write to `bin/cli.mjs`.
 
 ```bash
 # Linux / macOS — download, inspect, then run
-curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.7.1/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.7.2/install.sh
 less install.sh
 bash install.sh
 ```
 
 ```powershell
 # Windows PowerShell — download, inspect, then run
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.7.1/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.7.2/install.ps1 -OutFile install.ps1
 notepad install.ps1
 powershell -NoProfile -File .\install.ps1
 ```
@@ -98,7 +98,7 @@ powershell -NoProfile -File .\install.ps1
 Requires `--project-id <id>`, writes `~/.gemini/config/config.json`, and consumes AI credits on scheduled runs (`0 9,13,17 * * 1-5`):
 
 ```bash
-npx @rafaelghif/aac-core@6.7.1 init --with-sidecar --project-id "<your-antigravity-project-id>"
+npx @rafaelghif/aac-core@6.7.2 init --with-sidecar --project-id "<your-antigravity-project-id>"
 ```
 
 </details>
@@ -284,7 +284,7 @@ npm test            # CLI, hooks, frontmatter, AGENTS.md budget, scripts, links,
 npm run pack:check  # Verify tarball contents (excludes .agents/memory/ and .agents/harness.json)
 ```
 
-Publish a GitHub Release tagged `v6.7.1` on the commit matching `package.json` `6.7.1`. [Verify & Publish Packages](https://github.com/rafaelghif/antigravity-agents-core/blob/v6.7.1/.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@6.7.1` to both npm (via Trusted Publishing or `NPM_TOKEN`) and GitHub Packages (`GH_PAT` or `github.token`).
+Publish a GitHub Release tagged `v6.7.2` on the commit matching `package.json` `6.7.2`. [Verify & Publish Packages](https://github.com/rafaelghif/antigravity-agents-core/blob/v6.7.2/.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@6.7.2` to both npm (via Trusted Publishing or `NPM_TOKEN`) and GitHub Packages (`GH_PAT` or `github.token`).
 
 ---
 
@@ -294,4 +294,4 @@ Publish a GitHub Release tagged `v6.7.1` on the commit matching `package.json` `
 - **John Ousterhout** (*A Philosophy of Software Design*) — deep modules and narrow I/O seams.
 - **Michael Feathers** (*Working Effectively with Legacy Code*) — public boundary seams and characterization testing.
 
-Released under the [MIT License](LICENSE). Further reading: [Platform Guide](https://github.com/rafaelghif/antigravity-agents-core/blob/v6.7.1/docs/agents/antigravity-platform.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md).
+Released under the [MIT License](LICENSE). Further reading: [Platform Guide](https://github.com/rafaelghif/antigravity-agents-core/blob/v6.7.2/docs/agents/antigravity-platform.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md).

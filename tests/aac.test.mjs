@@ -2340,3 +2340,117 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     fs.rmSync(tmpState, { recursive: true, force: true });
   }
 });
+
+test('v6.7.2 live sprint status guard: post-edit nudge, Stop drift/mismatch/fake-done gates, legacy SessionStart, and mandatory spec/ticket rules', () => {
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const postEditHook = hooks['post-edit-backpressure'].PostToolUse[0].hooks[0].command;
+  const stopHookCmd = hooks['quality-gate-stop-sensor'].Stop[0].command;
+  const sessionHookCmd = hooks['lifecycle-session-bootstrap'].SessionStart[0].command;
+
+  // 1. Constitution & git-and-context rule enforce /grill-me / audit -> spec/ticket chain & live status transitions
+  const agentsMd = fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8');
+  assert.ok(Buffer.byteLength(agentsMd, 'utf8') < 3500, 'AGENTS.md must stay under 3500 bytes');
+  assert.match(agentsMd, /\/grill-me.*audit.*to-spec.*to-tickets/i);
+  assert.match(agentsMd, /`in-progress` before first edit.*`in-review` before verify/i);
+  const gitRule = fs.readFileSync(path.join(repoRoot, '.agents/rules/git-and-context.md'), 'utf8');
+  assert.match(gitRule, /Mandatory Spec & Ticket Chain/);
+  assert.match(gitRule, /Live Ticket Status Transitions/);
+  const implSkill = fs.readFileSync(path.join(repoRoot, '.agents/skills/implement/SKILL.md'), 'utf8');
+  assert.match(implSkill, /STATE\.json.*SPRINT\.md.*tickets/);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-sprint-guard-'));
+  try {
+    const sprintDir = path.join(tmp, '.agents', 'memory', 'sprint');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmp,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }));
+    fs.writeFileSync(path.join(tmp, 'app.js'), 'export const v = 1;\n');
+    const statePath = path.join(sprintDir, 'STATE.json');
+    const boardPath = path.join(sprintDir, 'SPRINT.md');
+    const progressPath = path.join(sprintDir, 'PROGRESS.md');
+    const state = {
+      version: 1,
+      feature: 'demo',
+      boardStatus: 'READY',
+      decisions: [],
+      tickets: [
+        {
+          id: '#01',
+          wave: 'Wave 1',
+          title: 'First slice',
+          file: 'tickets/01-first.md',
+          status: 'ready',
+          blockedBy: [],
+          steps: [{ text: 'Implement app.js', done: false }],
+          acceptance: [{ id: 'AC-01', ears: 'WHEN called, THE app SHALL return 2.', passes: false, evidence: '', locked: true }],
+          reviewVerdict: null,
+        },
+      ],
+    };
+    fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+    fs.writeFileSync(boardPath, '| Ticket | Title | Status |\n| --- | --- | --- |\n| [`#01`](tickets/01-first.md) | First slice | `ready` |\n');
+    fs.writeFileSync(progressPath, '# Sprint Progress\n');
+    git('add', '.');
+    git('commit', '-qm', 'init');
+
+    // 2. Edit code while ticket #01 is still ready -> post-edit warns & Stop blocks
+    const appPath = path.join(tmp, 'app.js');
+    fs.writeFileSync(appPath, 'function broken( {\n');
+    const bothRes = runHook(postEditHook, { workspacePaths: [tmp], toolCall: { args: { Path: appPath } } }, repoRoot);
+    assert.match(bothRes.overwriteResult || '', /Syntax error in app\.js/i);
+    assert.match(bothRes.overwriteResult || '', /Sprint State Guard:.*#01 ready/i);
+
+    fs.writeFileSync(appPath, 'export const v = 2;\n');
+    const stopReady = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopReady.decision, 'continue');
+    assert.match(stopReady.reason, /no ticket is in-progress\/in-review/i);
+
+    // 3. STATE.json vs SPRINT.md mismatch -> Stop blocks
+    const inProg = structuredClone(state);
+    inProg.tickets[0].status = 'in-progress';
+    fs.writeFileSync(statePath, JSON.stringify(inProg, null, 2));
+    const stopMismatch = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopMismatch.decision, 'continue');
+    assert.match(stopMismatch.reason, /Status mismatch for #01/i);
+
+    // 4. Synced in-progress silences post-edit, but Stop requires in-review / done / PROGRESS.md after passing gates
+    fs.writeFileSync(boardPath, '| Ticket | Title | Status |\n| --- | --- | --- |\n| [`#01`](tickets/01-first.md) | First slice | `in-progress` |\n');
+    assert.deepEqual(runHook(postEditHook, { workspacePaths: [tmp], toolCall: { args: { Path: appPath } } }, repoRoot), {});
+    const stopNoProgress = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopNoProgress.decision, 'continue');
+    assert.match(stopNoProgress.reason, /still 'in-progress' without a PROGRESS\.md\/HANDOFF\.md update/i);
+
+    // 5. Updating PROGRESS.md for a mid-ticket pause allows Stop cleanly
+    fs.writeFileSync(progressPath, '# Sprint Progress\n| 2026-12-25 | #01 | paused | node -> 0 | none | Resume step 1 |\n');
+    const stopPaused = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopPaused.decision, 'allow', stopPaused.reason);
+
+    // 6. Fake done without reviewVerdict/evidence is blocked by Stop
+    const fakeDone = structuredClone(inProg);
+    fakeDone.tickets[0].status = 'done';
+    fs.writeFileSync(statePath, JSON.stringify(fakeDone, null, 2));
+    fs.writeFileSync(boardPath, '| Ticket | Title | Status |\n| --- | --- | --- |\n| [`#01`](tickets/01-first.md) | First slice | `done` |\n');
+    const stopFakeDone = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopFakeDone.decision, 'continue');
+    assert.match(stopFakeDone.reason, /unfinished steps|passes: true|reviewVerdict/i);
+
+    // 7. in-review passes Stop cleanly
+    const inRev = structuredClone(inProg);
+    inRev.tickets[0].status = 'in-review';
+    fs.writeFileSync(statePath, JSON.stringify(inRev, null, 2));
+    fs.writeFileSync(boardPath, '| Ticket | Title | Status |\n| --- | --- | --- |\n| [`#01`](tickets/01-first.md) | First slice | `in-review` |\n');
+    const stopInRev = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmp] }, repoRoot);
+    assert.equal(stopInRev.decision, 'allow', stopInRev.reason);
+
+    // 8. Legacy SPRINT.md-only board recitation in SessionStart
+    fs.rmSync(statePath);
+    const legacyRecite = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmp] }, repoRoot));
+    assert.match(legacyRecite, /Active #01 \(in-review\) \| Read SPRINT\.md \+ HANDOFF\.md/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

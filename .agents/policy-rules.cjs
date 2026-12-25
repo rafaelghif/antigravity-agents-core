@@ -212,6 +212,188 @@ function evaluateWriteGuard(payload) {
   return { decision: 'allow' };
 }
 
+const SPRINT_ALLOWED_STATUSES = new Set(['blocked', 'ready', 'in-progress', 'in-review', 'done']);
+const SPRINT_ALLOWED_VERDICTS = new Set(['PASS', 'APPROVE', 'APPROVE WITH NITS']);
+
+function isSprintPlaceholder(value) {
+  const s = String(value || '').trim();
+  return !s || /^(?:pending|tbd|todo|none|n\/a|-|looks good)$/i.test(s);
+}
+
+function normTicketNum(raw) {
+  const digits = String(raw || '').trim().replace(/^#/, '');
+  if (!/^\d+$/.test(digits)) return '';
+  return String(Number(digits));
+}
+
+function readSmallRegularFile(filePath, maxBytes) {
+  const st = fs.lstatSync(filePath, { throwIfNoEntry: false });
+  if (!st || !st.isFile() || st.size > maxBytes) return null;
+  return fs.readFileSync(filePath, 'utf8');
+}
+
+function parseSprintBoardRows(markdown) {
+  const rows = new Map();
+  if (!markdown) return rows;
+  const lines = markdown.split(/\r?\n/);
+  for (const line of lines) {
+    if (/^##\s+(?:\d+\.\s+)?Traceability\b/i.test(line)) break;
+    if (!line.trimStart().startsWith('|')) continue;
+    const idMatch = /\[`?#(\d+)`?\]|`#(\d+)`/.exec(line);
+    const statusMatch = /`(blocked|ready|in-progress|in-review|done)`/i.exec(line);
+    if (!idMatch || !statusMatch) continue;
+    const num = normTicketNum(idMatch[1] || idMatch[2]);
+    if (num && !rows.has(num)) rows.set(num, statusMatch[1].toLowerCase());
+  }
+  return rows;
+}
+
+function inspectSprintState(rootDir) {
+  if (!rootDir || typeof rootDir !== 'string') return null;
+  const sprintDir = path.join(rootDir, '.agents', 'memory', 'sprint');
+  const statePath = path.join(sprintDir, 'STATE.json');
+  const boardPath = path.join(sprintDir, 'SPRINT.md');
+
+  let stateRaw = null;
+  let boardRaw = null;
+  try {
+    stateRaw = readSmallRegularFile(statePath, 65536);
+  } catch {
+    stateRaw = null;
+  }
+  try {
+    boardRaw = readSmallRegularFile(boardPath, 131072);
+  } catch {
+    boardRaw = null;
+  }
+  if (stateRaw === null && boardRaw === null) return null;
+
+  const boardRows = parseSprintBoardRows(boardRaw);
+  const rank = { 'in-review': 0, 'in-progress': 1, ready: 2, blocked: 3, done: 4 };
+
+  if (stateRaw !== null) {
+    let state;
+    try {
+      state = JSON.parse(stateRaw);
+    } catch {
+      return {
+        mode: 'state',
+        done: false,
+        hasActive: false,
+        hasInReview: false,
+        doneCount: 0,
+        totalCount: 0,
+        nextTicket: null,
+        errors: ['STATE.json is malformed JSON; fix it before continuing or stopping.'],
+        statusById: new Map(),
+      };
+    }
+    const errors = [];
+    if (!state || typeof state !== 'object' || Array.isArray(state) || state.version !== 1 || !Array.isArray(state.tickets)) {
+      errors.push('STATE.json must be a version: 1 object with a tickets array.');
+      return {
+        mode: 'state',
+        done: false,
+        hasActive: false,
+        hasInReview: false,
+        doneCount: 0,
+        totalCount: 0,
+        nextTicket: null,
+        errors,
+        statusById: new Map(),
+      };
+    }
+
+    const statusById = new Map();
+    const list = [];
+    for (const t of state.tickets) {
+      const num = normTicketNum(t?.id);
+      const id = num ? `#${String(t.id).trim().replace(/^#/, '')}` : String(t?.id || '?');
+      const status = String(t?.status || '').toLowerCase();
+      if (!SPRINT_ALLOWED_STATUSES.has(status)) {
+        errors.push(`Ticket ${id} in STATE.json has invalid status '${status}'.`);
+      }
+      if (num) statusById.set(num, status);
+      if (status === 'done') {
+        const steps = Array.isArray(t.steps) ? t.steps : [];
+        if (steps.some((s) => s?.done !== true)) {
+          errors.push(`Ticket ${id} is 'done' in STATE.json with unfinished steps.`);
+        }
+        const acs = Array.isArray(t.acceptance) ? t.acceptance : [];
+        if (acs.length === 0) {
+          errors.push(`Ticket ${id} is 'done' in STATE.json with no acceptance criteria.`);
+        } else {
+          for (const ac of acs) {
+            if (ac?.passes !== true || isSprintPlaceholder(ac?.evidence)) {
+              errors.push(`Ticket ${id} acceptance ${ac?.id || '?'} must have passes: true and concrete evidence.`);
+              break;
+            }
+          }
+        }
+        if (!SPRINT_ALLOWED_VERDICTS.has(String(t.reviewVerdict || ''))) {
+          errors.push(`Ticket ${id} is 'done' without passing reviewVerdict (PASS | APPROVE | APPROVE WITH NITS).`);
+        }
+      }
+      if (num && boardRows.has(num) && boardRows.get(num) !== status) {
+        errors.push(`Status mismatch for #${String(t.id).trim().replace(/^#/, '')}: STATE.json='${status}' vs SPRINT.md='${boardRows.get(num)}'.`);
+      }
+      const steps = Array.isArray(t?.steps) ? t.steps : [];
+      list.push({
+        id,
+        status,
+        file: String(t?.file || 'tickets/<NN>-<slug>.md'),
+        doneSteps: steps.filter((s) => s?.done === true).length,
+        totalSteps: steps.length,
+      });
+    }
+
+    const doneCount = list.filter((t) => t.status === 'done').length;
+    const isBoardDone = String(state.boardStatus || '').toUpperCase() === 'DONE';
+    if (isBoardDone && doneCount < list.length) {
+      errors.push('STATE.json boardStatus is DONE while tickets remain unfinished.');
+    }
+    const nextTicket = list
+      .filter((t) => t.status !== 'done')
+      .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))[0] || null;
+    return {
+      mode: 'state',
+      done: isBoardDone && errors.length === 0,
+      hasActive: list.some((t) => t.status === 'in-progress' || t.status === 'in-review'),
+      hasInReview: list.some((t) => t.status === 'in-review'),
+      doneCount,
+      totalCount: list.length,
+      nextTicket,
+      errors,
+      statusById,
+    };
+  }
+
+  // Legacy SPRINT.md-only board fallback (no STATE.json)
+  const boardDone = /\*\*Board Status\*\*:\s*`?DONE\b/i.test((boardRaw || '').slice(0, 4096));
+  const list = [...boardRows.entries()].map(([num, status]) => ({
+    id: `#${num.padStart(2, '0')}`,
+    status,
+    file: '',
+    doneSteps: 0,
+    totalSteps: 0,
+  }));
+  const doneCount = list.filter((t) => t.status === 'done').length;
+  const nextTicket = list
+    .filter((t) => t.status !== 'done')
+    .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))[0] || null;
+  return {
+    mode: 'board',
+    done: boardDone || (list.length > 0 && doneCount === list.length),
+    hasActive: list.some((t) => t.status === 'in-progress' || t.status === 'in-review'),
+    hasInReview: list.some((t) => t.status === 'in-review'),
+    doneCount,
+    totalCount: list.length,
+    nextTicket,
+    errors: [],
+    statusById: boardRows,
+  };
+}
+
 module.exports = {
   secretRules,
   isSecretExempt,
@@ -229,4 +411,5 @@ module.exports = {
   redactText,
   appendAuditLog,
   evaluateWriteGuard,
+  inspectSprintState,
 };

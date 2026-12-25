@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
-const { redactText } = require('./policy-rules.cjs');
+const { redactText, inspectSprintState } = require('./policy-rules.cjs');
 
 let harnessConfig = null;
 try {
@@ -117,6 +117,72 @@ function checkPythonSyntax(target) {
   return {};
 }
 
+function checkSyntaxDiagnostic(target, ext, customSyntax) {
+  if (ext === '.json') {
+    if (/\.vscode[\\/]|(?:^|[\\/])(?:ts|js)config[^\\/]*\.json$/i.test(target)) return '';
+    try {
+      JSON.parse(fs.readFileSync(target, 'utf8'));
+      return '';
+    } catch (err) {
+      const m = /position\s+(\d+)/i.exec(String(err?.message || ''));
+      const where = m ? ` at char ${m[1]}` : '';
+      return `PostToolUse Back-Pressure: Invalid JSON in ${path.basename(target)}${where}. Fix immediately before proceeding.`;
+    }
+  }
+
+  if (Array.isArray(customSyntax[ext]) && customSyntax[ext].length > 0) {
+    const [bin, ...rawArgs] = customSyntax[ext];
+    const hasPlaceholder = rawArgs.some((a) => a.includes('{file}'));
+    const args = hasPlaceholder ? rawArgs.map((a) => a.replaceAll('{file}', target)) : [...rawArgs, target];
+    const res = runSyntaxCheck(bin, args);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return '';
+    return formatError(target, res.stderr || res.stdout).overwriteResult;
+  }
+
+  if (ext === '.mjs' || ext === '.cjs' || ext === '.js') {
+    const res = runSyntaxCheck(process.execPath, ['--check', target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return '';
+    return formatError(target, res.stderr).overwriteResult;
+  }
+
+  if (ext === '.py') return checkPythonSyntax(target).overwriteResult || '';
+
+  if (ext === '.go') {
+    const res = runSyntaxCheck('gofmt', ['-e', target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return '';
+    return formatError(target, res.stderr).overwriteResult;
+  }
+
+  if (ext === '.sh') {
+    const res = runSyntaxCheck('bash', ['-n', target]);
+    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return '';
+    return formatError(target, res.stderr).overwriteResult;
+  }
+
+  return '';
+}
+
+function sprintStatusNotice(rootDir, target) {
+  try {
+    const rel = path.relative(rootDir, target).replace(/\\/g, '/');
+    if (rel.startsWith('.agents/memory/') || rel.startsWith('.scratch/') || /\.md$/i.test(rel)) return '';
+    const info = inspectSprintState(rootDir);
+    if (!info || info.done) return '';
+    if (info.errors.length) {
+      return `Sprint State Guard: ${info.errors[0]}`;
+    }
+    if (!info.hasActive && info.nextTicket) {
+      const targetFiles = info.mode === 'state'
+        ? `STATE.json, SPRINT.md, and ${info.nextTicket.file}`
+        : 'SPRINT.md and the ticket file';
+      return `Sprint State Guard: Edited ${path.basename(target)} while no ticket is in-progress/in-review (next: ${info.nextTicket.id} ${info.nextTicket.status}). Flip ${targetFiles} to in-progress NOW before continuing.`;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 function processPostEdit(payload) {
   const target = resolveTargetFile(payload);
   if (!target) return {};
@@ -133,50 +199,11 @@ function processPostEdit(payload) {
     }
   }
 
-  if (ext === '.json') {
-    if (/\.vscode[\\/]|(?:^|[\\/])(?:ts|js)config[^\\/]*\.json$/i.test(target)) return {};
-    try {
-      JSON.parse(fs.readFileSync(target, 'utf8'));
-      return {};
-    } catch (err) {
-      const m = /position\s+(\d+)/i.exec(String(err?.message || ''));
-      const where = m ? ` at char ${m[1]}` : '';
-      return {
-        overwriteResult: `PostToolUse Back-Pressure: Invalid JSON in ${path.basename(target)}${where}. Fix immediately before proceeding.`,
-      };
-    }
-  }
-
-  if (Array.isArray(customSyntax[ext]) && customSyntax[ext].length > 0) {
-    const [bin, ...rawArgs] = customSyntax[ext];
-    const hasPlaceholder = rawArgs.some((a) => a.includes('{file}'));
-    const args = hasPlaceholder ? rawArgs.map((a) => a.replaceAll('{file}', target)) : [...rawArgs, target];
-    const res = runSyntaxCheck(bin, args);
-    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
-    return formatError(target, res.stderr || res.stdout);
-  }
-
-  if (ext === '.mjs' || ext === '.cjs' || ext === '.js') {
-    const res = runSyntaxCheck(process.execPath, ['--check', target]);
-    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
-    return formatError(target, res.stderr);
-  }
-
-  if (ext === '.py') return checkPythonSyntax(target);
-
-  if (ext === '.go') {
-    const res = runSyntaxCheck('gofmt', ['-e', target]);
-    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
-    return formatError(target, res.stderr);
-  }
-
-  if (ext === '.sh') {
-    const res = runSyntaxCheck('bash', ['-n', target]);
-    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
-    return formatError(target, res.stderr);
-  }
-
-  return {};
+  const messages = [
+    checkSyntaxDiagnostic(target, ext, customSyntax),
+    sprintStatusNotice(rootDir, target),
+  ].filter(Boolean);
+  return messages.length ? { overwriteResult: messages.join(' ') } : {};
 }
 
 if (require.main === module) {

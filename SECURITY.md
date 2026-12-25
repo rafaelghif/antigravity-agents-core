@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `6.x` (`6.7.1`) | ✅ Yes |
+| `6.x` (`6.7.2`) | ✅ Yes |
 | `< 6.0` | ❌ No |
 
 ## Reporting a Vulnerability
@@ -16,7 +16,7 @@ Report security issues privately to `business.rafaelghifari@gmail.com`. Do not o
 1. **Non-Destructive Installer (`bin/cli.mjs`, `install.sh`, `install.ps1`)**:
    - `install.sh` and `install.ps1` only resolve `bin/cli.mjs` and delegate every write to it. There is exactly one managed-write path, so no installer copy can bypass backups, hashing, or `.aac-new` staging.
    - Both require Node.js >= 22 and fail fast otherwise: the CLI and the lifecycle hooks are Node programs, so a "no-Node" install would ship a package whose guards cannot run.
-   - Downloads are pinned to the `v6.7.1` ref by default. `AAC_REF` explicitly selects another ref. Download the script for inspection before running it.
+   - Downloads are pinned to the `v6.7.2` ref by default. `AAC_REF` explicitly selects another ref. Download the script for inspection before running it.
    - Generates target `CONTEXT.md` from a clean template (`.agents/skills/index-project/resources/context-template.md`) instead of copying the AAC repository's own index, ensuring `SessionStart` prompts `/index-project` in newly initialized projects.
    - Keeps `.agents/memory/` and `.agents/harness.json` completely unmanaged and excluded from the published npm tarball (`!.agents/memory/**`, `!.agents/harness.json`), so project-owned agent artifacts and harness overrides are never overwritten, removed, or mixed with application `docs/`.
    - Tracks SHA-256 hashes of managed files in `.agents/.aac-manifest.json`.

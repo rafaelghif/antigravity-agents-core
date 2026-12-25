@@ -22,7 +22,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
    - **No** → Execute Phases 1–3.
 
 ## Phase 1: Research-First Grounding, Reuse & Simple Design
-1. **Sprint Status Flip (ready tickets only)**: Set `in-progress` in the ticket and its board row.
+1. **Sprint Status Flip (ready tickets only — BEFORE first source edit)**: Set `in-progress` in **all three**: `.agents/memory/sprint/STATE.json`, `.agents/memory/sprint/SPRINT.md` row, and `tickets/<NN>-<slug>.md`. (`post-edit.cjs` and `stop-quality.cjs` enforce this.)
 2. **Research-First Gate (new features, schemas, libraries/APIs, security, or scaling/perf)**:
    - Verify exact installed library versions in manifests (`CONTEXT.md` + lockfile/manifest).
    - Run `/research` (`search_web` against primary docs) to confirm non-deprecated APIs, optimal schema/indexes, security defaults, scalability/perf, upgradable module seams, and simplest idiomatic code (KISS). Skip web search on pure local fixes.
@@ -32,12 +32,12 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 
 ## Phase 2: TDD Execution
 1. Follow `/tdd`: write failing public-seam tests (happy path, boundaries, invalid/empty, auth/tenancy, idempotency, failure mode).
-2. Implement complete production logic (zero stubs, production mocks, hardcoded secrets/URLs, or stray `console.log`/`print`).
+2. Implement complete production logic (zero stubs, production mocks, hardcoded secrets/URLs, or stray `console.log`/`print`). Tick `steps[].done: true` in `STATE.json` and `- [x]` in the ticket file as each step finishes.
 3. Run focused tests while iterating; run the full suite once after the final edit.
 
 ## Phase 3: Verification, Review, Learning & Handover
 1. **Deterministic Gate (Once After Final Edit)**:
-   - Move sprint work to `in-review` before verification. If review may span sessions, capture the `/handoff` snapshot before checks.
+   - Move sprint work to `in-review` in **all three** (`STATE.json`, `SPRINT.md` row, and ticket file) before running final verification and `/code-review`. If review may span sessions, capture the `/handoff` snapshot before checks and append a pause row to `PROGRESS.md`.
    - Confirm all acceptance criteria and edge cases are met.
    - Run `node .agents/skills/implement/scripts/audit-diff.mjs` + repo's real test, typecheck, lint, and build commands (`exit 0`). Do not re-run passing checks unless files change.
 2. **Risk-Tiered Review**. Apply `/code-review` to the diff in this session. Refresh the checkpoint if review will resume later.
@@ -47,5 +47,6 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
      - **Never** modify, delete, or soften any `locked: true` entry in `STATE.json` (`decisions[]` or `acceptance[].ears`). Only flip `steps[].done: true`, `acceptance[].passes: true` (with exact command + exit code in `evidence`), `reviewVerdict`, and `downstreamContracts`.
      - Run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --check-locks` (when tracked in Git) to verify zero lock tampering before setting `done`.
      - Sync ticket §7, `SPRINT.md` row, append 1 short row to `PROGRESS.md`, unblock eligible dependents, and refresh `/handoff`.
+     - If pausing mid-ticket before `done`, update `steps[].done` in `STATE.json`, append 1 short pause row to `PROGRESS.md`, and write `HANDOFF.md` so the next session resumes at `nextPendingStep` instead of restarting.
      - Set the board `DONE` only after sprint-wide acceptance passes. Otherwise **stop cleanly after 1 verified ticket** (max 2 tiny `S` tickets) and recommend opening a **fresh session** (or `/compact` naming the next ticket ID) so context never rots.
    - **Ad-hoc tasks**: Skip sprint bookkeeping. Commit only when authorized (Conventional Commits) and stop.
