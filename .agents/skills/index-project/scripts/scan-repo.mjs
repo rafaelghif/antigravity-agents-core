@@ -36,8 +36,9 @@ const IGNORE_DIRS = new Set([
 
 const MANIFEST_CANDIDATES = [
   'package.json', 'tsconfig.json', 'pubspec.yaml', 'analysis_options.yaml',
-  'go.mod', 'Cargo.toml', 'pyproject.toml', 'requirements.txt',
-  'build.gradle', 'build.gradle.kts', 'pom.xml', 'Package.swift', 'mix.exs',
+  'go.mod', 'go.work', 'Cargo.toml', 'pyproject.toml', 'pytest.ini', 'uv.lock',
+  'poetry.lock', 'requirements.txt', 'build.gradle', 'build.gradle.kts',
+  'pom.xml', 'Package.swift', 'mix.exs', 'composer.json', 'Gemfile',
 ];
 
 function readSafe(filePath) {
@@ -78,7 +79,14 @@ function walkTree(dir, depth = 0, state = { dirs: [], fileCount: 0, truncated: f
 }
 
 function detectManifests(dirPath) {
-  return MANIFEST_CANDIDATES.filter((f) => fs.existsSync(path.join(dirPath, f)));
+  const found = MANIFEST_CANDIDATES.filter((f) => fs.existsSync(path.join(dirPath, f)));
+  try {
+    const dotnet = fs.readdirSync(dirPath).find((name) => /\.(?:csproj|sln)$/i.test(name));
+    if (dotnet) found.push(dotnet);
+  } catch {
+    // Ignore unreadable directories.
+  }
+  return found;
 }
 
 function detectNodePackageManager(dirPath) {
@@ -126,7 +134,7 @@ function extractCommandsAndStacks(manifests, dirPath) {
     }
   }
 
-  if (manifests.includes('go.mod')) {
+  if (manifests.includes('go.mod') || manifests.includes('go.work')) {
     stacks.push('Go');
     commands.test.push('go test ./...');
     commands.analyze.push('go vet ./...');
@@ -138,9 +146,13 @@ function extractCommandsAndStacks(manifests, dirPath) {
     commands.lint.push('cargo clippy');
     commands.build.push('cargo build');
   }
-  if (manifests.includes('pyproject.toml') || manifests.includes('requirements.txt')) {
-    stacks.push('Python');
-    commands.test.push('pytest');
+  if (manifests.some((m) => ['pyproject.toml', 'pytest.ini', 'uv.lock', 'poetry.lock', 'requirements.txt'].includes(m))) {
+    const pyRunner = manifests.includes('uv.lock') ? 'uv run ' : manifests.includes('poetry.lock') ? 'poetry run ' : '';
+    const pyMeta = readSafe(path.join(dirPath, 'pyproject.toml')) || '';
+    stacks.push(manifests.includes('uv.lock') ? 'Python (uv)' : manifests.includes('poetry.lock') ? 'Python (poetry)' : 'Python');
+    commands.test.push(`${pyRunner}pytest`);
+    if (fs.existsSync(path.join(dirPath, 'ruff.toml')) || /\[tool\.ruff\b/i.test(pyMeta)) commands.lint.push(`${pyRunner}ruff check .`);
+    if (fs.existsSync(path.join(dirPath, 'mypy.ini')) || /\[tool\.mypy\b/i.test(pyMeta)) commands.analyze.push(`${pyRunner}mypy .`);
   }
   if (manifests.includes('Package.swift')) {
     stacks.push('Swift');
@@ -149,7 +161,27 @@ function extractCommandsAndStacks(manifests, dirPath) {
   }
   if (manifests.includes('build.gradle') || manifests.includes('build.gradle.kts')) {
     stacks.push('JVM / Gradle');
-    commands.test.push('./gradlew test');
+    commands.test.push(fs.existsSync(path.join(dirPath, 'gradlew')) ? './gradlew test' : 'gradle test');
+  }
+  if (manifests.includes('pom.xml')) {
+    stacks.push('JVM / Maven');
+    commands.test.push(fs.existsSync(path.join(dirPath, 'mvnw')) ? './mvnw test' : 'mvn test');
+  }
+  if (manifests.includes('composer.json')) {
+    stacks.push('PHP / Composer');
+    try {
+      const comp = JSON.parse(readSafe(path.join(dirPath, 'composer.json')) || '{}');
+      if (comp.scripts?.test) commands.test.push('composer test');
+    } catch { /* ignore invalid json */ }
+  }
+  if (manifests.includes('Gemfile')) {
+    stacks.push('Ruby / Bundler');
+    commands.test.push(fs.existsSync(path.join(dirPath, 'spec')) ? 'bundle exec rspec' : 'bundle exec rake test');
+  }
+  if (manifests.some((m) => /\.(?:csproj|sln)$/i.test(m))) {
+    stacks.push('.NET');
+    commands.test.push('dotnet test');
+    commands.build.push('dotnet build');
   }
   if (manifests.includes('mix.exs')) {
     stacks.push('Elixir');

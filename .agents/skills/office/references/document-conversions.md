@@ -41,4 +41,4 @@ Plain CSVs lack formatting and formula support. Convert raw metrics or query exp
 1. **Native Antigravity Ingestion**:
    - For small/medium PDFs (< 50 pages), read natively via Antigravity `read_file` or composer attachment.
 2. **Programmatic Extraction**:
-   - For massive PDFs or batch extraction, use [scripts/extract-office.py](../scripts/extract-office.py) to output structured text and tables.
+   - Prefer Antigravity native multimodal `read_file` directly; for huge batch extractions, run a targeted Python snippet (`pypdf` / `openpyxl`) outputting to `.scratch/`.

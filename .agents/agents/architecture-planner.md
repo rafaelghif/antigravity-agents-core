@@ -9,7 +9,7 @@ mainAgent: false
 model: pro
 commandExecutionPolicy: sandbox
 skills:
-  - skills/codebase-design
+  - ../skills/codebase-design
 ---
 
 # Architecture Planner & Reviewer (Read-Only, Explicit / RFC / Large-PR Only)

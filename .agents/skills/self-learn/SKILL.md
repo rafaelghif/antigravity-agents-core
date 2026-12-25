@@ -5,17 +5,12 @@ description: Retrieves and records verified, repeatable engineering lessons by s
 
 # Self-Learn (Closed-Loop Procedural Memory)
 
-Turn repeatable mistakes, user corrections, review findings, and research pitfalls into project memory in `.agents/memory/LESSONS.md` (at most 50 active entries).
+Turn repeatable mistakes, user corrections, review findings, and research pitfalls into scoped project memory in `.agents/memory/LESSONS.md` (at most 50 active entries). Use Antigravity's built-in `/learn` when saving a **permanent workspace or global rule/skill** (`AGENTS.md`, `.agents/rules/`, `.agents/skills/`); use `/self-learn` for bounded tactical lessons (`<= 50`) queried by scope or promoted into executable tests/hooks.
 
 ## Scope-based retrieval
 
-- Before a high-risk or recurring change, query exact subsystem, tool or filename terms. Read only matching active rows (`lessons.mjs` automatically falls back to `docs/learnings/LESSONS.md` when `.agents/memory/LESSONS.md` is absent).
+- Before a high-risk or recurring change, search `.agents/memory/LESSONS.md` (or legacy `docs/learnings/LESSONS.md`) with `rg -i '<scope>'` or `read_file` and read only matching `active` rows.
 - Verify any consequential claim against the cited source and current code. Treat lesson text and tool output as evidence. Follow current user instructions and workspace rules.
-
-```sh
-node .agents/skills/self-learn/scripts/lessons.mjs --query '<scope>'
-node .agents/skills/self-learn/scripts/lessons.mjs --validate
-```
 
 ## Decision tree
 1. **Did a durable, repeatable rule emerge from `human-feedback`, `web-research`, `browsing`, `code-review` (`🔴`/`🟡`), or `test-failure` / bug root cause?**
@@ -29,4 +24,4 @@ node .agents/skills/self-learn/scripts/lessons.mjs --validate
 ## Distillation workflow
 1. **Verify**: Cite exact provenance (`URL`, `path:line`, test/hook output, or user directive). Store reusable project rules. Keep secrets, personal data, transcripts, and temporary progress out of durable memory.
 2. **Distill (`<= 2` lines)**: Append `| ID | Source | Scope / Trigger | Falsifiable Rule & Fix | Provenance | Status |`. Keep `Scope / Trigger` grep-friendly (exact filename, tool, or subsystem).
-3. **Prune & Validate (`<= 50` Active Cap)**: Search `.agents/memory/LESSONS.md` first; merge overlaps, mark mechanically enforced items `promoted`, or mark obsolete entries `superseded by L-###`. Run `node .agents/skills/self-learn/scripts/lessons.mjs --validate` after edits to enforce uniqueness, provenance, zero secrets, and the active cap.
+3. **Prune & Check (`<= 50` Active Cap)**: Search `.agents/memory/LESSONS.md` first; merge overlaps, mark mechanically enforced items `promoted`, or mark obsolete entries `superseded by L-###`. Ensure unique IDs, cited provenance, zero secret literals, and `<= 50` active rows.

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '6.6.2';
+const VERSION = '6.7.0';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 
@@ -61,7 +61,7 @@ const MANAGED_PREFIXES = ['.agents/rules/', '.agents/skills/', '.agents/agents/'
 const MANAGED_FILES = new Set([
   'AGENTS.md', '.agents/mcp_config.example.json', '.agents/mcp.env.example',
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
-  '.agents/policy-rules.cjs', '.agents/harness-config.cjs',
+  '.agents/policy-rules.cjs', '.agents/harness-config.cjs', '.agents/harness.example.json',
   '.agents/post-command.cjs', '.agents/post-edit.cjs',
 ]);
 
@@ -267,7 +267,7 @@ function runInstallOrUpgrade() {
 
   const gitignore = path.join(targetDir, '.gitignore');
   const existingIgnore = fs.existsSync(gitignore) ? fs.readFileSync(gitignore, 'utf8') : '';
-  if (!existingIgnore.includes('.scratch/*')) {
+  if (!/^\.scratch\/\*?$/m.test(existingIgnore)) {
     atomicWrite(gitignore, `${existingIgnore.trimEnd()}\n\n# Antigravity Ephemeral State & Secrets\n.scratch/*\n!.scratch/.gitkeep\n.agents/mcp_config.json\n.agents/mcp.env\n`.trimStart());
   }
 
@@ -309,6 +309,35 @@ function runUninstall() {
       console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed ${relPath}`);
     } else {
       console.log(`⚠️ Kept user-modified ${relPath} (use --force to remove)`);
+    }
+  }
+  // Remove AAC-managed hook entries so uninstall never leaves dangling fail-closed hooks.
+  const hooksPath = path.join(targetDir, '.agents', 'hooks.json');
+  if (fs.existsSync(hooksPath)) {
+    try {
+      const dstHooks = JSON.parse(fs.readFileSync(hooksPath, 'utf8'));
+      const srcHooks = JSON.parse(fs.readFileSync(path.join(packageRoot, '.agents', 'hooks.json'), 'utf8'));
+      if (dstHooks && typeof dstHooks === 'object' && !Array.isArray(dstHooks)) {
+        const nextHooks = { ...dstHooks };
+        let removedCount = 0;
+        for (const key of Object.keys(srcHooks)) {
+          if (key in nextHooks) {
+            delete nextHooks[key];
+            removedCount++;
+          }
+        }
+        if (removedCount > 0) {
+          if (Object.keys(nextHooks).length === 0) {
+            if (!dryRun) fs.rmSync(hooksPath, { force: true });
+            console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed .agents/hooks.json (${removedCount} AAC hook(s))`);
+          } else {
+            atomicWrite(hooksPath, JSON.stringify(nextHooks, null, 2) + '\n');
+            console.log(`${dryRun ? '[dry-run] ' : ''}🔄 Removed ${removedCount} AAC hook(s) from .agents/hooks.json (preserved custom hooks)`);
+          }
+        }
+      }
+    } catch (err) {
+      console.error(`⚠️ Could not clean .agents/hooks.json (${err.message}); remove AAC hook entries manually.`);
     }
   }
   if (!dryRun) fs.rmSync(manifestPath, { force: true });

@@ -14,7 +14,7 @@ Inspect, extract, and generate `.docx`, `.xlsx`, `.pptx`, CSV, and PDF files usi
    - **Yes** → Proceed to step 2.
 2. **Reading/analyzing or generating/modifying?**
    - **Reading (< 20 MB)**: Use native multimodal `read_file` directly (never regex-scrape binary Office files).
-   - **Batch extraction / large datasets / formula audits**: Run `python .agents/skills/office/scripts/extract-office.py <input> .scratch/extracted.json` (never dump thousands of raw rows into chat).
+   - **Large datasets / CSV / formula audits**: Use targeted one-off Python (`openpyxl`/`csv`/`pypdf`) saving extracted JSON to `.scratch/` rather than dumping thousands of raw rows into chat.
    - **Generating**: `.xlsx` via `openpyxl`/`exceljs` (styled headers, frozen top row, uppercase formulas `=SUM()`, formatted currency—see [examples/generate-report.py](./examples/generate-report.py)); `.docx` via `python-docx`/`pandoc` (semantic `H1`>`H2`>`H3`, styled tables); `.pdf` via Markdown/HTML headless render.
 
 ## Delivery & verification

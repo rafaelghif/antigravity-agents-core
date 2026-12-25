@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.7.0] - 2026-12-25
+
+Promoted from `6.6.3` to a minor release (`6.7.0`) for the polyglot harness, anti-drift task/session engine, and professional documentation overhaul.
+
+### Added
+
+- **Immutable `STATE.json` + Append-Only `PROGRESS.md` + `SessionStart` Recitation (Anti-Hallucination Engine)**: Added `.agents/skills/to-tickets/resources/state-template.json` and `.agents/skills/handoff/resources/progress-template.md`. `validate-board.mjs` now validates `STATE.json` natively (strict schema, EARS acceptance format, anti-hallucination `done` gate requiring `steps[].done`, `acceptance[].passes === true`, concrete non-placeholder `evidence`, and passing `reviewVerdict`), adds **`--check-locks`** comparing `locked: true` decisions and EARS criteria against Git `HEAD`, and emits structured `--brief=#<ID>` / `--resume` JSON. `SessionStart` recites the single active ticket (`<= 320` chars) when `STATE.json` is active (zero extra bytes when clean/`DONE`). `/implement` now defaults to **one fresh session per verified ticket**.
+- **Anti-AI-Slop UI/UX Design Craft (`ui-and-dry.md` & `review-rubric.md`)**: Added explicit visual craft standards banning generic AI-slop defaults (unprompted purple/neon gradients, card-in-card shadow nesting, uniform icon-card grids, decorative emojis, cliché filler copy), enforcing typography/contrast hierarchy (`tabular-nums`, WCAG AA, single primary CTA), and requiring `ask_question` before inventing visual direction on unspecified screens.
+- **Verbatim `/grill-me` Carry-Through & Zero-Guessing Gate**: Updated `AGENTS.md`, `/discover`, `/to-spec`, `/to-tickets`, `ticket-template.md`, and `/implement` so every settled `/grill-me` / DDR decision is carried verbatim into specs and tickets (new §1 `Settled Decisions Carried Through`, §2 `User Flow`, §3 `UI/UX & Anti-Slop Visual Spec`), and any unclear flow/data/auth/UI/copy detail forces an immediate `ask_question` instead of silent guessing.
+- **Anti-Drift Task & Session Continuity (`validate-board.mjs --brief=#<ID>`)**: Upgraded `ticket-template.md` (adds `Wave`, `Out of Scope / Do-Not-Touch`, ordered execution checklist `- [ ] Step N`, `Upstream Contracts Consumed`, and mandatory §7 `Downstream Contracts`), `sprint-board-template.md` (adds `Sprint Goal`, `Active Decisions & Constraints Snapshot`, `Blocked By` / `Notes`, and `Session Handover Log`), and `handoff-template.md` (structured exact progress state, verification table, verbatim constraints & `Do Not Touch`, falsified approaches, and one exact `Next Action` boot command). Added `--brief=#<ID>` to `validate-board.mjs` returning one compact JSON brief including blockers' `Downstream Contracts`.
+- **Optional `.agents/harness.json` & `.agents/harness.example.json`** via fail-closed `.agents/harness-config.cjs` (`version: 1`, `<= 64 KB`) supporting `exemptFiles`, custom `syntax`, `gates`, `arch`, `stop.maxRetries`, and `stop.verifyMarkdown`.
+- **`PostToolUse` `run_command` Filter (`.agents/post-command.cjs`)**: Always redacts secrets before entering context or spilling atomically to `.scratch/last-cmd.log` (`<= 512 KB`, `0600`), caps oversized lines (`<= 240` chars), passes small clean outputs and moderate exploration commands (`find`/`ls`/`wc`, `<= 16 KB`) through unchanged, never inflates output size, and matches the spill root to `payload.cwd`.
+- **Polyglot Fast Syntax Hook (`.agents/post-edit.cjs`)**: Checks `.json`, `.js/.mjs/.cjs`, `.py` (`python3`/`python` Windows fallback skipping MS Store exit `9009`), `.go` (`gofmt -e`), `.sh` (`bash -n`), and custom `.agents/harness.json` rules with parent-directory symlink containment.
+- **Polyglot Manifest Parity**: Aligned `scan-repo.mjs` and `stop-quality.cjs` across `go.work`, `uv.lock`, `poetry.lock`, `ruff`, `mypy`, `pom.xml`, `composer.json`, `Gemfile`, and `*.csproj`/`*.sln`.
+
+### Changed
+
+- **Script Pruning (Lean 4-Script Set)**: Removed 5 redundant/optional scripts (`repo-map.mjs`, `extract-office.py`, `run-browser.mjs`, `lessons.mjs`, `validate-spec.mjs`; `-805` lines) in favor of native Antigravity tools (`rg`, `read_file`, multimodal Office ingestion, `/browser`) and skill checklists. Inlined lightweight `--spec` ID parsing directly into `validate-board.mjs` (zero extra subprocess).
+- **Full `README.md` Rewrite**: Drift-free directory tree, complete rule/script/subagent/hook tables, built-in Antigravity command alignment, `.agents/harness.json` example, full env var reference, daily workflows, and npm-tarball-safe GitHub links.
+- **Built-in Antigravity Alignment**: `/discover` defers 1-by-1 interviews to built-in `/grill-me`; `/self-learn` defers permanent rules/skills to `/learn`; `/browsing` defers interactive visual checks to `/browser`.
+- Narrowed `.agents/rules/database-migrations.md` glob (`**/db/**` → `**/db/migrations/**`).
+- Removed unused duplicate `.agents/skills/browsing/resources/browser-test-template.mjs`.
+
+### Fixed
+
+- Fixed `bin/cli.mjs` `uninstall` leaving dangling AAC-owned hook entries in `.agents/hooks.json` (now removes only AAC entries, preserves custom hooks, deletes file if empty) and `.gitignore` duplicate `.scratch/` check.
+- Fixed subagent `skills:` relative path resolution (`skills/...` → `../skills/...`) in `architecture-planner.md` and `codebase-investigator.md` and updated `P1-6` test validation.
+- Fixed hook loader resolution order in `.agents/hooks.json` to prefer `workspacePaths/.agents/*.cjs` before `cwd` fallback (prevents CWD shadowing) and handled empty `Stop` stdin.
+- Fixed `.agents/policy-rules.cjs` and `audit-diff.mjs` exempting active configs (`package.json`, `hooks.json`, `harness.json`) from secret scans; added SendGrid, Slack/Discord webhook, Twilio SID, `xoxe-`, `xtest`, `test.todo`, and `expect(1).toBe(1)` rules; tightened Kotlin `TODO(` to avoid `// TODO(name):` false positives.
+- Fixed `.agents/git-guard.cjs` quote-aware segment splitting and closed `sh -lc`, `powershell`/`pwsh -Command`, `cmd /c`, `eval`, `xargs`, `branch -df`, `reset --merge`, `checkout -f`/`.`, `switch --discard-changes`, `stash clear`, and `:refs/tags/*` bypasses.
+- Fixed Windows argument quoting and metacharacter validation for `stop-quality.cjs` / `harness-config.cjs`.
+- Synced `SECURITY.md` (all 6 subagents + `6.7.0` hooks) and `docs/agents/antigravity-platform.md` (`serverUrl` canonical wording).
+
 ## [6.6.2] - 2026-12-25
 
 ### Added

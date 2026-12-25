@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "feature": "<feature-slug>",
+  "spec": ".agents/memory/specs/<feature-slug>.md",
+  "ddr": ".agents/memory/discovery/<feature-slug>.md",
+  "goal": "<one-sentence end-to-end outcome>",
+  "verificationCommand": "<exact runnable command from CONTEXT.md>",
+  "boardStatus": "READY",
+  "decisions": [
+    {
+      "id": "DEC-001",
+      "statement": "<verbatim settled choice from /grill-me or DDR>",
+      "rejected": "<option(s) explicitly rejected and why>",
+      "appliesTo": ["#01"],
+      "locked": true
+    }
+  ],
+  "tickets": [
+    {
+      "id": "#01",
+      "wave": "Wave 1",
+      "title": "<outcome-oriented title>",
+      "file": "tickets/01-<slug>.md",
+      "status": "ready",
+      "blockedBy": [],
+      "outOfScope": ["<file or behavior this ticket must NOT touch>"],
+      "doNotInvent": ["<assumption forbidden without ask_question>"],
+      "touchpoints": ["CREATE <exact/path>"],
+      "steps": [
+        { "text": "<Step 1: exact smallest verifiable change>", "done": false },
+        { "text": "<Step 2: public-seam tests covering happy, boundary, auth, failure>", "done": false },
+        { "text": "<Step 3: run verificationCommand, audit-diff.mjs, and /code-review>", "done": false }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN <trigger>, THE <system> SHALL <exact observable response>",
+          "decRefs": ["DEC-001"],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [],
+      "reviewVerdict": null,
+      "commitSha": null
+    }
+  ]
+}

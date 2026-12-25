@@ -5,7 +5,10 @@ const { redactText, appendAuditLog } = require('./policy-rules.cjs');
 const MAX_STDIN_BYTES = 4 * 1024 * 1024;
 const MAX_SPILL_BYTES = 512 * 1024;
 const MAX_SIGNAL_LINES = 50;
+const MAX_LINE_CHARS = 240;
+const EXPLORATION_PASSTHROUGH_MAX_BYTES = 16 * 1024;
 const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const EXPLORATION_CMD_RE = /^\s*(?:ls|dir|find|tree|wc|stat|git\s+(?:status|log|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--name-only))\b/i;
 const SIGNAL_LINE_RE = /(?:^|\b)(?:fail(?:ed|ure|ing)?|error|err\b|exception|traceback|panic|assert(?:ion)?|expected|received|warn(?:ing)?|fatal|denied|timed out|exit(?:\s+code)?\s+[1-9]\d*|not ok\b|---\s+FAIL|passes?|passed|skipped|ok\s+\S+)|\bat\s+\S+:\d+|\bFile\s+"|:\d+:\d+/i;
 
 function parseBoundedInt(raw, fallback, min, max) {
@@ -18,8 +21,16 @@ function resolveRoot(payload) {
   const roots = Array.isArray(payload?.workspacePaths)
     ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
     : [];
+  const cwd = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : '';
+  if (cwd) {
+    const matched = roots.find((r) => {
+      const rel = path.relative(r, cwd);
+      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+    });
+    if (matched) return matched;
+  }
   if (roots.length) return roots[0];
-  return typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : process.cwd();
+  return cwd || process.cwd();
 }
 
 function stripAnsiAndCr(text) {
@@ -30,6 +41,11 @@ function stripAnsiAndCr(text) {
     const parts = line.split('\r').filter((p) => p.length > 0);
     return parts.length ? parts[parts.length - 1] : '';
   }).join('\n');
+}
+
+function capLine(line) {
+  if (line.length <= MAX_LINE_CHARS) return line;
+  return `${line.slice(0, MAX_LINE_CHARS - 18)}... [+${line.length - (MAX_LINE_CHARS - 18)} chars]`;
 }
 
 function collapseRepeats(lines) {
@@ -92,21 +108,22 @@ function compressOutput(text) {
   const originalBytes = Buffer.byteLength(text, 'utf8');
 
   if (deduped.length <= 60) {
+    const capped = deduped.map(capLine);
     return {
-      text: deduped.join('\n'),
+      text: capped.join('\n'),
       originalLineCount,
       originalBytes,
-      compressedLineCount: deduped.length,
+      compressedLineCount: capped.length,
     };
   }
 
-  const head = deduped.slice(0, 12);
-  const tail = deduped.slice(-20);
+  const head = deduped.slice(0, 12).map(capLine);
+  const tail = deduped.slice(-20).map(capLine);
   const middle = deduped.slice(12, deduped.length - 20);
   const signals = [];
   for (const line of middle) {
     if (SIGNAL_LINE_RE.test(line)) {
-      signals.push(line.length > 240 ? `${line.slice(0, 237)}...` : line);
+      signals.push(capLine(line));
       if (signals.length >= MAX_SIGNAL_LINES) break;
     }
   }
@@ -125,6 +142,11 @@ function compressOutput(text) {
   };
 }
 
+function getCommandLine(payload) {
+  const args = payload?.toolCall?.args || payload?.tool_input || {};
+  return typeof args.CommandLine === 'string' ? args.CommandLine : '';
+}
+
 function processPostCommand(payload) {
   const startedAt = Date.now();
   if (!payload || typeof payload !== 'object') return {};
@@ -141,13 +163,15 @@ function processPostCommand(payload) {
   const rawBytes = Buffer.byteLength(rawResult, 'utf8');
   const rawLines = rawResult.split('\n').length;
   const isLarge = rawBytes > minBytes || rawLines > minLines;
+  const cmdLine = getCommandLine(payload);
+  const skipForExploration = rawBytes <= EXPLORATION_PASSTHROUGH_MAX_BYTES && EXPLORATION_CMD_RE.test(cmdLine);
   const rootDir = resolveRoot(payload);
 
-  if (!wasRedacted && !isLarge) {
+  if (!wasRedacted && (!isLarge || skipForExploration)) {
     return {};
   }
 
-  if (!isLarge || disableCompress) {
+  if (!isLarge || disableCompress || skipForExploration) {
     appendAuditLog(rootDir, {
       hook: 'post-command-output-filter',
       decision: 'redact',
@@ -162,9 +186,19 @@ function processPostCommand(payload) {
   const compressed = compressOutput(redacted);
   const header = `[AAC Output Filter: ${compressed.originalLineCount} lines / ${compressed.originalBytes} B -> ${compressed.compressedLineCount} lines${wasRedacted ? '; secrets <REDACTED>' : ''}${spilled ? '; full redacted log: .scratch/last-cmd.log' : ''}]`;
   const candidate = `${header}\n${compressed.text}`;
-  const overwriteResult = Buffer.byteLength(candidate, 'utf8') < Buffer.byteLength(redacted, 'utf8')
-    ? candidate
-    : (spilled ? `${header}\n${redacted}` : redacted);
+  const isSmaller = Buffer.byteLength(candidate, 'utf8') < Buffer.byteLength(redacted, 'utf8');
+
+  if (!isSmaller) {
+    if (!wasRedacted) return {};
+    appendAuditLog(rootDir, {
+      hook: 'post-command-output-filter',
+      decision: 'redact',
+      rule: 'secret-redacted',
+      durationMs: Date.now() - startedAt,
+      conversationId: payload.conversationId,
+    });
+    return { overwriteResult: redacted };
+  }
 
   appendAuditLog(rootDir, {
     hook: 'post-command-output-filter',
@@ -173,7 +207,7 @@ function processPostCommand(payload) {
     durationMs: Date.now() - startedAt,
     conversationId: payload.conversationId,
   });
-  return { overwriteResult };
+  return { overwriteResult: candidate };
 }
 
 if (require.main === module) {

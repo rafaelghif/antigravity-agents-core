@@ -11,7 +11,9 @@ const maxUntrackedFiles = 512;
 const exclusions = [
   '.scratch/handoff.md',
   '.scratch/last-gate.log',
+  '.scratch/last-cmd.log',
   '.scratch/hook-audit.jsonl',
+  '.scratch/hook-state.json',
   '.agents/memory/sprint/HANDOFF.md',
 ].map((file) => `:(top,exclude,literal)${file}`);
 

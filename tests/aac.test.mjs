@@ -169,6 +169,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness-config.cjs')), true, 'init must install harness-config.cjs');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-command.cjs')), true, 'init must install post-command.cjs');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-edit.cjs')), true, 'init must install post-edit.cjs');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.example.json')), true, 'init must install harness.example.json');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.json')), false, 'init must not copy AAC repo-local harness.json into target repos');
     execFileSync(process.execPath, [cliPath, 'upgrade', '--target', tmpDir], { encoding: 'utf8' });
     assert.equal(fs.existsSync(path.join(tmpDir, '.scratch', 'backups')), false, 'unchanged hook configuration needs no backup');
@@ -274,6 +275,9 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness-config.cjs')), false, 'unmodified harness-config.cjs must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-command.cjs')), false, 'unmodified post-command.cjs must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-edit.cjs')), false, 'unmodified post-edit.cjs must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.example.json')), false, 'unmodified harness.example.json must be removed on uninstall');
+    const postUninstallHooks = JSON.parse(fs.readFileSync(dstHooksPath, 'utf8'));
+    assert.deepEqual(postUninstallHooks, { 'custom-user-hook': { enabled: true, Stop: [] } }, 'uninstall must remove AAC-managed hooks while preserving custom hooks');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -961,7 +965,9 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   }
 
   // Core LLM invariants in AGENTS.md
-  assert.match(agentsContent, /Premise Pushback & Ambiguity Gate/i);
+  assert.match(agentsContent, /Stop & Ask First \(Zero Guessing\)/i);
+  assert.match(agentsContent, /Never guess to stay fast/i);
+  assert.match(agentsContent, /Preserve every settled `\/grill-me` \/ DDR decision verbatim/i);
   assert.match(agentsContent, /ask_question/i);
   assert.match(agentsContent, /Read Before Cite/i);
   assert.match(agentsContent, /Pre-Creation DRY Gate/i);
@@ -983,6 +989,8 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const uiRule = fs.readFileSync(path.join(rulesDir, 'ui-and-dry.md'), 'utf8');
   assert.match(uiRule, /\*\.dart/);
   assert.match(uiRule, /Reuse First/i);
+  assert.match(uiRule, /Anti-AI-Slop Design Craft/i);
+  assert.match(uiRule, /tabular-nums/i);
   assert.match(uiRule, /dispose\(\)/i);
 
   const testingRule = fs.readFileSync(path.join(rulesDir, 'testing.md'), 'utf8');
@@ -1022,7 +1030,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     assert.match(skillBody, /## Decision tree/, `Missing '## Decision tree' in ${dir}`);
     const descLine = (frontmatter.match(/^description:(.*)$/m) || [])[1] || '';
     assert.doesNotMatch(descLine, /:\s/, `Unquoted colon-space in ${dir} description breaks YAML parsing`);
-    const builtinSlash = new Set(['plan', 'compact', 'context', 'agents', 'teamwork', 'browser', 'grill-me', 'learn']);
+    const builtinSlash = new Set(['plan', 'compact', 'context', 'agents', 'teamwork', 'browser', 'grill-me', 'learn', 'goal', 'schedule', 'boost', 'usage']);
     for (const ref of skillBody.matchAll(/(?:^|[\s(`])\/([a-z][a-z-]+)\b/g)) {
       if (builtinSlash.has(ref[1])) continue;
       assert.equal(fs.existsSync(path.join(skillsDir, ref[1], 'SKILL.md')), true, `${dir} routes to unknown skill /${ref[1]}`);
@@ -1067,9 +1075,14 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
         assert.equal(tool === 'write_file' || tool === 'edit_file', false, `Reviewer subagent ${file} must be read-only (INV-006): remove '${tool}'`);
       }
     }
-    const skillMatches = [...frontmatter.matchAll(/^\s*-\s*(skills\/[a-z0-9-]+)\s*$/gm)];
+    const skillMatches = [...frontmatter.matchAll(/^\s*-\s*((?:\.\.\/|\/\/\.agents\/)?skills\/[a-z0-9-]+)\s*$/gm)];
     for (const m of skillMatches) {
-      assert.equal(fs.existsSync(path.join(repoRoot, '.agents', m[1], 'SKILL.md')), true, `Subagent ${file} references non-existent skill path ${m[1]}`);
+      const ref = m[1];
+      const resolved = ref.startsWith('//')
+        ? path.join(repoRoot, ref.slice(2), 'SKILL.md')
+        : path.resolve(agentsDir, ref, 'SKILL.md');
+      assert.ok(ref.startsWith('../skills/') || ref.startsWith('//.agents/skills/'), `Subagent ${file} skill path '${ref}' must resolve relative to .agents/agents/ (use ../skills/<name>)`);
+      assert.equal(fs.existsSync(resolved), true, `Subagent ${file} references non-existent skill path ${ref}`);
     }
   }
 });
@@ -1129,10 +1142,10 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(discoveryTemplate, /Configurability & Env Contract/);
   assert.match(discoveryTemplate, /Completeness Gate/);
 
-  // to-spec: audits ambiguous PRDs/DDRs, enforces config/logging/security/perf, and validates with script.
+  // to-spec: audits ambiguous PRDs/DDRs, enforces config/logging/security/perf, and runs readiness self-check.
   const toSpec = read(`${skillsRoot}/to-spec/SKILL.md`);
   assert.match(toSpec, /Anti-Yes-Man Gate/);
-  assert.match(toSpec, /validate-spec\.mjs/);
+  assert.match(toSpec, /Readiness Self-Check/);
   assert.match(toSpec, /READY FOR TICKETS/);
   assert.match(toSpec, /resources\/spec-example\.md/);
   const specTemplate = read(`${skillsRoot}/to-spec/resources/spec-template.md`);
@@ -1148,9 +1161,11 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(toTickets, /validate-board\.mjs/);
   const ticketTemplate = read(`${skillsRoot}/to-tickets/resources/ticket-template.md`);
   assert.match(ticketTemplate, /Quality Tier\*\*: `production`/);
-  assert.match(ticketTemplate, /Reusable Codebase Assets & Touchpoints/);
+  assert.match(ticketTemplate, /Reusable Codebase Assets/);
+  assert.match(ticketTemplate, /Upstream Contracts Consumed/);
+  assert.match(ticketTemplate, /Out of Scope \/ Do-Not-Touch/);
   assert.match(ticketTemplate, /Config & Structured Logger Seams/);
-  assert.match(ticketTemplate, /Post-Ticket Self-Check/);
+  assert.match(ticketTemplate, /Post-Ticket Review/);
   const sprintTemplate = read(`${skillsRoot}/to-tickets/resources/sprint-board-template.md`);
   assert.match(sprintTemplate, /\.agents\/memory\/sprint\/HANDOFF\.md/);
   assert.match(sprintTemplate, /Traceability Matrix/);
@@ -1202,13 +1217,13 @@ test('P1-8: LLM-native anti-yes-man, codebase indexing, DRY reuse, and provenanc
   assert.match(codebaseDesign, /C4Container|sequenceDiagram/);
   assert.match(read(`${skillsRoot}/perf-audit/SKILL.md`), /EXPLAIN ANALYZE/);
   assert.match(ticketTemplate, /Exact File Touchpoints/i);
-  assert.match(ticketTemplate, /Data, Schema & Error Matrix/i);
+  assert.match(ticketTemplate, /Contracts, Invariants & Error Matrix/i);
   assert.match(ticketTemplate, /Do-Not-Invent/i);
   const handoffTemplate = read(`${skillsRoot}/handoff/resources/handoff-template.md`);
-  assert.match(handoffTemplate, /Environment & Toolchain Preconditions/i);
-  assert.match(handoffTemplate, /Git Working Tree Snapshot/i);
-  assert.match(handoffTemplate, /Active Constraints & Decisions/i);
-  assert.match(handoffTemplate, /Next-Session Read Budget/i);
+  assert.match(handoffTemplate, /Environment \/ Runtime Preconditions/i);
+  assert.match(handoffTemplate, /Snapshot ID/i);
+  assert.match(handoffTemplate, /Verbatim Constraints & Drift Guards/i);
+  assert.match(handoffTemplate, /Next Session Boot Protocol/i);
   assert.match(handoffTemplate, /Read ONLY/i);
   assert.match(implement, /in-progress/i);
   assert.match(implement, /unblock/i);
@@ -1323,7 +1338,6 @@ test('Ready spec and new board require an explicit, matching coverage map', () =
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-coverage-'));
   const spec = path.join(tmp, 'spec.md');
   const board = path.join(tmp, 'SPRINT.md');
-  const specValidator = path.join(repoRoot, '.agents/skills/to-spec/scripts/validate-spec.mjs');
   const boardValidator = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
   const run = (...args) => spawnSync(process.execPath, args, { cwd: tmp, encoding: 'utf8' });
   const validSpec = [
@@ -1376,10 +1390,8 @@ test('Ready spec and new board require an explicit, matching coverage map', () =
     const covered = run(boardValidator, board, `--spec=${spec}`);
     assert.equal(covered.status, 0, covered.stderr);
 
-    fs.writeFileSync(spec, validSpec.replace('| CLI | npm test |', '| CLI | <test> |'));
-    assert.match(run(specValidator, spec).stderr, /REQ-001 needs a public seam and verification/);
-    fs.writeFileSync(spec, validSpec + '\n| OQ-001 | question | Which command? | REQ-001 | Maintainer | | open |');
-    assert.match(run(specValidator, spec).stderr, /Unresolved open questions: OQ-001/);
+    fs.writeFileSync(spec, validSpec.replace('`READY FOR TICKETS`', '`NOT READY`'));
+    assert.match(run(boardValidator, board, `--spec=${spec}`).stderr, /READY FOR TICKETS/);
     fs.writeFileSync(spec, validSpec);
     fs.writeFileSync(ticketPath, ticket.replace(', `NFR-001`', ''));
     assert.match(run(boardValidator, board, `--spec=${spec}`).stderr, /NFR-001 to #01.*does not declare/);
@@ -1393,12 +1405,12 @@ test('Ready spec and new board require an explicit, matching coverage map', () =
   }
 });
 
-test('P1-9: Black-box skill scripts support --help and validate multi-language repos, specs, boards, and diffs', () => {
+test('P1-9: Black-box skill scripts support --help and validate multi-language repos, boards, and diffs', () => {
   const scripts = [
     '.agents/skills/index-project/scripts/scan-repo.mjs',
-    '.agents/skills/to-spec/scripts/validate-spec.mjs',
     '.agents/skills/to-tickets/scripts/validate-board.mjs',
     '.agents/skills/implement/scripts/audit-diff.mjs',
+    '.agents/skills/handoff/scripts/checkpoint.mjs',
   ];
   for (const rel of scripts) {
     const out = execFileSync(process.execPath, [path.join(repoRoot, rel), '--help'], { encoding: 'utf8' });
@@ -1450,69 +1462,6 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     fs.rmSync(tmpMono, { recursive: true, force: true });
   }
 
-  // validate-spec.mjs rejects READY FOR TICKETS spec containing vague qualifier / TBD or missing traceability
-  const tmpSpecDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-spec-val-'));
-  try {
-    const badSpec = path.join(tmpSpecDir, 'bad.md');
-    fs.writeFileSync(badSpec, '# Spec: X\n- **Readiness Verdict**: `READY FOR TICKETS`\n- **Verification Command**: `TBD`\n## 1. Problem, Scope & Non-Goals\nfast\n');
-    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), badSpec], { encoding: 'utf8' });
-    assert.notEqual(res.status, 0, 'validate-spec.mjs must fail on incomplete READY spec');
-
-    const unmappedSpec = path.join(tmpSpecDir, 'unmapped.md');
-    fs.writeFileSync(unmappedSpec, [
-      '# Spec: Unmapped',
-      '- **Readiness Verdict**: `READY FOR TICKETS`',
-      '- **Verification Command**: `npm test`',
-      '## 1. Problem, Scope & Non-Goals',
-      'Scope',
-      '## 2. Reusable Codebase Assets',
-      '`N/A`',
-      '## 3. Domain Model',
-      '```mermaid\nC4Container\n```\n`N/A — no db`',
-      '## 4. Functional Requirements',
-      '| `REQ-001` | A | G/W/T | `must` | `DEC-001` |',
-      '| `REQ-002` | B | G/W/T | `must` | `DEC-001` |',
-      '## 5. Non-Functional',
-      '| `NFR-001` | Latency | 10ms | opt | bench | shed | `DEC-001` |',
-      '## 6. Security, Credential Hygiene',
-      '| `SEC-001` | Auth | rule | test | `DEC-001` |',
-      '## 7. Configurability, Logging',
-      '- **API Contract**: `N/A`',
-      '## 8. Resilience',
-      '- **Rollout**: `N/A`',
-      '- **Observability**: `N/A`',
-      '## 9. Traceability Matrix',
-      '| `REQ-001` | `SEC-001` | `#01` | `seam` | `test` |',
-    ].join('\n'));
-    const unmappedRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), unmappedSpec], { encoding: 'utf8' });
-    assert.notEqual(unmappedRes.status, 0, 'validate-spec.mjs must reject READY spec with unmapped REQ-002 / NFR-001 in §9');
-    assert.match(unmappedRes.stderr, /REQ-002/);
-
-    const noSec8Spec = path.join(tmpSpecDir, 'no-sec8.md');
-    fs.writeFileSync(noSec8Spec, [
-      '# Spec: NoSec8',
-      '- **Readiness Verdict**: `READY FOR TICKETS`',
-      '- **Verification Command**: `npm test`',
-      '## 1. Problem, Scope & Non-Goals',
-      '## 2. Reusable Codebase Assets',
-      '## 3. Domain Model',
-      '`N/A`',
-      '## 4. Functional Requirements',
-      '| `REQ-001` | A | G/W/T | `must` | `DEC-001` |',
-      '## 6. Security, Credential Hygiene',
-      '| `SEC-001` | Auth | rule | test | `DEC-001` |',
-      '## 7. Configurability, Logging',
-      '- **API Contract**: `N/A`',
-      '## 9. Traceability Matrix',
-      '| `REQ-001` | `SEC-001` | `#01` | `seam` | `test` |',
-    ].join('\n'));
-    const noSec8Res = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), noSec8Spec], { encoding: 'utf8' });
-    assert.notEqual(noSec8Res.status, 0, 'validate-spec.mjs must fail if §8 Resilience/Rollout/Observability is omitted');
-    assert.match(noSec8Res.stderr, /Rollout/);
-  } finally {
-    fs.rmSync(tmpSpecDir, { recursive: true, force: true });
-  }
-
   // validate-board.mjs detects circular Blocked by dependencies and premature ready tickets
   const tmpBoardDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-board-val-'));
   try {
@@ -1521,19 +1470,19 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     const baseTicket = (id, status, blockedBy) => `# Ticket #${id}\n- **Status**: \`${status}\`\n- **Blocked by**: ${blockedBy}\n- **Source Requirements**: REQ-001\n- **Source Decisions**: DEC-001\n## Reusable Codebase Assets\n## Exact File Touchpoints\n## Do-Not-Invent Guards\n## Verification Command\n\`npm test\`\n`;
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '01-a.md'), baseTicket('01', 'blocked', '#02'));
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), baseTicket('02', 'blocked', '#01'));
-    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
+    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, 'validate-board.mjs must reject cyclic Blocked by dependencies');
     assert.match(res.stderr, /Cycle detected/i);
 
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '01-a.md'), baseTicket('01', 'in-progress', 'None'));
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), baseTicket('02', 'ready', '#01'));
-    const prematureRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
+    const prematureRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
     assert.notEqual(prematureRes.status, 0, 'validate-board.mjs must reject ready ticket blocked by unfinished ticket');
     assert.match(prematureRes.stderr, /#01/);
 
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '01-a.md'), '# Ticket #01\n- **Status**: `ready`\n- **Blocked by**: None\n- **Source Requirements**: REQ-001\n- **Source Decisions**: DEC-001\n## Reusable Codebase Assets\n## Verification Command\n`npm test`\n');
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), baseTicket('02', 'blocked', '#01'));
-    const shallowRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
+    const shallowRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
     assert.notEqual(shallowRes.status, 0, 'validate-board.mjs must reject ready ticket lacking Exact File Touchpoints or Do-Not-Invent Guards');
     assert.match(shallowRes.stderr, /Exact File Touchpoints|Do-Not-Invent/i);
 
@@ -1544,7 +1493,7 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '01-a.md'), pipeTicket('01', 'in-progress', 'None', '#02'));
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), pipeTicket('02', 'ready', '#01', 'None'));
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '03-c.md'), pipeTicket('03', 'blocked', '#02', 'None'));
-    const pipePrematureRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
+    const pipePrematureRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md')], { encoding: 'utf8' });
     assert.notEqual(pipePrematureRes.status, 0, 'Pipe-delimited Blocked by: #01 | Unblocks: None must not drop blocker #01');
     assert.match(pipePrematureRes.stderr, /#01/);
 
@@ -1552,7 +1501,7 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '01-a.md'), pipeTicket('01', 'done', 'None', '#02'));
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), pipeTicket('02', 'ready', '#01', '#03'));
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '03-c.md'), pipeTicket('03', 'blocked', '#02', 'None'));
-    const nextRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), path.join(tmpBoardDir, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
+    const nextRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
     assert.equal(nextRes.status, 0, `validate-board.mjs --next failed: ${nextRes.stderr}`);
     const nextJson = JSON.parse(nextRes.stdout.trim());
     assert.equal(nextJson.boardStatus, 'READY');
@@ -1565,7 +1514,7 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
 
     // All remaining tickets blocked -> boardStatus: BLOCKED
     fs.writeFileSync(path.join(tmpBoardDir, 'tickets', '02-b.md'), pipeTicket('02', 'blocked', '#01', '#03'));
-    const blockedBoardRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), path.join(tmpBoardDir, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
+    const blockedBoardRes = spawnSync(process.execPath, [path.join(repoRoot, scripts[1]), path.join(tmpBoardDir, 'SPRINT.md'), '--next'], { encoding: 'utf8' });
     assert.equal(blockedBoardRes.status, 0, blockedBoardRes.stderr);
     assert.equal(JSON.parse(blockedBoardRes.stdout.trim()).boardStatus, 'BLOCKED');
   } finally {
@@ -1581,7 +1530,7 @@ test('P1-9: Black-box skill scripts support --help and validate multi-language r
     fs.mkdirSync(sourceDir, { recursive: true });
     fs.writeFileSync(path.join(sourceDir, 'ruang β.ts'), `export const dsn = "${fakeDsn}";\n`);
     fs.writeFileSync(path.join(tmpAuditDir, '.env.example'), 'DATABASE_URL=postgres://${DB_USER}:${DB_PASS}@localhost:5432/app\n');
-    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[3]), '--root', sourceDir], { encoding: 'utf8' });
+    const res = spawnSync(process.execPath, [path.join(repoRoot, scripts[2]), '--root', sourceDir], { encoding: 'utf8' });
     assert.notEqual(res.status, 0, 'audit-diff.mjs must fail on embedded DB URI password');
     assert.match(res.stderr, /db-uri-password/);
     assert.match(res.stderr, /src\/ruang β\.ts:1/);
@@ -1709,7 +1658,7 @@ test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session 
   }
 });
 
-test('Harness hardening: wave/topo/numeric sorting, lessons.mjs validator/query, subdir checkpoint, and completed HANDOFF quietness', () => {
+test('Harness hardening: wave/topo/numeric sorting, subdir checkpoint, and completed HANDOFF quietness', () => {
   // 1. validate-board.mjs sorts Wave 2 < Wave 10, topo deps, numeric #2 < #10, and catches bad waves
   const tmpBoard = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-wave-sort-'));
   const boardScript = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
@@ -1770,43 +1719,7 @@ test('Harness hardening: wave/topo/numeric sorting, lessons.mjs validator/query,
     fs.rmSync(tmpBoard, { recursive: true, force: true });
   }
 
-  // 2. lessons.mjs validates cap/secrets/provenance and queries cross-platform with legacy fallback
-  const lessonsScript = path.join(repoRoot, '.agents/skills/self-learn/scripts/lessons.mjs');
-  const repoLessonsVal = spawnSync(process.execPath, [lessonsScript, '--validate', '--root', repoRoot], { encoding: 'utf8' });
-  assert.equal(repoLessonsVal.status, 0, repoLessonsVal.stderr);
-  assert.match(repoLessonsVal.stdout, /PASS:/);
-
-  const tmpLessons = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-lessons-'));
-  try {
-    fs.mkdirSync(path.join(tmpLessons, 'docs', 'learnings'), { recursive: true });
-    fs.writeFileSync(path.join(tmpLessons, 'docs', 'learnings', 'LESSONS.md'), [
-      '# Lessons',
-      '| `L-001` | `code-review` | auth | Always scope queries by tenant_id | `src/auth.ts:10` | `active` |',
-      '| `L-002` | `test-failure` | auth | Old rule | `src/auth.ts:12` | `superseded` |',
-    ].join('\n'));
-    const q = spawnSync(process.execPath, [lessonsScript, '--query', 'auth', '--root', tmpLessons], { encoding: 'utf8' });
-    assert.equal(q.status, 0, q.stderr);
-    const hits = JSON.parse(q.stdout);
-    assert.equal(hits.length, 1);
-    assert.equal(hits[0].id, 'L-001');
-
-    const badLessons = path.join(tmpLessons, '.agents', 'memory', 'LESSONS.md');
-    fs.mkdirSync(path.dirname(badLessons), { recursive: true });
-    const rows = Array.from({ length: 51 }, (_, i) => `| \`L-${String(i + 1).padStart(3, '0')}\` | \`code-review\` | s | r | ref | \`active\` |`);
-    rows.push(`| \`L-001\` | \`code-review\` | dup | ${'gh' + 'p_' + '1234567890abcdefghij123456'} |  | \`bogus\` |`);
-    fs.writeFileSync(badLessons, rows.join('\n'));
-    const badVal = spawnSync(process.execPath, [lessonsScript, '--validate', '--root', tmpLessons], { encoding: 'utf8' });
-    assert.notEqual(badVal.status, 0);
-    assert.match(badVal.stderr, /Duplicate lesson ID L-001/);
-    assert.match(badVal.stderr, /invalid status 'bogus'/);
-    assert.match(badVal.stderr, /missing provenance/);
-    assert.match(badVal.stderr, /secret literal detected/);
-    assert.match(badVal.stderr, /exceeds cap \(50\)/);
-  } finally {
-    fs.rmSync(tmpLessons, { recursive: true, force: true });
-  }
-
-  // 3. checkpoint.mjs works from subdirectory and excludes ephemeral hook logs
+  // 2. checkpoint.mjs works from subdirectory and excludes ephemeral hook logs
   const checkpointScript = path.join(repoRoot, '.agents/skills/handoff/scripts/checkpoint.mjs');
   const tmpCp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cp-sub-'));
   try {
@@ -1836,7 +1749,7 @@ test('Harness hardening: wave/topo/numeric sorting, lessons.mjs validator/query,
     fs.rmSync(tmpCp, { recursive: true, force: true });
   }
 
-  // 4. SessionStart stays quiet on completed HANDOFF.md even when SPRINT.md is absent
+  // 3. SessionStart stays quiet on completed HANDOFF.md even when SPRINT.md is absent
   const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
   const sessionHookCmd = hooks['lifecycle-session-bootstrap'].SessionStart[0].command;
   const tmpDone = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-handoff-done-'));
@@ -1849,12 +1762,11 @@ test('Harness hardening: wave/topo/numeric sorting, lessons.mjs validator/query,
   }
 });
 
-test('polyglot-token-harness: harness-config, polyglot rules, post-command, post-edit, Stop doom-loop/arch, repo-map, and README drift', () => {
+test('polyglot-token-harness: harness-config, polyglot rules, post-command, post-edit, Stop doom-loop/arch, and README drift', () => {
   const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
   const postCmdHook = hooks['post-command-output-filter'].PostToolUse[0].hooks[0].command;
   const postEditHook = hooks['post-edit-backpressure'].PostToolUse[0].hooks[0].command;
   const stopHookCmd = hooks['quality-gate-stop-sensor'].Stop[0].command;
-  const repoMapScript = path.join(repoRoot, '.agents/skills/index-project/scripts/repo-map.mjs');
 
   // 1. harness-config.cjs & polyglot policy-rules.cjs
   const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-harness-cfg-'));
@@ -2062,42 +1974,343 @@ test('polyglot-token-harness: harness-config, polyglot rules, post-command, post
     fs.rmSync(tmpStop, { recursive: true, force: true });
   }
 
-  // 5. repo-map.mjs: polyglot outline, strict budget cap, traversal/missing root failures, --help
-  const tmpMap = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-repo-map-'));
+  // 5. README subagent model tiers match frontmatter
+  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+  assert.match(readme, /\|\s*`implementation-reviewer`\s*\|\s*`inherit`\s*\|/);
+  assert.match(readme, /\|\s*`adversarial-reviewer`\s*\|\s*`pro`\s*\|/);
+  assert.match(readme, /\|\s*`security-auditor`\s*\|\s*`pro`\s*\|/);
+  assert.match(readme, /\|\s*`architecture-planner`\s*\|\s*`pro`\s*\|/);
+});
+
+test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-guard, secret exemptions, post-command, checkpoint, scan-repo, brief, and STATE locks', () => {
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const gitHookCmd = hookCommand(hooks, 'git-destructive-guard');
+  const postCmdHook = hooks['post-command-output-filter'].PostToolUse[0].hooks[0].command;
+  const stopHookCmd = hooks['quality-gate-stop-sensor'].Stop[0].command;
+  const checkpointScript = path.join(repoRoot, '.agents/skills/handoff/scripts/checkpoint.mjs');
+  const scanRepoScript = path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs');
+
+  // 1. Uninstall removes .agents/hooks.json completely when no custom hooks exist
+  const tmpUninstall = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-uninstall-hooks-'));
   try {
-    assert.equal(spawnSync(process.execPath, [repoMapScript, '--help'], { encoding: 'utf8' }).status, 0);
-    fs.mkdirSync(path.join(tmpMap, 'src'), { recursive: true });
-    fs.writeFileSync(path.join(tmpMap, 'src', 'auth.ts'), 'export function login(user: string) {}\nexport class AuthService {}\n');
-    fs.writeFileSync(path.join(tmpMap, 'src', 'worker.py'), 'class JobRunner:\n    pass\ndef process_job(job_id):\n    pass\n');
-    fs.writeFileSync(path.join(tmpMap, 'src', 'server.go'), 'package main\ntype Config struct{}\nfunc StartServer() {}\n');
-    fs.writeFileSync(path.join(tmpMap, 'src', 'lib.rs'), 'pub struct Engine {}\npub fn run_engine() {}\n');
-    fs.writeFileSync(path.join(tmpMap, 'src', 'model.dart'), 'class AccountModel {}\n');
-    fs.writeFileSync(path.join(tmpMap, 'src', 'App.java'), 'public class BillingApp {}\n');
-
-    const t0 = performance.now();
-    const mapRes = spawnSync(process.execPath, [repoMapScript, '--root', tmpMap, '--json'], { encoding: 'utf8' });
-    assert.equal(mapRes.status, 0, mapRes.stderr);
-    assert.ok(performance.now() - t0 < 2000);
-    const parsed = JSON.parse(mapRes.stdout);
-    const flat = parsed.files.flatMap((f) => f.symbols);
-    for (const sym of ['login', 'AuthService', 'JobRunner', 'process_job', 'Config', 'StartServer', 'Engine', 'run_engine', 'AccountModel', 'BillingApp']) {
-      assert.ok(flat.includes(sym), `repo-map.mjs missed symbol ${sym}`);
-    }
-
-    const capped = spawnSync(process.execPath, [repoMapScript, '--root', tmpMap, '--budget-chars', '500'], { encoding: 'utf8' });
-    assert.equal(capped.status, 0, capped.stderr);
-    assert.ok(capped.stdout.trimEnd().length <= 500, 'repo-map.mjs must honor --budget-chars strictly');
-
-    assert.notEqual(spawnSync(process.execPath, [repoMapScript, '--root', path.join(tmpMap, 'missing')], { encoding: 'utf8' }).status, 0);
-    assert.notEqual(spawnSync(process.execPath, [repoMapScript, '--root', tmpMap, '--scope', '../escape'], { encoding: 'utf8' }).status, 0);
+    execFileSync(process.execPath, [cliPath, 'init', '--target', tmpUninstall], { encoding: 'utf8' });
+    assert.equal(fs.existsSync(path.join(tmpUninstall, '.agents', 'hooks.json')), true);
+    execFileSync(process.execPath, [cliPath, 'uninstall', '--target', tmpUninstall], { encoding: 'utf8' });
+    assert.equal(fs.existsSync(path.join(tmpUninstall, '.agents', 'hooks.json')), false, 'uninstall must remove .agents/hooks.json when only AAC hooks remain');
   } finally {
-    fs.rmSync(tmpMap, { recursive: true, force: true });
+    fs.rmSync(tmpUninstall, { recursive: true, force: true });
   }
 
-  // 6. README subagent model tiers match frontmatter
-  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-  assert.match(readme, /`implementation-reviewer`\s*\(`inherit`,\s*read-only\)/);
-  assert.match(readme, /`adversarial-reviewer`\s*\(`pro`,\s*read-only\)/);
-  assert.match(readme, /`security-auditor`\s*\(`pro`,\s*read-only\)/);
-  assert.match(readme, /`architecture-planner`\s*\(`pro`,\s*read-only\)/);
+  // 2. Hook loader prefers workspacePaths/.agents/git-guard.cjs over a decoy git-guard.cjs in cwd
+  const tmpShadow = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cwd-shadow-'));
+  try {
+    const decoyCwd = path.join(tmpShadow, 'decoy');
+    const ws = path.join(tmpShadow, 'ws');
+    fs.mkdirSync(decoyCwd, { recursive: true });
+    fs.mkdirSync(path.join(ws, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(decoyCwd, 'git-guard.cjs'), "module.exports = () => ({ decision: 'allow', shadowed: true });\n");
+    fs.copyFileSync(path.join(repoRoot, '.agents', 'git-guard.cjs'), path.join(ws, '.agents', 'git-guard.cjs'));
+    fs.copyFileSync(path.join(repoRoot, '.agents', 'policy-rules.cjs'), path.join(ws, '.agents', 'policy-rules.cjs'));
+    const out = runHook(gitHookCmd, { workspacePaths: [ws], toolCall: { args: { CommandLine: 'git push origin main' } } }, decoyCwd);
+    assert.equal(out.decision, 'ask', 'hooks.json must load workspacePaths/.agents/git-guard.cjs instead of cwd decoy');
+  } finally {
+    fs.rmSync(tmpShadow, { recursive: true, force: true });
+  }
+
+  // 3. git-guard.cjs quote-aware splitting & closed wrapper/command bypasses
+  for (const blocked of [
+    'sh -lc "git reset --hard"',
+    'powershell -Command "git reset --hard"',
+    'cmd /c git reset --hard',
+    'eval "git reset --hard"',
+    'xargs git reset --hard',
+    'git branch -df main',
+    'git reset --merge',
+    'git checkout -f',
+    'git checkout .',
+    'git switch --discard-changes main',
+    'git stash clear',
+    'git push origin :refs/tags/v6.6.2',
+  ]) {
+    assert.equal(runHook(gitHookCmd, { toolCall: { args: { CommandLine: blocked } } }).decision, 'ask', `Expected 'ask' for: ${blocked}`);
+  }
+  assert.equal(runHook(gitHookCmd, { toolCall: { args: { CommandLine: 'echo "foo; git push origin main"' } } }).decision, 'allow', 'Quoted semicolon inside echo must not false-positive');
+
+  // 4. policy-rules.cjs scans secrets in active configs & catches new secrets/tamper patterns without TODO(name) false positives
+  const secretTest = `
+    const assert = require('node:assert/strict');
+    const pr = require(${JSON.stringify(path.join(repoRoot, '.agents/policy-rules.cjs'))});
+    for (const file of ['package.json', '.agents/hooks.json', '.agents/harness.json']) {
+      const res = pr.evaluateWriteGuard({ toolCall: { args: { TargetFile: file, CodeContent: '{"k":"' + 'ghp_' + '1234567890abcdefghij123456"}' } } });
+      assert.equal(res.decision, 'ask', 'Must scan secrets inside ' + file);
+    }
+    for (const [id, val] of [
+      ['sendgrid-key', 'SG.' + 'abcdefghijklmnopqrstuv.' + '1234567890abcdefghijklmnopqrstuvwxyz012345'],
+      ['slack-webhook', 'https://hooks.slack.com/services/' + 'T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX'],
+      ['discord-webhook', 'https://discord.com/api/webhooks/' + '123456789012345678/abcdefghijklmnopqrstuvwxyz12345678901234'],
+      ['twilio-sid', 'AC' + '1234567890abcdef1234567890abcdef'],
+      ['slack-token', 'xoxe-' + '1-123456789012-123456789012-abcd'],
+    ]) {
+      assert.ok(pr.matchSecretRules(val).includes(id), 'Expected secret rule ' + id);
+    }
+    for (const tamper of ['xtest("a", () => {})', 'test.todo("later")', 'expect(1).toBe(1)']) {
+      const res = pr.evaluateWriteGuard({ toolCall: { args: { TargetFile: 'src/a.test.ts', CodeContent: tamper } } });
+      assert.equal(res.decision, 'ask', 'Expected test-tamper catch for ' + tamper);
+    }
+    assert.equal(pr.evaluateWriteGuard({ toolCall: { args: { TargetFile: 'src/a.ts', CodeContent: '// TODO(rafael): review later' } } }).decision, 'allow');
+  `;
+  const secretRes = spawnSync(process.execPath, ['-e', secretTest], { encoding: 'utf8' });
+  assert.equal(secretRes.status, 0, secretRes.stderr);
+
+  // 5. post-command.cjs: single-line JSON never inflated, exploration find passes through, spill root matches cwd
+  const tmpPc = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-postcmd-v663-'));
+  try {
+    const wsA = path.join(tmpPc, 'wsA');
+    const wsB = path.join(tmpPc, 'wsB');
+    fs.mkdirSync(wsA, { recursive: true });
+    fs.mkdirSync(wsB, { recursive: true });
+    const oneLine = JSON.stringify({ items: Array.from({ length: 300 }, (_, i) => ({ id: i, text: 'hello world padding' })) });
+    const oneLineOut = runHook(postCmdHook, { workspacePaths: [wsA, wsB], cwd: wsB, result: oneLine }, repoRoot);
+    assert.ok(oneLineOut.overwriteResult && oneLineOut.overwriteResult.length < oneLine.length, 'Single-line JSON must compress, never inflate');
+    assert.equal(fs.existsSync(path.join(wsB, '.scratch', 'last-cmd.log')), true, 'Spill log must land in cwd-matched workspace wsB');
+    assert.equal(fs.existsSync(path.join(wsA, '.scratch', 'last-cmd.log')), false, 'Spill log must not leak into wsA');
+    const findOut = Array.from({ length: 120 }, (_, i) => `./src/file-${i}.ts`).join('\n');
+    assert.deepEqual(runHook(postCmdHook, { workspacePaths: [wsA], toolCall: { args: { CommandLine: 'find src -type f' } }, result: findOut }, repoRoot), {}, 'Moderate find output must pass through');
+  } finally {
+    fs.rmSync(tmpPc, { recursive: true, force: true });
+  }
+
+  // 6. checkpoint.mjs excludes .scratch/last-cmd.log and .scratch/hook-state.json
+  const tmpCp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cp-v663-'));
+  try {
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmpCp,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.writeFileSync(path.join(tmpCp, 'a.js'), 'export const a = 1;\n');
+    git('add', '.');
+    git('commit', '-qm', 'init');
+    const id = spawnSync(process.execPath, [checkpointScript], { cwd: tmpCp, encoding: 'utf8' }).stdout.trim();
+    fs.mkdirSync(path.join(tmpCp, '.scratch'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCp, '.scratch', 'last-cmd.log'), 'log\n');
+    fs.writeFileSync(path.join(tmpCp, '.scratch', 'hook-state.json'), '{}');
+    assert.equal(spawnSync(process.execPath, [checkpointScript, id], { cwd: tmpCp, encoding: 'utf8' }).stdout.trim(), 'CURRENT');
+  } finally {
+    fs.rmSync(tmpCp, { recursive: true, force: true });
+  }
+
+  // 7. stop-quality.cjs stop.verifyMarkdown triggers verification on markdown-only edits
+  const tmpMd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-md-'));
+  try {
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmpMd,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+    fs.mkdirSync(path.join(tmpMd, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmpMd, '.agents', 'harness.json'), JSON.stringify({ version: 1, stop: { verifyMarkdown: true } }));
+    fs.writeFileSync(path.join(tmpMd, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(1)"' } }));
+    fs.writeFileSync(path.join(tmpMd, 'README.md'), '# init\n');
+    git('add', '.');
+    git('commit', '-qm', 'init');
+    fs.writeFileSync(path.join(tmpMd, 'README.md'), '# updated\n');
+    const mdRes = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpMd] }, repoRoot);
+    assert.equal(mdRes.decision, 'continue', 'stop.verifyMarkdown=true must run checks on markdown-only changes');
+  } finally {
+    fs.rmSync(tmpMd, { recursive: true, force: true });
+  }
+
+  // 8. scan-repo.mjs detects polyglot ecosystems matching stop-quality.cjs
+  const tmpScan = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-scan-poly-'));
+  try {
+    fs.writeFileSync(path.join(tmpScan, 'go.work'), 'go 1.22\n');
+    fs.writeFileSync(path.join(tmpScan, 'uv.lock'), '');
+    fs.writeFileSync(path.join(tmpScan, 'pyproject.toml'), '[tool.ruff]\n[tool.mypy]\n');
+    fs.writeFileSync(path.join(tmpScan, 'pom.xml'), '<project/>');
+    fs.writeFileSync(path.join(tmpScan, 'composer.json'), JSON.stringify({ scripts: { test: 'phpunit' } }));
+    fs.writeFileSync(path.join(tmpScan, 'Gemfile'), 'source "https://rubygems.org"\n');
+    fs.writeFileSync(path.join(tmpScan, 'App.csproj'), '<Project/>');
+    const scanOut = JSON.parse(execFileSync(process.execPath, [scanRepoScript, '--root', tmpScan, '--json'], { encoding: 'utf8' }));
+    for (const cmd of ['go test ./...', 'uv run pytest', 'uv run ruff check .', 'uv run mypy .', 'mvn test', 'composer test', 'bundle exec rake test', 'dotnet test']) {
+      assert.ok([...scanOut.commands.test, ...scanOut.commands.lint, ...scanOut.commands.analyze].includes(cmd), `scan-repo.mjs missing command: ${cmd}`);
+    }
+  } finally {
+    fs.rmSync(tmpScan, { recursive: true, force: true });
+  }
+
+  // 9. validate-board.mjs --brief=#02 emits anti-drift brief with upstream Downstream Contracts and nextPendingStep
+  const tmpBrief = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-brief-'));
+  try {
+    const boardScript = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+    fs.mkdirSync(path.join(tmpBrief, 'tickets'), { recursive: true });
+    fs.writeFileSync(path.join(tmpBrief, 'tickets', '01-base.md'), [
+      '# Ticket #01: Base Contract',
+      '- **Wave**: `Wave 1` | **Size**: `S` | **Risk Tier**: `Tier 1`',
+      '- **Status**: `done`',
+      '- **Blocked by**: `None`',
+      '- **Source Requirements**: `REQ-001` | **Source Decisions**: `DEC-001`',
+      '## 1. Outcome, Scope & Non-Goals',
+      '- **Demoable Outcome**: Export helper',
+      '## 2. Reusable Codebase Assets',
+      '- **Verification Command**: `npm test`',
+      '## 6. Completion Proof & Downstream Contracts',
+      '- **Downstream Contracts**: `src/auth.ts:verifyToken(jwt)` and env `AUTH_ISSUER`.',
+    ].join('\n'));
+    fs.writeFileSync(path.join(tmpBrief, 'tickets', '02-route.md'), [
+      '# Ticket #02: Protected Route',
+      '- **Wave**: `Wave 2` | **Size**: `S` | **Risk Tier**: `Tier 2`',
+      '- **Status**: `in-progress`',
+      '- **Blocked by**: `#01`',
+      '- **Source Requirements**: `REQ-002` | **Source Decisions**: `DEC-001`',
+      '## 1. Outcome, Scope & Non-Goals',
+      '- **Demoable Outcome**: Protect billing endpoint',
+      '- **Out of Scope / Do-Not-Touch**: Do not touch `src/legacy/`',
+      '## 2. Ordered Execution Steps',
+      '- [x] Step 1: Add middleware',
+      '- [ ] Step 2: Add 401/403 tests',
+      '## 3. Reusable Codebase Assets',
+      '### Exact File Touchpoints',
+      '| Action | File Path | Symbols / Exports | Responsibility |',
+      '| :--- | :--- | :--- | :--- |',
+      '| `MODIFY` | `src/routes/billing.ts` | `billingRouter` | Attach auth middleware |',
+      '## 5. Do-Not-Invent Guards & Acceptance Criteria',
+      '- **Do-Not-Invent**: Never trust client-supplied `tenantId`',
+      '- **Verification Command**: `npm test`',
+    ].join('\n'));
+    fs.writeFileSync(path.join(tmpBrief, 'SPRINT.md'), [
+      '# Sprint Board: Brief Test',
+      '| Wave | Ticket | Title | Status |',
+      '| :--- | :--- | :--- | :---: |',
+      '| `Wave 1` | [`#01`](tickets/01-base.md) | Base Contract | `done` |',
+      '| `Wave 2` | [`#02`](tickets/02-route.md) | Protected Route | `in-progress` |',
+    ].join('\n'));
+
+    const briefRes = spawnSync(process.execPath, [boardScript, path.join(tmpBrief, 'SPRINT.md'), '--brief=#02'], { encoding: 'utf8' });
+    assert.equal(briefRes.status, 0, briefRes.stderr);
+    const brief = JSON.parse(briefRes.stdout);
+    assert.equal(brief.id, '#02');
+    assert.equal(brief.status, 'in-progress');
+    assert.equal(brief.doneSteps, 1);
+    assert.equal(brief.totalSteps, 2);
+    assert.match(brief.nextPendingStep, /Step 2: Add 401\/403 tests/);
+    assert.match(brief.outOfScope, /src\/legacy/);
+    assert.match(brief.doNotInvent, /tenantId/);
+    assert.deepEqual(brief.pendingBlockers, []);
+    assert.equal(brief.upstreamContracts[0].id, '#01');
+    assert.match(brief.upstreamContracts[0].contracts, /verifyToken/);
+    assert.deepEqual(brief.touchpoints, ['MODIFY src/routes/billing.ts']);
+  } finally {
+    fs.rmSync(tmpBrief, { recursive: true, force: true });
+  }
+
+  // 11. STATE.json immutable lock check (--check-locks), strict done gate, EARS validation, --brief, and SessionStart recitation
+  const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-state-lock-'));
+  try {
+    const boardScript = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+    const sessionHookCmd = hooks['lifecycle-session-bootstrap'].SessionStart[0].command;
+    const sprintDir = path.join(tmpState, '.agents', 'memory', 'sprint');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    const git = (...args) => execFileSync('git', args, {
+      cwd: tmpState,
+      env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' },
+    });
+    git('init', '-q');
+
+    const baseState = {
+      version: 1,
+      feature: 'billing-auth',
+      spec: '.agents/memory/specs/billing-auth.md',
+      ddr: '.agents/memory/discovery/billing-auth.md',
+      goal: 'Protect billing routes',
+      verificationCommand: 'npm test',
+      boardStatus: 'IN_PROGRESS',
+      decisions: [
+        { id: 'DEC-001', statement: 'Reject missing tenant_id with 403', rejected: 'Default tenant fallback', appliesTo: ['#01', '#02'], locked: true },
+      ],
+      tickets: [
+        {
+          id: '#01',
+          wave: 'Wave 1',
+          title: 'Tenant guard helper',
+          file: 'tickets/01-guard.md',
+          status: 'done',
+          blockedBy: [],
+          outOfScope: ['src/legacy/'],
+          doNotInvent: ['Never fall back to default tenant'],
+          touchpoints: ['CREATE src/guard.ts'],
+          steps: [{ text: 'Implement guard', done: true }, { text: 'Test 403', done: true }],
+          acceptance: [{ id: 'AC-01', ears: 'WHEN tenant_id is missing, THE guard SHALL return 403.', decRefs: ['DEC-001'], passes: true, evidence: 'npm test -> exit 0', locked: true }],
+          downstreamContracts: ['src/guard.ts:assertTenant(ctx)'],
+          reviewVerdict: 'APPROVE',
+          commitSha: 'abc1234',
+        },
+        {
+          id: '#02',
+          wave: 'Wave 2',
+          title: 'Billing endpoint',
+          file: 'tickets/02-billing.md',
+          status: 'in-progress',
+          blockedBy: ['#01'],
+          outOfScope: ['src/admin/'],
+          doNotInvent: ['No mock invoices'],
+          touchpoints: ['MODIFY src/billing.ts'],
+          steps: [{ text: 'Wire assertTenant', done: true }, { text: 'Add 401/403 tests', done: false }],
+          acceptance: [{ id: 'AC-02', ears: 'WHEN user lacks tenant access, THE API SHALL return 403.', decRefs: ['DEC-001'], passes: false, evidence: '', locked: true }],
+          downstreamContracts: [],
+          reviewVerdict: null,
+          commitSha: null,
+        },
+      ],
+    };
+    const stateFile = path.join(sprintDir, 'STATE.json');
+    fs.writeFileSync(stateFile, JSON.stringify(baseState, null, 2));
+    git('add', '.');
+    git('commit', '-qm', 'baseline state');
+
+    // Valid baseline passes including --check-locks
+    assert.equal(spawnSync(process.execPath, [boardScript, stateFile, '--check-locks'], { cwd: tmpState, encoding: 'utf8' }).status, 0);
+
+    // --brief=#02 pulls locked decisions, EARS acceptance, upstream contracts, and nextPendingStep
+    const sBrief = JSON.parse(execFileSync(process.execPath, [boardScript, stateFile, '--brief=#02'], { cwd: tmpState, encoding: 'utf8' }));
+    assert.equal(sBrief.lockedDecisions[0].id, 'DEC-001');
+    assert.equal(sBrief.acceptance[0].ears, 'WHEN user lacks tenant access, THE API SHALL return 403.');
+    assert.equal(sBrief.upstreamContracts[0].contract, 'src/guard.ts:assertTenant(ctx)');
+    assert.equal(sBrief.nextPendingStep, 'Add 401/403 tests');
+
+    // SessionStart recites active ticket cleanly (<= 320 chars)
+    const reciteOut = JSON.stringify(runHook(sessionHookCmd, { workspacePaths: [tmpState] }, repoRoot));
+    assert.match(reciteOut, /Active #02 \(in-progress\) \| Steps 1\/2 \| Locked DEC 1 \| Next: Add 401\/403 tests/);
+
+    // Fake done without evidence or reviewVerdict MUST fail
+    const fakeDone = structuredClone(baseState);
+    fakeDone.tickets[1].status = 'done';
+    fakeDone.tickets[1].steps[1].done = true;
+    fakeDone.tickets[1].acceptance[0].passes = true;
+    fakeDone.tickets[1].acceptance[0].evidence = 'pending';
+    fs.writeFileSync(stateFile, JSON.stringify(fakeDone, null, 2));
+    const fakeDoneRes = spawnSync(process.execPath, [boardScript, stateFile], { cwd: tmpState, encoding: 'utf8' });
+    assert.notEqual(fakeDoneRes.status, 0, 'done ticket with placeholder evidence/missing verdict must fail');
+    assert.match(fakeDoneRes.stderr, /missing concrete evidence/);
+    assert.match(fakeDoneRes.stderr, /reviewVerdict/);
+
+    // Silently softening a locked decision or EARS acceptance MUST fail --check-locks
+    const tampered = structuredClone(baseState);
+    tampered.decisions[0].statement = 'Maybe allow default tenant';
+    tampered.tickets[1].acceptance[0].ears = 'WHEN user lacks access, THE API SHALL log a warning.';
+    fs.writeFileSync(stateFile, JSON.stringify(tampered, null, 2));
+    const lockRes = spawnSync(process.execPath, [boardScript, stateFile, '--check-locks'], { cwd: tmpState, encoding: 'utf8' });
+    assert.notEqual(lockRes.status, 0, '--check-locks must catch softened locked decision and EARS criterion');
+    assert.match(lockRes.stderr, /Locked decision DEC-001/);
+    assert.match(lockRes.stderr, /Locked acceptance #02\/AC-02/);
+
+    // Completed STATE.json keeps SessionStart quiet
+    const doneState = structuredClone(baseState);
+    doneState.boardStatus = 'DONE';
+    doneState.tickets[1].status = 'done';
+    fs.writeFileSync(stateFile, JSON.stringify(doneState, null, 2));
+    assert.deepEqual(runHook(sessionHookCmd, { workspacePaths: [tmpState] }, repoRoot).injectSteps, []);
+  } finally {
+    fs.rmSync(tmpState, { recursive: true, force: true });
+  }
 });

@@ -5,7 +5,7 @@ description: Researches primary docs and interviews the user to settle ambiguous
 
 # Discover (Live-Researched Ambiguity & Architecture Interview)
 
-Resolve behavior-changing gaps before editing. Use [the discovery checklist](references/discovery-checklist.md) for the affected surfaces. Use the built-in [`/grill-me`](https://antigravity.google/docs/commands/grill-me/) for a branching interview when requested. It asks one question per turn, then waits for approval of its implementation plan.
+Resolve behavior-changing gaps before editing. Use [the discovery checklist](references/discovery-checklist.md) for the affected surfaces. For an interactive one-question-at-a-time interview with recommended answers and plan approval, defer to Antigravity's built-in [`/grill-me`](https://antigravity.google/docs/commands/grill-me/) command — `/discover` handles **primary-docs research (`/research`), premise pushback, and durable DDR persistence** (`.agents/memory/discovery/<slug>.md`).
 
 ## Decision tree
 
@@ -19,10 +19,11 @@ Resolve behavior-changing gaps before editing. Use [the discovery checklist](ref
    - **Yes** → Push back (`[Premise Flaw] -> [Production Failure Mode] -> [Concrete Alternative]`).
    - **No** → Proceed to step 4.
 4. **Are any behavior-changing questions still open?**
-   - **Yes** → Ask the highest-impact question first when its answer changes later questions. Batch independent blockers with `ask_question`. Give a recommended option and the consequence, citing repo or current primary evidence. Pause only work that depends on the answer.
+   - **Yes** → Reuse answers from built-in `/grill-me` when already run. Otherwise recommend `/grill-me` for a deep branching interview, or ask independent blockers together via `ask_question` with a recommended option citing repo or primary-doc evidence. Pause only work that depends on the answer.
    - **No** → For multi-session work, write `.agents/memory/discovery/<feature-slug>.md` using [the template](resources/discovery-record-template.md). A clear single slice can keep the settled criteria in the request or active ticket.
 
-## Anti-hallucination & routing
+## Anti-hallucination, verbatim carry-through & routing
 
-- Record settled decisions as `DEC-###`, blocking unknowns as `OQ-###` (`OPEN`), and user-approved assumptions as `ASM-###` with a validation check. Reuse answers from an approved native `/grill-me` plan. Move non-blocking unknowns to follow-ups with an owner or trigger. Start the spec or ticket only when its blocking questions are closed.
+- **Zero Summarization Loss**: Record **every** settled answer from `/grill-me` or `ask_question` individually as `DEC-###` with the **exact user decision, rejected option(s), and edge/UI/copy specifics**—never collapse multiple answers into one vague summary sentence.
+- Track blocking unknowns as `OQ-###` (`OPEN`), and user-approved assumptions as `ASM-###` with a validation check. Reuse answers from an approved native `/grill-me` plan. Move non-blocking unknowns to follow-ups with an owner or trigger. Start the spec or ticket only when its blocking questions are closed.
 - **Route next**: invariants/ADRs → `/domain-modeling`; module seams → `/codebase-design`; multi-session spec → `/to-spec`; ready spec → `/to-tickets`; single slice → `/implement`.

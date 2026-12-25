@@ -8,19 +8,23 @@ import readBounded from '../../../bounded-file.cjs';
 const args = process.argv.slice(2);
 const emitNext = args.includes('--next');
 const emitResume = args.includes('--resume');
+const checkLocks = args.includes('--check-locks');
+const briefArgs = args.filter((a) => a.startsWith('--brief='));
 const specArgs = args.filter((a) => a.startsWith('--spec='));
 const positional = args.filter((a) => !a.startsWith('-'));
 
 if (args.includes('--help') || args.includes('-h') || positional.length === 0) {
-  console.log(`validate-board.mjs - Validates Sprint Board (SPRINT.md) and ticket files.
+  console.log(`validate-board.mjs - Validates Sprint Board (STATE.json or SPRINT.md) and ticket files.
 
 Usage:
-  node .agents/skills/to-tickets/scripts/validate-board.mjs <sprint-board-path> [--next | --resume | --spec=<ready-spec-path>]
+  node .agents/skills/to-tickets/scripts/validate-board.mjs <STATE.json|SPRINT.md> [--next | --resume | --brief=#<ID> | --spec=<ready-spec-path>] [--check-locks]
 
 Options:
-  --next    Validate DAG and emit the deterministically sorted queue as JSON
-  --resume  Validate DAG and emit counts and up to three next candidates as JSON
-  --spec    Verify explicit board traceability against a ready spec and its tickets
+  --next         Validate DAG and emit the deterministically sorted queue as JSON
+  --resume       Validate DAG and emit counts and up to three next candidates as JSON
+  --brief        Emit compact anti-drift execution brief for one ticket (includes locked decisions, EARS acceptance & upstream contracts)
+  --check-locks  Verify locked decisions and EARS acceptance criteria in STATE.json match Git HEAD (blocks silent softening/deletion)
+  --spec         Verify explicit board traceability against a ready spec and its tickets
 
 Checks:
   - Ticket files referenced in SPRINT.md exist
@@ -34,9 +38,9 @@ Checks:
   process.exit(args.includes('--help') || args.includes('-h') ? 0 : 1);
 }
 
-if (Number(emitResume) + Number(emitNext) + specArgs.length > 1 || positional.length !== 1
-    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume'].includes(arg) && !arg.startsWith('--spec='))) {
-  console.error('FAIL: Use one board path and at most one of --next, --resume, or --spec=<ready-spec-path>.');
+if (Number(emitResume) + Number(emitNext) + briefArgs.length + specArgs.length > 1 || positional.length !== 1
+    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume', '--check-locks'].includes(arg) && !arg.startsWith('--spec=') && !arg.startsWith('--brief='))) {
+  console.error('FAIL: Use one board path and at most one of --next, --resume, --brief=#<ID>, or --spec=<ready-spec-path> (plus optional --check-locks).');
   process.exit(1);
 }
 
@@ -53,7 +57,229 @@ function normalizeWave(raw) {
   return cleaned || undefined;
 }
 
-const boardPath = path.resolve(positional[0]);
+const inputPath = path.resolve(positional[0]);
+const siblingStatePath = path.join(path.dirname(inputPath), 'STATE.json');
+const isJsonInput = /\.json$/i.test(inputPath);
+const stateModePath = isJsonInput ? inputPath : (fs.existsSync(siblingStatePath) ? siblingStatePath : null);
+
+function validateAndHandleStateJson(stateFilePath) {
+  let state;
+  try {
+    state = JSON.parse(readBounded(fs.realpathSync(stateFilePath), 1024 * 1024).toString('utf8'));
+  } catch {
+    console.error('FAIL: STATE.json must be valid readable JSON of at most 1 MiB.');
+    process.exit(1);
+  }
+  const stErrors = [];
+  const allowedStatuses = new Set(['blocked', 'ready', 'in-progress', 'in-review', 'done']);
+  const allowedVerdicts = new Set(['PASS', 'APPROVE', 'APPROVE WITH NITS']);
+  const isPlaceholder = (v) => !String(v || '').trim() || /^(?:pending|tbd|todo|none|n\/a|-|looks good)$/i.test(String(v).trim());
+  const normId = (raw) => String(raw || '').trim().replace(/^#/, '');
+
+  if (!state || typeof state !== 'object' || Array.isArray(state) || state.version !== 1) {
+    stErrors.push('STATE.json must be an object with version: 1.');
+  }
+  const decisions = Array.isArray(state?.decisions) ? state.decisions : [];
+  const tickets = Array.isArray(state?.tickets) ? state.tickets : [];
+  if (!Array.isArray(state?.decisions)) stErrors.push('STATE.json decisions must be an array.');
+  if (!Array.isArray(state?.tickets) || tickets.length === 0) stErrors.push('STATE.json tickets must be a non-empty array.');
+
+  const decIds = new Set();
+  for (const dec of decisions) {
+    if (!dec?.id || !/^DEC-\d+$/.test(dec.id)) stErrors.push(`Invalid decision ID: ${String(dec?.id)}.`);
+    else if (decIds.has(dec.id)) stErrors.push(`Duplicate decision ID: ${dec.id}.`);
+    decIds.add(dec?.id);
+    if (!String(dec?.statement || '').trim()) stErrors.push(`Decision ${dec?.id || '?'} is missing statement.`);
+  }
+
+  const byId = new Map();
+  for (const t of tickets) {
+    const id = normId(t?.id);
+    if (!/^\d+$/.test(id)) {
+      stErrors.push(`Invalid ticket ID: ${String(t?.id)}.`);
+      continue;
+    }
+    if (byId.has(id)) stErrors.push(`Duplicate ticket ID: #${id}.`);
+    byId.set(id, t);
+    const st = String(t?.status || '').toLowerCase();
+    if (!allowedStatuses.has(st)) stErrors.push(`Ticket #${id} has invalid status '${st}'.`);
+    if (st === 'done') {
+      const steps = Array.isArray(t.steps) ? t.steps : [];
+      if (steps.some((s) => s?.done !== true)) stErrors.push(`Ticket #${id} is 'done' with unfinished steps.`);
+      const acs = Array.isArray(t.acceptance) ? t.acceptance : [];
+      if (acs.length === 0) stErrors.push(`Ticket #${id} is 'done' with no acceptance criteria.`);
+      for (const ac of acs) {
+        if (ac?.passes !== true) stErrors.push(`Ticket #${id} acceptance ${ac?.id || '?'} has passes !== true.`);
+        if (isPlaceholder(ac?.evidence)) stErrors.push(`Ticket #${id} acceptance ${ac?.id || '?'} is missing concrete evidence.`);
+      }
+      if (!allowedVerdicts.has(String(t.reviewVerdict || ''))) {
+        stErrors.push(`Ticket #${id} is 'done' without passing reviewVerdict (PASS | APPROVE | APPROVE WITH NITS).`);
+      }
+    }
+    for (const ac of Array.isArray(t.acceptance) ? t.acceptance : []) {
+      if (!ac?.id || !String(ac?.ears || '').trim()) stErrors.push(`Ticket #${id} acceptance entry needs id and ears statement.`);
+      if (!/\bWHEN\b|\bIF\b|\bWHILE\b|\bTHE\b.*\bSHALL\b/i.test(String(ac?.ears || ''))) {
+        stErrors.push(`Ticket #${id} acceptance ${ac?.id || '?'} should use EARS format (WHEN ..., THE ... SHALL ...).`);
+      }
+      for (const ref of Array.isArray(ac?.decRefs) ? ac.decRefs : []) {
+        if (!decIds.has(ref)) stErrors.push(`Ticket #${id} acceptance ${ac?.id || '?'} cites unknown decision ${ref}.`);
+      }
+    }
+  }
+
+  // DAG + wave monotonicity + blocker status
+  const depsMap = new Map();
+  const indeg = new Map();
+  const adj = new Map();
+  for (const [id, t] of byId) {
+    const deps = Array.isArray(t.blockedBy) ? t.blockedBy.map(normId) : [];
+    if (new Set(deps).size !== deps.length) stErrors.push(`Ticket #${id} has duplicate blockedBy entries.`);
+    depsMap.set(id, deps);
+    indeg.set(id, deps.length);
+    const myWave = parseWaveOrder(t.wave);
+    for (const dep of deps) {
+      if (!byId.has(dep)) {
+        stErrors.push(`Ticket #${id} blocked by unknown ticket #${dep}.`);
+        continue;
+      }
+      const depObj = byId.get(dep);
+      if (Number.isFinite(myWave) && Number.isFinite(parseWaveOrder(depObj.wave)) && myWave < parseWaveOrder(depObj.wave)) {
+        stErrors.push(`Ticket #${id} (${t.wave}) cannot depend on later-wave ticket #${dep} (${depObj.wave}).`);
+      }
+      if (['ready', 'in-progress', 'in-review', 'done'].includes(String(t.status).toLowerCase())
+          && String(depObj.status).toLowerCase() !== 'done') {
+        stErrors.push(`Ticket #${id} is '${t.status}' while blocker #${dep} is '${depObj.status}'.`);
+      }
+      if (!adj.has(dep)) adj.set(dep, []);
+      adj.get(dep).push(id);
+    }
+  }
+  const cmp = (a, b) => (parseWaveOrder(byId.get(a)?.wave) - parseWaveOrder(byId.get(b)?.wave)) || (Number(a) - Number(b));
+  const q = [...indeg].filter(([, d]) => d === 0).map(([id]) => id).sort(cmp);
+  const topo = new Map();
+  while (q.length) {
+    const cur = q.shift();
+    topo.set(cur, topo.size);
+    for (const nxt of adj.get(cur) || []) {
+      const rem = indeg.get(nxt) - 1;
+      indeg.set(nxt, rem);
+      if (rem === 0) { q.push(nxt); q.sort(cmp); }
+    }
+  }
+  if (topo.size !== byId.size && stErrors.length === 0) stErrors.push('Cycle detected in blockedBy graph.');
+  if (String(state?.boardStatus || '').toUpperCase() === 'DONE' && [...byId.values()].some((t) => String(t.status).toLowerCase() !== 'done')) {
+    stErrors.push('boardStatus is DONE while tickets remain unfinished.');
+  }
+
+  // Immutable lock check against Git HEAD (prevents LLM softening/deleting locked DEC or EARS criteria).
+  if (checkLocks) {
+    try {
+      const dir = fs.realpathSync.native(path.dirname(stateFilePath));
+      const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const rel = path.relative(fs.realpathSync.native(top), fs.realpathSync.native(stateFilePath)).replace(/\\/g, '/');
+      const headRaw = execFileSync('git', ['show', `HEAD:${rel}`], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const headState = JSON.parse(headRaw);
+      const curDec = new Map(decisions.map((d) => [d.id, d]));
+      for (const hd of (headState.decisions || []).filter((d) => d?.locked)) {
+        const cd = curDec.get(hd.id);
+        if (!cd || cd.statement !== hd.statement || cd.rejected !== hd.rejected || cd.locked !== true) {
+          stErrors.push(`Locked decision ${hd.id} was modified, unlocked, or deleted compared to HEAD.`);
+        }
+      }
+      for (const ht of headState.tickets || []) {
+        const ct = byId.get(normId(ht.id));
+        const curAcs = new Map((ct?.acceptance || []).map((a) => [a.id, a]));
+        for (const ha of (ht.acceptance || []).filter((a) => a?.locked)) {
+          const ca = curAcs.get(ha.id);
+          if (!ca || ca.ears !== ha.ears || ca.locked !== true) {
+            stErrors.push(`Locked acceptance ${ht.id}/${ha.id} EARS statement was modified, unlocked, or deleted compared to HEAD.`);
+          }
+        }
+      }
+    } catch {
+      stErrors.push('--check-locks could not read STATE.json from Git HEAD (commit baseline STATE.json first).');
+    }
+  }
+
+  if (stErrors.length) {
+    console.error(`FAIL (${stErrors.length} issue(s)) in ${stateFilePath}:`);
+    for (const e of (emitResume ? stErrors.slice(0, 8) : stErrors)) console.error(`- ${e}`);
+    process.exit(1);
+  }
+
+  const ordered = [...byId.keys()].sort((a, b) => (parseWaveOrder(byId.get(a)?.wave) - parseWaveOrder(byId.get(b)?.wave))
+    || ((topo.get(a) ?? 9999) - (topo.get(b) ?? 9999)) || (Number(a) - Number(b)));
+
+  if (briefArgs.length) {
+    const tid = normId(briefArgs[0].slice('--brief='.length));
+    const t = byId.get(tid);
+    if (!t) {
+      console.error(`FAIL: Ticket #${tid} not found in ${stateFilePath}.`);
+      process.exit(1);
+    }
+    const deps = depsMap.get(tid) || [];
+    const lockedDecisions = decisions.filter((d) => !Array.isArray(d.appliesTo) || d.appliesTo.length === 0 || d.appliesTo.map(normId).includes(tid));
+    const steps = Array.isArray(t.steps) ? t.steps : [];
+    const nextStep = steps.find((s) => !s.done)?.text || null;
+    console.log(JSON.stringify({
+      id: `#${tid}`,
+      wave: t.wave,
+      title: t.title,
+      file: t.file,
+      status: t.status,
+      outOfScope: t.outOfScope || [],
+      doNotInvent: t.doNotInvent || [],
+      touchpoints: t.touchpoints || [],
+      pendingBlockers: deps.filter((d) => String(byId.get(d).status).toLowerCase() !== 'done').map((d) => `#${d}`),
+      upstreamContracts: deps.flatMap((d) => (byId.get(d).downstreamContracts || []).map((c) => ({ id: `#${d}`, contract: c }))),
+      lockedDecisions: lockedDecisions.map(({ id, statement, rejected }) => ({ id, statement, rejected })),
+      acceptance: (t.acceptance || []).map(({ id, ears, passes, decRefs }) => ({ id, ears, passes, decRefs })),
+      nextPendingStep: nextStep,
+      doneSteps: steps.filter((s) => s.done).length,
+      totalSteps: steps.length,
+      verify: state.verificationCommand,
+    }));
+    process.exit(0);
+  }
+
+  if (emitNext || emitResume) {
+    const inProgress = [];
+    const ready = [];
+    const blocked = [];
+    let doneCount = 0;
+    for (const id of ordered) {
+      const t = byId.get(id);
+      const st = String(t.status).toLowerCase();
+      const item = { id: `#${id}`, file: t.file, status: st, ...(t.wave ? { wave: t.wave } : {}), title: t.title };
+      if (st === 'done') doneCount++;
+      else if (st === 'in-progress' || st === 'in-review') inProgress.push(item);
+      else if (st === 'ready') ready.push(item);
+      else blocked.push({ ...item, waitingOn: (depsMap.get(id) || []).filter((d) => String(byId.get(d).status).toLowerCase() !== 'done').map((d) => `#${d}`) });
+    }
+    const boardStatus = doneCount === ordered.length ? 'DONE' : (inProgress.length ? 'IN_PROGRESS' : (ready.length ? 'READY' : 'BLOCKED'));
+    if (emitResume) {
+      const candidates = [
+        ...inProgress.filter((t) => t.status === 'in-review'),
+        ...inProgress.filter((t) => t.status === 'in-progress'),
+        ...ready,
+      ].slice(0, 3);
+      if (!candidates.length) candidates.push(...blocked.slice(0, 3));
+      console.log(JSON.stringify({ boardStatus, done: doneCount, total: ordered.length, inProgress: inProgress.length, ready: ready.length, blocked: blocked.length, lockedDecisions: decisions.filter((d) => d.locked).length, candidates }));
+    } else {
+      console.log(JSON.stringify({ boardStatus, done: doneCount, total: ordered.length, inProgress, ready, blocked }));
+    }
+    process.exit(0);
+  }
+
+  console.log(`PASS: ${path.basename(stateFilePath)} (${ordered.length} tickets, ${decisions.length} locked decisions) validated with acyclic DAG.`);
+  process.exit(0);
+}
+
+if (stateModePath && !specArgs.length) {
+  validateAndHandleStateJson(stateModePath);
+}
+
+const boardPath = inputPath;
 let boardDir, board;
 try {
   boardDir = fs.realpathSync(path.dirname(boardPath));
@@ -110,6 +336,7 @@ const ticketSources = new Map();
 const seenPaths = new Set();
 const ticketStatuses = new Map();
 const ticketMeta = new Map();
+const ticketBodies = new Map();
 const allowedStatuses = new Set(['blocked', 'ready', 'in-progress', 'in-review', 'done']);
 const actionableStatuses = new Set(['ready', 'in-progress', 'in-review']);
 const statusWithProof = new Set([...actionableStatuses, 'done']);
@@ -148,6 +375,7 @@ for (const { id, rel, boardStatus, boardWave } of ticketRefs) {
   }
   seenPaths.add(tPath);
   ticketFiles.set(id, tPath);
+  ticketBodies.set(id, tText);
   const titleId = /^# Ticket #(\d+)\b/m.exec(tText)?.[1];
   if (titleId && titleId !== id) errors.push(`Ticket #${id} links to a file declaring #${titleId}.`);
   const statusMatch = tText.match(/\*\*Status\*\*:\s*`?([a-z-]+)`?/i);
@@ -250,16 +478,52 @@ while (queue.length) {
 }
 if (topoOrder.size !== edges.size && errors.length === 0) errors.push('Cycle detected in Blocked by graph.');
 
+function extractReadySpecIds(specPathArg) {
+  const specPath = path.resolve(specPathArg);
+  const text = readBounded(fs.realpathSync(specPath), 1024 * 1024).toString('utf8');
+  const lines = text.split(/\r?\n/);
+  const sections = new Map();
+  let sec = 0;
+  let fence = '';
+  for (const line of lines) {
+    const marker = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (marker?.[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = '';
+      continue;
+    }
+    const heading = /^## (\d+)\. /.exec(line);
+    if (heading) {
+      sec = Number(heading[1]);
+      if (!sections.has(sec)) sections.set(sec, []);
+    } else {
+      if (!sections.has(sec)) sections.set(sec, []);
+      sections.get(sec).push(line);
+    }
+    if (marker) fence = marker[1];
+  }
+  const front = (sections.get(0) || []).join('\n');
+  if (!/^-?\s*\*\*Readiness Verdict\*\*:[ \t]*`?READY FOR TICKETS`?[ \t]*$/im.test(front)) {
+    throw new Error('Spec is missing READY FOR TICKETS verdict.');
+  }
+  const splitCells = (l) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/^`|`$/g, ''));
+  const declared = new Set();
+  const idMap = new Map([[3, 'INV'], [4, 'REQ'], [5, 'NFR'], [6, 'SEC'], [7, 'ERR']]);
+  for (const [num, kind] of idMap) {
+    for (const line of (sections.get(num) || []).filter((l) => /^\s*\|/.test(l))) {
+      const [id] = splitCells(line);
+      if (new RegExp(`^${kind}-\\d+$`).test(id)) declared.add(id);
+    }
+  }
+  if (![...declared].some((id) => id.startsWith('REQ-'))) throw new Error('No REQ-### rows found.');
+  return declared;
+}
+
 if (specArgs.length && errors.length === 0) {
   let declared;
   try {
-    const validator = fileURLToPath(new URL('../../to-spec/scripts/validate-spec.mjs', import.meta.url));
-    const idOutput = execFileSync(process.execPath, [validator, specArgs[0].slice('--spec='.length), '--ids'], {
-      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, maxBuffer: 1024 * 1024,
-    });
-    declared = new Set(JSON.parse(idOutput));
+    declared = extractReadySpecIds(specArgs[0].slice('--spec='.length));
   } catch {
-    errors.push('Spec is unavailable or fails readiness checks. Run validate-spec.mjs for details.');
+    errors.push('Spec is unavailable or missing READY FOR TICKETS verdict / REQ-### rows.');
   }
   if (declared) {
     const ledger = new Map();
@@ -301,6 +565,59 @@ if (errors.length) {
   for (const error of shown) console.error(`- ${error}`);
   if (shown.length < errors.length) console.error('Run without --resume for the full diagnostics.');
   process.exit(1);
+}
+
+if (briefArgs.length) {
+  const targetId = briefArgs[0].slice('--brief='.length).replace(/^#/, '').trim();
+  if (!ticketMeta.has(targetId)) {
+    console.error(`FAIL: Ticket #${targetId} not found in ${boardPath}.`);
+    process.exit(1);
+  }
+  const meta = ticketMeta.get(targetId);
+  const body = ticketBodies.get(targetId) || '';
+  const extractBullet = (label) => {
+    const match = body.match(new RegExp(`\\*\\*${label}\\*\\*:\\s*(.+)`, 'i'));
+    return match ? match[1].trim() : undefined;
+  };
+  const extractTouchpoints = (text) => {
+    const start = text.search(/###\s+Exact File Touchpoints/i);
+    if (start === -1) return [];
+    const slice = text.slice(start).split(/\r?\n/).slice(1, 20);
+    const out = [];
+    for (const line of slice) {
+      if (/^##\s/.test(line)) break;
+      if (!line.trim().startsWith('|') || /^\s*\|[\s:|\-]+\|$/.test(line) || /\|\s*Action\s*\|/i.test(line)) continue;
+      const cols = cells(line);
+      if (cols[0] && cols[1]) out.push(`${cols[0].replace(/`/g, '')} ${cols[1].replace(/`/g, '')}`);
+    }
+    return out;
+  };
+  const steps = body.split(/\r?\n/)
+    .filter((line) => /^\s*-\s*\[[ xX]\]\s+/.test(line))
+    .map((line) => line.trim())
+    .slice(0, 12);
+  const nextPendingStep = steps.find((line) => /^\-\s*\[\s\]/.test(line));
+  const blockers = (edges.get(targetId) || []).map((dep) => ({
+    id: `#${dep}`,
+    status: ticketStatuses.get(dep),
+    downstreamContracts: (ticketBodies.get(dep) || '').match(/\*\*Downstream Contracts\*\*:\s*(.+)/i)?.[1]?.trim() || null,
+  }));
+  const pendingBlockers = blockers.filter((b) => b.status !== 'done').map((b) => b.id);
+  console.log(JSON.stringify({
+    ...meta,
+    status: ticketStatuses.get(targetId),
+    outcome: extractBullet('Demoable Outcome'),
+    outOfScope: extractBullet('Out of Scope\\s*(?:\\/\\s*Do-Not-Touch)?'),
+    doNotInvent: extractBullet('Do-Not-Invent'),
+    touchpoints: extractTouchpoints(body),
+    pendingBlockers,
+    upstreamContracts: blockers.filter((b) => b.downstreamContracts && !/^none$/i.test(b.downstreamContracts))
+      .map(({ id, downstreamContracts }) => ({ id, contracts: downstreamContracts })),
+    nextPendingStep: nextPendingStep || null,
+    doneSteps: steps.filter((s) => /^\-\s*\[[xX]\]/.test(s)).length,
+    totalSteps: steps.length,
+  }));
+  process.exit(0);
 }
 
 if (emitNext || emitResume) {

@@ -9,7 +9,7 @@ mainAgent: false
 model: flash
 commandExecutionPolicy: sandbox
 skills:
-  - skills/index-project
+  - ../skills/index-project
 ---
 
 # Codebase Investigator (Flash Recon)

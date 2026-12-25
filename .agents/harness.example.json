@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "exemptFiles": [],
+  "syntax": {
+    ".proto": ["buf", "format", "--exit-code", "{file}"]
+  },
+  "gates": {
+    "package.json": [
+      { "gate": "typecheck", "command": ["npm", "run", "typecheck"] },
+      { "gate": "test", "command": ["npm", "test"] }
+    ]
+  },
+  "arch": [],
+  "stop": {
+    "maxRetries": 3,
+    "verifyMarkdown": false
+  }
+}

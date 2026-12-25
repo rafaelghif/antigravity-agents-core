@@ -96,11 +96,11 @@ const addFinding = (finding) => {
 
 function scanLines(rel, label, linesToScan) {
   const configExempt = harnessConfig.isExemptFromConfig(rel, repoRoot, loadedHarnessConfig);
-  const docOrExample = policy.isDocOrExample(rel) || configExempt;
+  const secretExempt = policy.isSecretExempt(rel) || configExempt;
   const exemptFromSynthetic = policy.isSyntheticExempt(rel) || configExempt;
   const testOnly = policy.isTestOnly(rel);
   for (const { ln, text } of linesToScan) {
-    if (!docOrExample) {
+    if (!secretExempt) {
       for (const ruleId of policy.matchSecretRules(text)) {
         addFinding(`${label}:${ln} [SECRET:${ruleId}] Credential/key literal detected (<REDACTED>).`);
       }

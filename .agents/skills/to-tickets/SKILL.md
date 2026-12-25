@@ -5,7 +5,7 @@ description: Slices a ready spec into a compact SPRINT.md DAG and lean vertical 
 
 # To Tickets (Lean Anti-Hallucination Vertical Slicing)
 
-Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources/sprint-board-template.md](resources/sprint-board-template.md)) and compact vertical tickets `.agents/memory/sprint/tickets/<NN>-<slug>.md` ([resources/ticket-template.md](resources/ticket-template.md)) with zero duplicated skill/rubric boilerplate.
+Slice a readiness-passed spec into `.agents/memory/sprint/STATE.json` ([resources/state-template.json](resources/state-template.json), machine source of truth with `locked: true` `DEC-###` and EARS `acceptance[]`), `.agents/memory/sprint/SPRINT.md` ([resources/sprint-board-template.md](resources/sprint-board-template.md)), `.agents/memory/sprint/PROGRESS.md` (`handoff/resources/progress-template.md`), and detailed vertical tickets `.agents/memory/sprint/tickets/<NN>-<slug>.md` ([resources/ticket-template.md](resources/ticket-template.md)).
 
 ## Decision tree
 
@@ -21,13 +21,14 @@ Slice a readiness-passed spec into `.agents/memory/sprint/SPRINT.md` ([resources
 
 ## Slicing workflow
 1. **Coverage Ledger**: Map every declared `REQ`, `INV`, `NFR`, `SEC` and `ERR` ID to a ticket, public seam and test. Each owning ticket lists the same IDs in `Source Requirements` or `Traceability`. If only a confirmed PRD exists, use its exact requirement links and normal board validation.
-2. **Lean Vertical Slices (`S`/`M`, `<= 1` session, target `<= 2.5 KB` each)**:
-   - Carry the outcome, scope, risk tier, Reusable Assets (`path:symbol`), exact file touchpoints, upstream contract deltas, and observable acceptance criteria. Include relevant data bounds, errors, auth, and failure modes.
-   - Link stable contracts by source ID or section. State decisions and values needed to implement the slice. Keep generic workflow and unrelated criteria at their source.
+2. **Detailed, Self-Contained Vertical Slices (`S`/`M`, `<= 1` session, target `<= 5 KB` each)**:
+   - **Carry Every `/grill-me` / DDR Decision Verbatim**: Copy every settled `DEC-###` (exact user choice, rejected option, edge case, UI layout/copy, error behavior) into the owning ticket's `Settled Decisions Carried Through` section. Never compress agreed requirements into vague one-liners.
+   - Include `Out of Scope / Do-Not-Touch`, concrete happy/edge/failure **User Flow**, **UI/UX & Anti-Slop Visual Spec** (layout, density, real copy, all 6 states — or `N/A — no UI`), ordered checklist (`- [ ] Step N`), upstream contracts consumed, Reusable Assets (`path:symbol`), exact file touchpoints, error matrix, and testable `Given/When/Then` acceptance criteria.
    - Split by independently verifiable behavior through a public seam. Include the minimum UI, API, data or migration work that makes that behavior complete. A discovery spike is appropriate when its output is measured evidence that unblocks a decision. Split again when a ticket has multiple demoable outcomes or needs another session to verify safely.
-3. **Acyclic, Wave-Ordered Queue**: Compute `Blocked by` from real dependencies. Assign `Wave` numbers strictly monotonically (no ticket in an earlier wave may depend on a later wave) and list rows sorted by `Wave → dependency order → numeric #ID`. `validate-board.mjs --next` / `--resume` enforce and emit that exact deterministic order. The main agent completes one ticket at a time.
+3. **Acyclic, Wave-Ordered Queue**: Compute `Blocked by` from real dependencies. Assign `Wave` numbers strictly monotonically (no ticket in an earlier wave may depend on a later wave) and list rows sorted by `Wave → dependency order → numeric #ID`. `validate-board.mjs --next` / `--resume` / `--brief=#<ID>` enforce and emit that exact deterministic order. The main agent completes one ticket at a time.
 4. **Validate**:
    ```bash
+   node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json
    node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/SPRINT.md --spec=.agents/memory/specs/<feature-slug>.md
    ```
-   Run full coverage validation when the spec or ticket ownership changes. Omit `--spec` for a PRD or legacy board. Use `--resume` for the bounded queue and `--next` for full JSON. Honor an explicitly requested ticket. Otherwise finish `in-review`, then `in-progress`, then open the first unblocked `ready` ticket. For external blockers, record what unblocks the ticket and who can resolve it.
+   Put every settled `/grill-me`/DDR decision into `STATE.json` `decisions[]` with `locked: true` and write every acceptance criterion in **EARS** format (`WHEN <trigger>, THE <system> SHALL <response>`) with `passes: false`, `evidence: ""`, and `locked: true`. Run `--check-locks` on every resumed session to prove zero silent edits to locked criteria. Use `--resume` for the bounded queue, `--brief=#<ID>` for one ticket's exact brief, and `--next` for full JSON. Honor an explicitly requested ticket; otherwise finish `in-review`, then `in-progress`, then the first unblocked `ready` ticket.

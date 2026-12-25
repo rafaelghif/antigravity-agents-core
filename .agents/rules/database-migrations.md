@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: "*.sql, **/migrations/**, **/migrate/**, **/prisma/**, **/drizzle/**, **/alembic/**, **/db/**"
+globs: "*.sql, **/migrations/**, **/migrate/**, **/prisma/**, **/drizzle/**, **/alembic/**, **/db/migrations/**"
 description: "Zero-downtime DB migrations: Expand-Migrate-Contract, CONCURRENTLY indexes, lock timeouts, and tenant-safe SQL."
 ---
 

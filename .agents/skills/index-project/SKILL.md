@@ -18,11 +18,11 @@ Populate `CONTEXT.md` strictly with verified file paths, exact installed library
 
 ## Indexing workflow
 
-1. **Run the Scanner** (and optional symbol outline on large repos):
+1. **Run the Scanner**:
    ```bash
    node .agents/skills/index-project/scripts/scan-repo.mjs
    ```
-   *(Pass `--help` only if inspecting flags like `--root` or `--json`. For fast symbol navigation without reading whole files, run `node .agents/skills/index-project/scripts/repo-map.mjs --scope <dir> --budget-chars 6000` on demand.)*
+   *(Pass `--help` only if inspecting flags like `--root` or `--json`. Use `rg -n` and `read_file` directly for targeted symbol lookup.)*
 2. **Verify Manifests, Installed Versions, Config & Logging**: Read detected manifests (record exact framework/library versions), startup config loader, and structured logger helper.
 3. **Inspect Shared UI & Utilities (or mark `N/A`)**: Record exact file paths, exports, and key props/variants from shared UI, theme/token, API client, schema, and helper folders.
 4. **Write `CONTEXT.md` (and Hub+Spoke Domain Files if Monorepo)**:

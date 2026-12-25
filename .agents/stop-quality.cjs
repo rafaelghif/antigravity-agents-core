@@ -20,6 +20,12 @@ const maxHookStateBytes = 64 * 1024;
 const maxHookStateEntries = 32;
 const maxWorkspaceConcurrency = 2;
 const windows = process.platform === 'win32';
+const ignoredEphemeral = new Set([
+  '.scratch/last-gate.log',
+  '.scratch/last-cmd.log',
+  '.scratch/hook-audit.jsonl',
+  '.scratch/hook-state.json',
+]);
 const manifests = [
   'package.json', 'pubspec.yaml', 'Cargo.toml', 'go.mod', 'go.work',
   'pyproject.toml', 'pytest.ini', 'uv.lock', 'poetry.lock',
@@ -43,14 +49,16 @@ function buildPlan(repoRoot, scope, git, options) {
   const raw = git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', ...target);
   const status = raw.toString('utf8');
   if (!raw.equals(Buffer.from(status))) throw new Error('Unsupported Git path encoding');
-  const changes = status.split('\0').slice(0, -1);
-  if (changes.every((entry) => /\.md$/i.test(entry))) return null;
+  const changes = status.split('\0').slice(0, -1).filter((entry) => !ignoredEphemeral.has(entry.slice(3)));
+  const verifyMarkdown = Boolean(options.cfg?.stop?.verifyMarkdown);
+  if (!verifyMarkdown && changes.every((entry) => /\.md$/i.test(entry))) return null;
+  if (changes.length === 0) return null;
   if (changes.length > 4096) throw new Error('Changed-file limit');
 
   const hash = createHash('sha256').update('aac-stop-v4\0');
   const add = (value) => hash.update(String(Buffer.byteLength(value))).update(':').update(value);
   const convScope = options.crossSessionCache ? '' : options.conversationId;
-  add(JSON.stringify([process.version, options.typecheck, options.lint, options.build, convScope, options.archHash || '']));
+  add(JSON.stringify([process.version, options.typecheck, options.lint, options.build, convScope, options.archHash || '', verifyMarkdown]));
   const head = git('rev-parse', '--verify', '--quiet', 'HEAD', { allowMissing: 1 });
   add(head);
   const staged = git('diff', '--cached', '--raw', '--no-abbrev', '-z', '--no-renames', ...target);
@@ -80,7 +88,7 @@ function buildPlan(repoRoot, scope, git, options) {
     if (info && path.relative(fs.realpathSync.native(path.dirname(absolute)), path.dirname(absolute)) !== '') {
       throw new Error('Changed path parent is a symbolic link');
     }
-    if (!/\.md$/i.test(file)) {
+    if (verifyMarkdown || !/\.md$/i.test(file)) {
       const workspace = findWorkspace(path.dirname(absolute));
       if (workspace) changed.set(workspace.dir, workspace);
     }
@@ -236,13 +244,13 @@ function writeHookState(scope, state) {
   }
 }
 
-function failureSignature(scope, gate, command, args, tail) {
+function failureSignature(scope, gate, command, args, tail, treeFp) {
   const normalizedTail = redactText(String(tail || ''))
     .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<TS>')
     .replace(/\b\d+(?:\.\d+)?\s*(?:ms|s)\b/g, '<DUR>')
     .slice(-1024);
   return createHash('sha256')
-    .update(`${scope}\0${gate}\0${command}\0${args.join(' ')}\0${normalizedTail}`)
+    .update(`${scope}\0${gate}\0${command}\0${args.join(' ')}\0${normalizedTail}\0${treeFp || ''}`)
     .digest('hex')
     .slice(0, 24);
 }
@@ -274,13 +282,29 @@ function parseMaxRetries(cfg) {
   return 3;
 }
 
+function needsWindowsShell(command) {
+  if (!windows) return false;
+  if (path.isAbsolute(command) && /\.(?:exe|com)$/i.test(command)) return false;
+  if (command === process.execPath) return false;
+  return true;
+}
+
+function quoteWinArg(arg) {
+  const s = String(arg);
+  if (!/[\s"&|<>^%]/.test(s)) return s;
+  return `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
+}
+
 function runGate(command, args, cwd, env, timeout, signal) {
   return new Promise((resolve) => {
     if (signal?.aborted) return resolve({ error: 'was canceled', tail: '' });
-    const child = spawn(command, args, {
+    const useShell = needsWindowsShell(command);
+    const spawnCmd = useShell ? quoteWinArg(command) : command;
+    const spawnArgs = useShell ? args.map(quoteWinArg) : args;
+    const child = spawn(spawnCmd, spawnArgs, {
       cwd,
       env,
-      shell: windows,
+      shell: useShell,
       detached: !windows,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -371,17 +395,17 @@ module.exports = async function checkStop(payload) {
     return result;
   };
 
-  const handleFailureWithBreaker = (scope, gate, command, args, error, tail, maxRetries) => {
+  const handleFailureWithBreaker = (scope, gate, command, args, error, tail, maxRetries, treeFp) => {
     const saved = tail ? writeFailureTail(scope, gate, command, args, tail) : false;
     const logHint = saved ? ' Redacted tail: .scratch/last-gate.log.' : '';
-    const sig = failureSignature(scope, gate, command, args, tail);
+    const sig = failureSignature(scope, gate, command, args, tail, treeFp);
     const attempt = recordFailureStreak(scope, baseOptions.conversationId, sig);
     if (attempt >= maxRetries) {
       return finishWithAudit(
         scope,
         {
           decision: 'allow',
-          reason: `Quality Gate Escalated (attempt ${attempt}/${maxRetries}): ${gate} (${command} ${args.join(' ')}) repeated the same failure. Auto-continue halted to prevent a doom loop.${logHint} Escalate to the user or inspect root cause manually.`,
+          reason: `Quality Gate Escalated (attempt ${attempt}/${maxRetries}): ${gate} (${command} ${args.join(' ')}) repeated the same failure on an unchanged tree. Auto-continue halted to prevent a doom loop.${logHint} Escalate to the user or inspect root cause manually.`,
         },
         `doom-loop-escalated:${gate}`,
       );
@@ -482,18 +506,18 @@ module.exports = async function checkStop(payload) {
     };
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
     if (failure) {
-      return handleFailureWithBreaker(scope, failure.gate, failure.command, failure.args, failure.error, failure.tail, maxRetries);
+      return handleFailureWithBreaker(scope, failure.gate, failure.command, failure.args, failure.error, failure.tail, maxRetries, plan.fingerprint);
     }
 
     if (cfg?.arch?.length) {
       for (const [i, cmd] of cfg.arch.entries()) {
         const gate = `arch-${i + 1}`;
         if (left() < 1) {
-          return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), 'Stop verification deadline reached', '', maxRetries);
+          return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), 'Stop verification deadline reached', '', maxRetries, plan.fingerprint);
         }
         const { error, tail } = await runGate(cmd[0], cmd.slice(1), scope, env, left(), undefined);
         if (error) {
-          return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), error, tail, maxRetries);
+          return handleFailureWithBreaker(scope, gate, cmd[0], cmd.slice(1), error, tail, maxRetries, plan.fingerprint);
         }
       }
     }

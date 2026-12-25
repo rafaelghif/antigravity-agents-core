@@ -14,38 +14,54 @@ const MAX_STDIN_BYTES = 262144;
 const MAX_FILE_BYTES = 1048576;
 const SYNTAX_TIMEOUT_MS = 3000;
 
-function resolveRoot(payload, targetPath) {
-  const roots = Array.isArray(payload?.workspacePaths)
+function resolveRoots(payload) {
+  return Array.isArray(payload?.workspacePaths)
     ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
     : [];
+}
+
+function resolveRoot(payload, targetPath) {
+  const roots = resolveRoots(payload);
   if (targetPath && path.isAbsolute(targetPath)) {
     const matched = roots.find((r) => {
       const rel = path.relative(r, targetPath);
-      return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
     });
     if (matched) return matched;
   }
   return roots[0] || process.cwd();
 }
 
+function isContainedRegularFile(file, allowedRoots) {
+  try {
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.size > MAX_FILE_BYTES) return false;
+    const realParent = fs.realpathSync.native(path.dirname(file));
+    if (path.relative(realParent, path.dirname(file)) !== '') return false;
+    if (!allowedRoots.length) return true;
+    return allowedRoots.some((root) => {
+      try {
+        const realRoot = fs.realpathSync.native(root);
+        const rel = path.relative(realRoot, realParent);
+        return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
 function resolveTargetFile(payload) {
   const args = payload?.toolCall?.args || payload?.tool_input || {};
   const rawFile = String(args.TargetFile || args.Path || '').trim();
   if (!rawFile || rawFile.includes('\0')) return null;
-  const roots = Array.isArray(payload?.workspacePaths)
-    ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
-    : [];
+  const roots = resolveRoots(payload);
   const candidates = path.isAbsolute(rawFile)
     ? [rawFile]
     : [...roots, process.cwd()].map((base) => path.resolve(base, rawFile));
-  return candidates.find((file) => {
-    try {
-      const st = fs.lstatSync(file);
-      return st.isFile() && st.size <= MAX_FILE_BYTES;
-    } catch {
-      return false;
-    }
-  }) || null;
+  return candidates.find((file) => isContainedRegularFile(file, roots)) || null;
 }
 
 function runSyntaxCheck(bin, args) {
@@ -66,6 +82,20 @@ function formatError(target, rawErr) {
   return {
     overwriteResult: `PostToolUse Back-Pressure: Syntax error in ${path.basename(target)}${detail ? ` (${detail})` : ''}. Fix immediately before proceeding.`,
   };
+}
+
+function checkPythonSyntax(target) {
+  const pyScript = 'import ast,sys; ast.parse(open(sys.argv[1],"rb").read(), sys.argv[1])';
+  const candidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
+  for (const bin of candidates) {
+    const res = runSyntaxCheck(bin, ['-B', '-c', pyScript, target]);
+    if (res.error || res.signal === 'SIGKILL') continue;
+    // Windows Microsoft Store alias exits 9009 with no Python AST message.
+    if (res.status === 9009) continue;
+    if (res.status === 0) return {};
+    return formatError(target, res.stderr);
+  }
+  return {};
 }
 
 function processPostEdit(payload) {
@@ -113,12 +143,7 @@ function processPostEdit(payload) {
     return formatError(target, res.stderr);
   }
 
-  if (ext === '.py') {
-    const pyScript = 'import ast,sys; ast.parse(open(sys.argv[1],"rb").read(), sys.argv[1])';
-    const res = runSyntaxCheck('python3', ['-B', '-c', pyScript, target]);
-    if (res.error || res.signal === 'SIGKILL' || res.status === 0) return {};
-    return formatError(target, res.stderr);
-  }
+  if (ext === '.py') return checkPythonSyntax(target);
 
   if (ext === '.go') {
     const res = runSyntaxCheck('gofmt', ['-e', target]);

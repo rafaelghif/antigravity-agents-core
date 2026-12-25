@@ -1,13 +1,13 @@
 # Project Context, Codebase Index & Domain Map
 
-> **Living Codebase Index** for `@rafaelghif/aac-core@6.6.2`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
+> **Living Codebase Index** for `@rafaelghif/aac-core@6.7.0`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
 
 ---
 
 ## 1. Stack, Tooling & Exact Verification Commands
 
-- **Primary Purpose**: `@rafaelghif/aac-core` v6.6.2 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (19 workflow skills, one legacy compatibility skill, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
-- **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`), Python 3 (`.agents/skills/office/scripts/extract-office.py`). CI resolves patched Node 22 across platforms and also verifies Node 24 on Linux.
+- **Primary Purpose**: `@rafaelghif/aac-core` v6.7.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (19 workflow skills, one legacy compatibility skill, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
+- **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`). CI resolves patched Node 22 across platforms and also verifies Node 24 on Linux.
 - **Frameworks & Core Libraries**: Zero third-party runtime npm dependencies (`node:test`, `node:assert/strict`, `node:fs`, `node:path`, `node:crypto`, `node:child_process`, `node:os`, `node:url`).
 - **UI Kit, Styling & Icon Library**: `N/A — CLI and markdown/hook governance package with no UI layer`.
 - **State, Validation & Data Layer**: File-based SHA-256 manifest (`.agents/.aac-manifest.json`), Markdown-based Sprint DAG (`.agents/memory/sprint/SPRINT.md`, `.agents/memory/sprint/HANDOFF.md`), and stdin/stdout JSON hook protocol (`.agents/hooks.json`).
@@ -25,7 +25,7 @@
 - **Configuration Entry Point**: `bin/cli.mjs` CLI flags (`--target`, `--force`, `--dry-run`, `--with-sidecar`, `--project-id`) and environment variables read at runtime in hooks/CLI/installers.
 - **Required Env / Build Variables** (names only, never values):
   - `AAC_PROJECT_ID` (required only when `--with-sidecar` is enabled; `bin/cli.mjs:17,113`)
-  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v6.6.2`)
+  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v6.7.0`)
   - `AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS` (optional integer days before `SessionStart` ignores stale `.scratch/handoff.md`; default `14`, `0` disables)
   - `AAC_HOOK_AUDIT_LOG` (`"0"` default | `"1"`/`"true"` to append sanitized hook metadata JSONL to `.scratch/hook-audit.jsonl`)
   - `AAC_STOP_CACHE_CROSS_SESSION` (`"0"` default | `"1"`/`"true"` to allow `Stop` fingerprint reuse across conversations on identical state)
@@ -36,7 +36,7 @@
   - `AAC_STOP_RUN_TYPECHECK`, `AAC_STOP_RUN_LINT` (`"1"` default | `"0"`/`"false"` in `.agents/hooks.json`)
   - `AAC_STOP_MAX_RETRIES` (integer `1..10`, default `3`; doom-loop circuit breaker threshold in `.agents/stop-quality.cjs`)
   - `AAC_CMD_COMPRESS_MIN_BYTES` (default `4096`), `AAC_CMD_COMPRESS_MIN_LINES` (default `80`), `AAC_CMD_COMPRESS_DISABLE` (`"0"` default | `"1"`/`"true"`; redaction stays active) in `.agents/post-command.cjs`
-  - Optional project-owned `.agents/harness.json` (`version: 1`, `<= 64 KB`, validated fail-closed by `.agents/harness-config.cjs`) for `exemptFiles`, custom `syntax`, `gates`, `arch`, and `stop.maxRetries`
+  - Optional project-owned `.agents/harness.json` (`version: 1`, `<= 64 KB`, validated fail-closed by `.agents/harness-config.cjs`; see `.agents/harness.example.json`) for `exemptFiles`, custom `syntax`, `gates`, `arch`, `stop.maxRetries`, and `stop.verifyMarkdown`
   - `AAC_STOP_NO_CACHE` (`"0"` default | `"1"`/`"true"` to bypass diff-fingerprint cache in `.agents/hooks.json:62`)
   - `AAC_QUALITY_GATE_RUNNING`, `AAC_SKIP_STOP_TEST` (loop/skip guards in `.agents/hooks.json:62`)
   - Optional GitHub MCP uses an Authorization header configured privately in Antigravity. `GITHUB_PERSONAL_ACCESS_TOKEN` in `.agents/mcp.env.example` is available for local integrations.
@@ -51,7 +51,7 @@
 | `bin/` | Non-destructive CLI installer, upgrader, uninstaller | `bin/cli.mjs` (`runInstallOrUpgrade`, `runUninstall`, `mergeHooks`, `resolveManagedPath`) | Single canonical write path; `install.sh` & `install.ps1` delegate here |
 | `.agents/` | Runtime hooks, git guard, MCP templates, sidecar | `.agents/hooks.json`, `.agents/git-guard.cjs`, `.agents/mcp_config.example.json` | Installed into target projects under `.agents/.aac-manifest.json` |
 | `.agents/rules/` | 8 progressive-disclosure engineering rules | `coding-standards.md`, `ui-and-dry.md`, `security-and-auth.md`, `testing.md`, `database-migrations.md`, `architecture-and-flow.md`, `git-and-context.md`, `release-audit.md` | Triggers: `glob`, `model_decision`, `manual`; each `< 24 KB` |
-| `.agents/skills/` | 19 workflow skills, one legacy compatibility skill, and Node/Python validators | `scan-repo.mjs`, `validate-spec.mjs`, `validate-board.mjs`, `checkpoint.mjs`, `lessons.mjs`, `audit-diff.mjs`, `run-browser.mjs`, `extract-office.py` | Verified by `tests/aac.test.mjs` |
+| `.agents/skills/` | 19 workflow skills, one legacy compatibility skill, and 4 lean Node scripts | `scan-repo.mjs`, `validate-board.mjs`, `checkpoint.mjs`, `audit-diff.mjs` | Verified by `tests/aac.test.mjs` |
 | `.agents/agents/` | 6 sandboxed subagent definitions | `implementation-reviewer.md` (Tier 1), `adversarial-reviewer.md` (Tier 2), `security-auditor.md`, `architecture-planner.md`, `codebase-investigator.md`, `verification-runner.md` | Reviewers use read-only tools/commands (`INV-006`); `mainAgent: false` |
 | `.agents/memory/` | Project-owned agent workspace (excluded from npm package & CLI overwrite/uninstall) | `LESSONS.md`, `adr/0001..0005`, `discovery/*.md`, `specs/*.md`, `sprint/*` | Keeps `docs/` 100% exclusive to application/system documentation |
 | `docs/` | System/platform reference documentation (application/system docs namespace) | `docs/agents/*.md` | Relative links verified by `tests/aac.test.mjs` |
@@ -82,10 +82,8 @@
 | Lifecycle Hooks | `.agents/hooks.json` | `lifecycle-session-bootstrap`, `git-destructive-guard`, `production-no-mock-guard`, `post-edit-backpressure`, `quality-gate-stop-sensor` | `SessionStart`, `PreToolUse`, `PostToolUse`, and monorepo `Stop` runtime guardrails |
 | Stop Verification | `.agents/stop-quality.cjs`, `.agents/bounded-file.cjs`, `.agents/policy-rules.cjs`, `.agents/harness-config.cjs` | Shared polyglot policy rules, optional `.agents/harness.json` validator, doom-loop circuit breaker (`.scratch/hook-state.json`), one cancellable deadline, parallel workspace checks (concurrency 2), bounded regular-file reads | Emits status only, writes bounded redacted failure tail to `.scratch/last-gate.log`, and stores passing snapshots in the worktree Git directory |
 | PostToolUse Filters | `.agents/post-command.cjs`, `.agents/post-edit.cjs` | `processPostCommand` (`run_command` redaction + compression + `.scratch/last-cmd.log`), `processPostEdit` (polyglot fast syntax checks) | Keeps shell output token-lean and secret-free via Antigravity `overwriteResult` |
-| Repo Recon Scanner | `.agents/skills/index-project/scripts/scan-repo.mjs`, `repo-map.mjs` | CLI `--root`, `--scope`, `--budget-chars`, `--json`, `--help` | Detects root + sub-workspaces, `layoutMode` (`single-context` \| `hub-and-spoke`), commands, and on-demand bounded symbol outlines |
-| Spec Validator | `.agents/skills/to-spec/scripts/validate-spec.mjs` | CLI `<spec-path> [--ids]`, `--help` | Enforces required sections, readiness, and verification for declared `REQ`/`NFR`/`SEC`/`INV`/`ERR` IDs |
-| Board DAG Validator | `.agents/skills/to-tickets/scripts/validate-board.mjs` | CLI `<sprint-board-path> [--next \| --resume \| --spec=<path>]` | Validates DAG, wave monotonicity, and wave/status agreement; sorts output by `Wave → topo → numeric #ID`. `--spec` checks bidirectional coverage. |
-| Lessons Query & Validator | `.agents/skills/self-learn/scripts/lessons.mjs` | CLI `--query <scope> \| --validate [--root <dir>]` | Cross-platform query (auto-fallback to legacy `docs/learnings/LESSONS.md`) and validator (`<= 50` active cap, unique IDs, provenance, zero secrets). |
+| Repo Recon Scanner | `.agents/skills/index-project/scripts/scan-repo.mjs` | CLI `--root`, `--json`, `--help` | Detects root + sub-workspaces, `layoutMode` (`single-context` \| `hub-and-spoke`), and multi-language commands |
+| Board DAG Validator | `.agents/skills/to-tickets/scripts/validate-board.mjs` | CLI `<STATE.json\|SPRINT.md> [--next \| --resume \| --brief=#<ID> \| --spec=<path>] [--check-locks]` | Validates `STATE.json` (immutable locked `DEC-###`/EARS checks against `HEAD`, strict `done` evidence gate) or Markdown `SPRINT.md` (with in-process `--spec` ID extraction); emits bounded resume queue or single-ticket brief. |
 | Handoff Snapshot | `.agents/skills/handoff/scripts/checkpoint.mjs` | CLI `[snapshot-id]`, `--help` | Resolves repo root from any subdirectory; hashes HEAD, staged/tracked/untracked changes, and Node runtime (`process.version`). Excludes handoff files and ephemeral hook logs. |
 | Diff Quality Auditor | `.agents/skills/implement/scripts/audit-diff.mjs` | CLI `--root`, `--help` | Scans scoped, Git-visible changes for secrets, mocks/stubs and test tampering, with bounded input and diagnostics |
 | Test Env Isolator | `tests/aac.test.mjs` | `cleanHookEnv` | Strips `AAC_QUALITY_GATE_RUNNING`/`AAC_SKIP_STOP_TEST` for hermetic `Stop` tests |
@@ -107,11 +105,11 @@
 | `INV-002` | User-Edit & `CONTEXT.md` Preservation | `upgrade` must never overwrite user-modified managed files (writes `*.aac-new` instead) and `init`/`upgrade`/`uninstall` must never overwrite/delete `CONTEXT.md` without `--force`. | `bin/cli.mjs` |
 | `INV-003` | Fail-Closed Guardrail Parsing | Malformed stdin in `PreToolUse` hooks or malformed `.aac-manifest.json` / `hooks.json` must abort or return `decision: "ask"`, never silently `allow` or overwrite. | `bin/cli.mjs`, `.agents/hooks.json`, `.agents/git-guard.cjs` |
 | `INV-004` | Constitution & Rule Size Ceiling | `AGENTS.md` must stay `< 3,500` bytes and every rule file `< 24,000` bytes. | `tests/aac.test.mjs` |
-| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, and `SECURITY.md` must reference `6.6.2`. | `tests/aac.test.mjs` |
+| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, and `SECURITY.md` must reference `6.7.0`. | `tests/aac.test.mjs` |
 | `INV-006` | Reviewer Separation of Duty | `implementation-reviewer`, `adversarial-reviewer`, `security-auditor`, and `architecture-planner` must exclude `write_file` and `edit_file` from frontmatter `tools`. | `.agents/agents/*.md`, `tests/aac.test.mjs` |
 | `INV-007` | Secret Non-Echoing Redaction | Secret scanners (`production-no-mock-guard`, `audit-diff.mjs`) report `file:line` + rule category only, never echoing raw secret substrings. | `.agents/hooks.json`, `audit-diff.mjs` |
 | `INV-008` | Monorepo Scan Boundedness | Workspace discovery skips `IGNORE_DIRS` and caps depth (`<= 5`) and workspace count (`<= 100`). | `scan-repo.mjs`, `.agents/hooks.json` |
-| `INV-009` | Spec-to-Board Completeness | Ready specs cover every declared obligation with a public seam and check. `--spec` verifies board/ticket ownership. Ready, active and done tickets require done blockers. | `validate-spec.mjs`, `validate-board.mjs` |
+| `INV-009` | Spec-to-Board Completeness | Ready specs cover every declared obligation with a public seam and check. `--spec` verifies board/ticket ownership. Ready, active and done tickets require done blockers. | `validate-board.mjs` |
 | `INV-010` | Token Deduplication Budget | Shared review criteria live in `review-rubric.md`. Skill and subagent descriptions stay `<= 125` chars. | `AGENTS.md`, `tests/aac.test.mjs` |
 
 | ID | State Machine | State | Allowed Next States | Forbidden Transitions | Trigger / Guard |
@@ -133,5 +131,5 @@
 | `ERR-003` | Node runtime `< 22` during install | Exit code `1` | Abort before any write | `install.sh`, `install.ps1` |
 | `ERR-004` | Missing/unreadable `--root` in `scan-repo.mjs` | Exit code `1` | Print `FAIL: Root directory not found` on `stderr` | `scan-repo.mjs` |
 | `ERR-005` | Changed workspace gate failure in `Stop` | `{ decision: "continue" }` | Report failed gate and status without echoing command output | `.agents/stop-quality.cjs` |
-| `ERR-006` | Unmapped spec IDs or missing Mermaid/ops sections | Exit code `1` | List affected IDs or sections on `stderr` | `validate-spec.mjs` |
+| `ERR-006` | Spec missing `READY FOR TICKETS` verdict or `REQ-###` rows | Exit code `1` | Report error on `stderr` | `validate-board.mjs` |
 | `ERR-007` | Premature `ready`/`in-progress` ticket with unfinished blocker | Exit code `1` | List ticket vs blocker status on `stderr` | `validate-board.mjs` |

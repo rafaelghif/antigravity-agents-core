@@ -1,6 +1,6 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "6.6.2",
+  "version": "6.7.0",
   "description": "Research, ticket delivery, verified handoffs, and local quality gates for Google Antigravity",
   "publishConfig": {
     "access": "public"
@@ -9,13 +9,19 @@
     "aac",
     "aac-core",
     "antigravity",
-    "antigravity-agents-core",
     "google-antigravity",
-    "software-engineering",
-    "scrum",
-    "skills",
-    "subagents",
-    "hooks"
+    "antigravity-skills",
+    "antigravity-rules",
+    "gemini",
+    "ai-coding-agent",
+    "agent-harness",
+    "context-engineering",
+    "lifecycle-hooks",
+    "tdd",
+    "code-review",
+    "agents-md",
+    "multi-language",
+    "developer-tools"
   ],
   "author": "Muhammad Rafael Ghifari <business.rafaelghifari@gmail.com>",
   "license": "MIT",

@@ -28,11 +28,8 @@ Expand a confirmed Discovery Decision Record (`.agents/memory/discovery/<slug>.m
    - **Mermaid Diagrams**: `C4Context`/`C4Container`, `erDiagram` (`PK`/`FK`), `sequenceDiagram`, and `stateDiagram-v2` (from `[*]`), or `N/A — <reason>`.
    - Security (`SEC-###`), startup-validated config, structured logging (`<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, and measured performance or lifecycle budgets (`NFR-###`, `/perf-audit`).
    - Use §9 to map every declared `REQ`, `INV`, `NFR`, `SEC`, and `ERR` ID to a public seam and concrete verification. Put supporting IDs in the related column only when that same seam and verification cover them. Use the board as the source of ticket ownership once split.
-4. **Validate**:
-   ```bash
-   node .agents/skills/to-spec/scripts/validate-spec.mjs .agents/memory/specs/<feature-slug>.md
-   ```
-   *(Pass `--help` only if inspecting options.)*
+   - **100% `/grill-me` / DDR Carry-Through**: Before setting `READY FOR TICKETS`, cross-check every `DEC-###` in the DDR and confirm its concrete decision, edge case, UI layout/copy choice, and rejection appears explicitly in the spec (never silently dropped or watered down).
+4. **Readiness Self-Check**: Verify all required sections exist (`§1–§9`), every `REQ`/`NFR`/`SEC`/`INV`/`ERR` ID maps to a public seam and verification in `§9`, zero blocking `OQ-###` remain, `Verification Command` is exact, and Mermaid/API/Rollout/Observability fields are filled (or `N/A — <reason>`).
 
 ## Route next
 

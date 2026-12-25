@@ -5,7 +5,7 @@ description: Automates live web UI verification and E2E journeys via /browser or
 
 # Browsing & Web Automation
 
-Verify live web UI rendering, responsive layouts, and E2E journeys using `/browser`, Chrome DevTools MCP, or Playwright.
+Automate repeatable Playwright E2E regression checks and screenshot proof for rendered web apps. For quick interactive visual inspection, defer to Antigravity's built-in `/browser` subagent (Chrome DevTools MCP + WebM recording).
 
 ## Decision tree
 
@@ -16,12 +16,11 @@ Verify live web UI rendering, responsive layouts, and E2E journeys using `/brows
    - **Yes** → Confirm the dev server port responds before navigating.
    - **No** → Verify domain allowlist policy ([references/antigravity-subagent.md](./references/antigravity-subagent.md)).
 3. **Which path fits?**
-   - **Interactive visual inspection** → `/browser` or `invoke_subagent`.
-   - **Automated regression check** → Run [scripts/run-browser.mjs](./scripts/run-browser.mjs) or adapt [examples/e2e-journey-example.mjs](./examples/e2e-journey-example.mjs).
+   - **Interactive visual inspection** → Built-in `/browser` subagent.
+   - **Automated regression check** → Adapt [examples/e2e-journey-example.mjs](./examples/e2e-journey-example.mjs) with the project's existing Playwright runner.
 
 ## Workflow
 
 1. Define concrete pass/fail checks (URL, visible role/text, zero `console.error`, zero 4xx/5xx).
 2. Use resilient locators ([references/locators-and-patterns.md](./references/locators-and-patterns.md)): `getByRole` > `getByLabel` > `getByPlaceholder` > `getByText` > `getByTestId`. Ban positional CSS selectors and `waitForTimeout`.
-3. CLI proof: `node .agents/skills/browsing/scripts/run-browser.mjs http://localhost:3000 .scratch/ui-proof.png`
-4. Verify exit code `0`, confirm screenshot exists, ensure headless browser exits cleanly, and stop.
+3. Verify exit code `0`, confirm screenshot/video proof exists, ensure browser closes cleanly, and stop.

@@ -181,7 +181,7 @@ Rules versus skills: a **rule** states a constraint or invariant; a **skill** pa
 
 ## 14. MCP Credential Hygiene
 
-`mcp_config.json` supports `command`/`args`/`env` for local Stdio servers and `url` (canonical Streamable HTTP, with `serverUrl` supported for backward compatibility) for remote servers, plus `cwd`, `timeoutSeconds`, `disabled`, `enabledTools`, and `disabledTools`. Note that legacy HTTP+SSE transport (`/sse`) is unsupported; remote servers must expose a Streamable HTTP endpoint (`/mcp`) or connect via a stdio bridge (`mcp-remote`).
+`mcp_config.json` supports `command`/`args`/`env` for local Stdio servers and `serverUrl` (canonical Streamable HTTP, with `url` also accepted) for remote servers, plus `cwd`, `timeoutSeconds`, `disabled`, `enabledTools`, and `disabledTools`. Note that legacy HTTP+SSE transport (`/sse`) is unsupported; remote servers must expose a Streamable HTTP endpoint (`/mcp`) or connect via a stdio bridge (`mcp-remote`).
 
 - Put secrets in `env`, never in `args` or `headers` committed to the repository: command-line arguments appear in process listings (`ps`, `/proc/<pid>/cmdline`) and shell history.
 - The optional [GitHub MCP example](../../.agents/mcp_config.example.json) uses GitHub-hosted Streamable HTTP. Add authentication through Antigravity's private settings and use a narrowly scoped token. [GitHub's Antigravity guide](https://github.com/github/github-mcp-server/blob/main/docs/installation-guides/install-antigravity.md)

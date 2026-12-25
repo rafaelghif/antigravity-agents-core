@@ -12,7 +12,11 @@ const secretRules = [
   ['aws-key', /(?:A3T[A-Z0-9]|AKIA|ASIA)[A-Z0-9]{16}/],
   ['github-token', /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}/],
   ['github-pat', /github_pat_[A-Za-z0-9_]{22,255}/],
-  ['slack-token', /xox[baprs]-[0-9a-zA-Z-]{10,48}/],
+  ['slack-token', /xox[baprs]-[0-9a-zA-Z-]{10,48}|xoxe-(?:[0-9]+-)?[0-9a-zA-Z-]{10,128}/],
+  ['slack-webhook', /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]{20,}/],
+  ['discord-webhook', /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{40,}/],
+  ['sendgrid-key', /\bSG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{30,}/],
+  ['twilio-sid', /\bAC[a-f0-9]{32}\b/],
   ['gcp-key', /AIza[0-9A-Za-z\-_]{35}/],
   ['stripe-key', /sk_(?:live|test)_[0-9a-zA-Z]{16,}/],
   ['openai-key', /sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/],
@@ -25,13 +29,16 @@ const secretRules = [
   ['private-key', /-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|PGP|ENCRYPTED) )?PRIVATE KEY-----/],
 ];
 
+// Only markdown and *.example files are exempt from secret scanning.
+// Active config files (package.json, hooks.json, harness.json) are ALWAYS secret-scanned.
+const isSecretExempt = (file) => /\.md$|\.example(?:\.[^.]+)?$/i.test(file);
 const isDocOrExample = (file) => /\.md$|\.example(?:\.[^.]+)?$|(?:^|[\\/])(?:hooks|package|harness)\.json$/i.test(file);
 const isTestFile = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift|cs|php))|(?:^|[\\/])(?:test|tests|__tests__|integration_test|fixtures?|mocks?)[\\/]/i.test(file) && !/\.(?:md|json)$/i.test(file);
 const isTestOnly = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift|cs|php))|(?:^|[\\/])(?:test|tests|__tests__|integration_test)[\\/]/i.test(file);
 const isSyntheticExempt = (file) => isTestFile(file) || isDocOrExample(file);
 
 // Polyglot guard targeting mock/fake/dummy/stub stores, IDs, factories, and deferred TODO stubs
-// without matching ordinary words like `mockups`, `stubHeight`, or `fakeDetector`.
+// without matching ordinary words like `mockups`, `stubHeight`, `fakeDetector`, or `// TODO(name):`.
 const disallowedPatternRe = new RegExp([
   // JS / TS / Dart declarations & factories
   String.raw`\b(?:const|let|var|final)\s+(?:(?:mock|fake|dummy)(?:[A-Z_]\w*)|stub(?:_|\b|(?:Db|Database|Store|Repo|Repository|User|Users|Data|Token|Key|Id|Client|Service|Server|Api|Auth|Payment|Gateway|Response|Result|Payload|List|Items|Config|Env|Session|Handler|Provider|Adapter|Cache|Queue)\w*))\s*(?::[^=]+)?=`,
@@ -44,7 +51,7 @@ const disallowedPatternRe = new RegExp([
   String.raw`\b(?:let\s+(?:mut\s+)?)?(?:mock|fake|dummy)_(?:db|database|store|repo|repository|users?|data|token|key|id|client|service|api|auth|payment)\s*(?::[^=]+)?=`,
   // Rust / Kotlin / C# / PHP unimplemented stubs & deferred TODOs
   String.raw`\b(?:todo|unimplemented)!\s*\(`,
-  String.raw`\bTODO\s*\(`,
+  String.raw`\bTODO\s*\(\s*['"]`,
   String.raw`\bNotImplementedException\s*\(`,
   String.raw`LogicException\s*\(\s*['"]TODO`,
   String.raw`TODO:\s*(?:implement|add|fix)`,
@@ -53,7 +60,8 @@ const disallowedPatternRe = new RegExp([
 const tamperingRe = new RegExp([
   String.raw`\.skip\s*\(`,
   String.raw`\b(?:it|test|describe)\.skip\b`,
-  String.raw`\b(?:xit|xdescribe)\s*\(`,
+  String.raw`\btest\.todo\s*\(`,
+  String.raw`\b(?:xit|xtest|xdescribe)\s*\(`,
   String.raw`\bskip:\s*true`,
   String.raw`@pytest\.mark\.(?:skip|xfail)\b`,
   String.raw`\bpytest\.skip\s*\(`,
@@ -64,6 +72,7 @@ const tamperingRe = new RegExp([
   String.raw`\[(?:Fact|Theory)\s*\([^)]*Skip\s*=`,
   String.raw`\bmarkTestSkipped\s*\(`,
   String.raw`\bexpect\s*\(\s*true\s*\)\.toBe\s*\(\s*true\s*\)`,
+  String.raw`\bexpect\s*\(\s*1\s*\)\.toBe\s*\(\s*1\s*\)`,
   String.raw`\bexpect\s*\(\s*true\s*,\s*isTrue\s*\)`,
   String.raw`\bassert(?:\.ok)?\s*\(\s*true\s*\)`,
 ].join('|'), 'i');
@@ -168,11 +177,12 @@ function evaluateWriteGuard(payload) {
       };
     }
   }
+  const secretExempt = isSecretExempt(file) || configExempt;
   const docOrExample = isDocOrExample(file) || configExempt;
   const exemptFromSynthetic = isSyntheticExempt(file) || configExempt;
   const body = extractWriteBody(payload);
 
-  const matchedSecrets = docOrExample ? [] : matchSecretRules(body);
+  const matchedSecrets = secretExempt ? [] : matchSecretRules(body);
   if (matchedSecrets.length) {
     return {
       decision: 'ask',
@@ -196,7 +206,7 @@ function evaluateWriteGuard(payload) {
     return {
       decision: 'ask',
       rule: 'anti-test-tampering',
-      reason: 'Blocked by Anti-Test-Tampering Guard: skipping tests (.skip, skip: true, xit, etc.) or tautological assertions are prohibited in test files. Fix production logic instead of bypassing tests.',
+      reason: 'Blocked by Anti-Test-Tampering Guard: skipping tests (.skip, skip: true, xit, xtest, test.todo, etc.) or tautological assertions are prohibited in test files. Fix production logic instead of bypassing tests.',
     };
   }
   return { decision: 'allow' };
@@ -204,6 +214,7 @@ function evaluateWriteGuard(payload) {
 
 module.exports = {
   secretRules,
+  isSecretExempt,
   isDocOrExample,
   isTestFile,
   isTestOnly,

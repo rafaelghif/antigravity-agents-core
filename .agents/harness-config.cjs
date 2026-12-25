@@ -9,8 +9,10 @@ const MAX_SYNTAX_RULES = 32;
 const MAX_ARCH_COMMANDS = 8;
 const MAX_ARGS = 16;
 const ALLOWED_TOP_KEYS = new Set(['version', 'exemptFiles', 'syntax', 'gates', 'arch', 'stop']);
+const ALLOWED_STOP_KEYS = new Set(['maxRetries', 'verifyMarkdown']);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const EXT_RE = /^\.[a-z0-9]{1,12}$/i;
+const SHELL_META_RE = /[;&|`$<>%\r\n]/;
 
 function defaultHarnessConfig() {
   return {
@@ -19,7 +21,7 @@ function defaultHarnessConfig() {
     syntax: {},
     gates: null,
     arch: [],
-    stop: { maxRetries: null },
+    stop: { maxRetries: null, verifyMarkdown: false },
   };
 }
 
@@ -55,6 +57,9 @@ function validateCommandArray(arr, label) {
   return arr.map((item) => {
     if (typeof item !== 'string' || !item.trim() || item.includes('\0')) {
       throw new Error(`Invalid harness.json: ${label} elements must be non-empty strings.`);
+    }
+    if (process.platform === 'win32' && SHELL_META_RE.test(item)) {
+      throw new Error(`Invalid harness.json: ${label} element contains unsafe Windows shell metacharacter.`);
     }
     return item;
   });
@@ -126,13 +131,19 @@ function validateHarnessConfig(raw) {
     if (!isPlainObject(raw.stop)) throw new Error('Invalid harness.json: stop must be an object.');
     assertNoForbiddenKeys(raw.stop, 'stop');
     for (const key of Object.keys(raw.stop)) {
-      if (key !== 'maxRetries') throw new Error(`Invalid harness.json: unknown key 'stop.${key}'.`);
+      if (!ALLOWED_STOP_KEYS.has(key)) throw new Error(`Invalid harness.json: unknown key 'stop.${key}'.`);
     }
     if (raw.stop.maxRetries !== undefined) {
       if (!Number.isInteger(raw.stop.maxRetries) || raw.stop.maxRetries < 1 || raw.stop.maxRetries > 10) {
         throw new Error('Invalid harness.json: stop.maxRetries must be an integer between 1 and 10.');
       }
       out.stop.maxRetries = raw.stop.maxRetries;
+    }
+    if (raw.stop.verifyMarkdown !== undefined) {
+      if (typeof raw.stop.verifyMarkdown !== 'boolean') {
+        throw new Error('Invalid harness.json: stop.verifyMarkdown must be a boolean.');
+      }
+      out.stop.verifyMarkdown = raw.stop.verifyMarkdown;
     }
   }
 
