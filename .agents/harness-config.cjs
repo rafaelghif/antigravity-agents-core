@@ -22,7 +22,9 @@ const ALLOWED_INIT_COMMAND_KEYS = new Set(['command', 'timeoutMs']);
 const ALLOWED_GATE_ITEM_KEYS = new Set(['gate', 'command']);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const EXT_RE = /^\.[a-z0-9]{1,12}$/i;
-const SHELL_META_RE = /[;&|`$<>%\r\n^"!()]/;
+const SHELL_META_RE = /[;&|`$<>%\r\n^]/;
+const WIN_SHELL_EXTRA_RE = /["!()]/;
+const isDirectWinBinary = (bin) => bin === process.execPath || (typeof bin === 'string' && path.isAbsolute(bin) && /\.(?:exe|com)$/i.test(bin));
 const MAX_CODEMAP_LIST = 64;
 
 function defaultHarnessConfig() {
@@ -76,11 +78,12 @@ function validateCommandArray(arr, label) {
   if (!Array.isArray(arr) || arr.length === 0 || arr.length > MAX_ARGS) {
     throw new Error(`Invalid harness.json: ${label} must be a non-empty array of 1..${MAX_ARGS} strings.`);
   }
+  const needsShellCheck = process.platform === 'win32' && !isDirectWinBinary(arr[0]);
   return arr.map((item) => {
     if (typeof item !== 'string' || !item.trim() || item.includes('\0')) {
       throw new Error(`Invalid harness.json: ${label} elements must be non-empty strings.`);
     }
-    if (process.platform === 'win32' && SHELL_META_RE.test(item)) {
+    if (process.platform === 'win32' && (SHELL_META_RE.test(item) || (needsShellCheck && WIN_SHELL_EXTRA_RE.test(item)))) {
       throw new Error(`Invalid harness.json: ${label} element contains unsafe Windows shell metacharacter.`);
     }
     return item;
