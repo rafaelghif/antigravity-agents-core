@@ -1,7 +1,7 @@
 # Ticket #35: Align Workflow Skills & Review Rubric to v7.0 Lifecycle & `CODEMAP.md`
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#29, #31, #32, #33, #34` | **Unblocks**: `#37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -29,10 +29,10 @@
 - **Happy Path Flow**: Any engineer invokes `/discover`, `/to-spec`, `/implement`, `/code-review`, or `/database-migration` → instructions consistently point to `project-init`, `CODEMAP.md`, `docs/` canonical specs, `harness.json` v2 sensors, and `--check-scope`.
 - **Edge & Failure Flows**: Verify every relative markdown link across touched files and verify `implement/SKILL.md` remains free of forbidden legacy orchestration strings (`P1-8`).
 - **Execution Checklist**:
-  - [ ] Step 1: Update `discover/SKILL.md` and `to-spec/SKILL.md` to reference `docs/{PRD,ARCHITECTURE,SCHEMA}.md`, `docs/openapi.yaml`, and `CODEMAP.md` without duplicating app-level docs inside every feature spec.
-  - [ ] Step 2: Update `implement/SKILL.md` with pre-edit `--check-stale`, optional `initCommand` readiness check, and pre-`in-review` `--check-scope`.
-  - [ ] Step 3: Update `code-review/SKILL.md`, `review-rubric.md`, and `database-migration/SKILL.md` for `sqlGuard`, `prodConsole`, `localhostUrl`, scope drift, and `docs/SCHEMA.md` updates.
-  - [ ] Step 4: Verify all relative links and run Verification Command + `audit-diff.mjs` + `/code-review`.
+  - [x] Step 1: Update `discover/SKILL.md` and `to-spec/SKILL.md` to reference `docs/{PRD,ARCHITECTURE,SCHEMA}.md`, `docs/openapi.yaml`, and `CODEMAP.md` without duplicating app-level docs inside every feature spec.
+  - [x] Step 2: Update `implement/SKILL.md` with pre-edit `--check-stale`, optional `initCommand` readiness check, and pre-`in-review` `--check-scope`.
+  - [x] Step 3: Update `code-review/SKILL.md`, `review-rubric.md`, and `database-migration/SKILL.md` for `sqlGuard`, `prodConsole`, `localhostUrl`, scope drift, and `docs/SCHEMA.md` updates.
+  - [x] Step 4: Verify all relative links and run Verification Command + `audit-diff.mjs` + `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -65,11 +65,11 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT reference nonexistent CLI flags or skills. Do NOT change skill frontmatter descriptions past `180` chars.
 - **Verification Command**: `npm test`
-- [ ] `AC-01`: **WHEN** `discover`, `to-spec`, `implement`, `code-review`, `review-rubric.md`, and `database-migration` are scanned, **THE** files **SHALL** reference `CODEMAP.md` / `--check-stale`, `docs/` canonical artifacts, `--check-scope`, and `sqlGuard` consistently with zero broken relative links (`REQ-007`, `INV-011`).
-- [ ] `AC-02`: **WHEN** `tests/aac.test.mjs` runs `P1-6`, `P1-7`, and `P1-8`, **THE** checks **SHALL** pass with `implement/SKILL.md` free of `invoke_subagent`/`wave-execute` and all descriptions within budget (`REQ-007`, `NFR-001`).
+- [x] `AC-01`: **WHEN** `discover`, `to-spec`, `implement`, `code-review`, `review-rubric.md`, and `database-migration` are scanned, **THE** files **SHALL** reference `CODEMAP.md` / `--check-stale`, `docs/` canonical artifacts, `--check-scope`, and `sqlGuard` consistently with zero broken relative links (`REQ-007`, `INV-011`).
+- [x] `AC-02`: **WHEN** `tests/aac.test.mjs` runs `P1-6`, `P1-7`, and `P1-8`, **THE** checks **SHALL** pass with `implement/SKILL.md` free of `invoke_subagent`/`wave-execute` and all descriptions within budget (`REQ-007`, `NFR-001`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: All core workflow skills aligned to v7.0 contracts for `#37` eval/docs parity.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `task-1112` (`exit 0`): `npm test` `31/31 pass, 0 fail, 0 skipped` (incl. `P1-6`, `P1-7`, `P1-8`, `v7 align workflow skills #35`); `audit-diff.mjs` PASS (12 files); `--check-scope` PASS (8 files).
+- **Downstream Contracts**: All core workflow skills (`discover`, `to-spec`, `implement`, `code-review`, `review-rubric.md`, `database-migration`) aligned to v7.0 contracts for `#37` eval/docs parity.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

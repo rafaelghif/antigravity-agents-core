@@ -9,8 +9,9 @@ Resolve behavior-changing gaps before editing. Use [the discovery checklist](ref
 
 ## Decision tree
 
-1. **Is the missing fact already answered in the repository (`CONTEXT.md`, manifests, code)?**
-   - **Yes** → Read the smallest relevant section and cite `path:line`.
+1. **Is this a greenfield app or is the missing fact already answered in the repository (`CONTEXT.md`, `.agents/memory/CODEMAP.md`, `docs/`, manifests, code)?**
+   - **Greenfield (missing `docs/` baseline)** → Run `/project-init` first to scaffold non-destructive `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/SCHEMA.md`, and `docs/openapi.yaml` (keeping agent artifacts in `.agents/memory/`).
+   - **Brownfield (answered in repo)** → Check `.agents/memory/CODEMAP.md` (run `node .agents/skills/index-project/scripts/scan-repo.mjs --check-stale` if stale) and read the smallest relevant section citing `path:line`.
    - **No** → Proceed to step 2.
 2. **Are you proposing an external library, auth pattern, DB design, UI system, or framework best practice?**
    - **Yes** → **Mandatory Live Research Gate**: Use `/research` for the installed version and current primary docs before recommending an option. For UI/UX screens or redesigns, pair with `/ui-ux-design` to settle the **Design Brief** (product archetype, 2–3 concrete visual/layout directions via `ask_question`, typography pairing, information density, palette/tokens, ID/EN language & tone, and primary UX task flow).

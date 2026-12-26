@@ -1,7 +1,7 @@
 # Ticket #37: Zero-Network Mini Eval Suite & Full Docs / Test Parity (`22` Skills)
 
 - **Wave**: `Wave 4` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#31, #32, #33, #34, #35, #36` | **Unblocks**: `#38`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`

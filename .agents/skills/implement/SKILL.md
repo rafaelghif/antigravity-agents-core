@@ -17,8 +17,8 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
    - `blocked` → Report the blockers. `done` → Confirm authorization before reopening.
    - `in-review` → Reconcile evidence via `/handoff`, then resume Phase 3 at the first pending or stale check.
    - `in-progress` → Continue from the matching checkpoint via `/handoff`. `ready` or ad-hoc work → Start at step 3.
-3. **`CONTEXT.md` missing, unindexed template, or stale vs current manifests?**
-   - **Yes** → Run `/index-project` first to ground installed library versions, commands, and shared assets.
+3. **`CONTEXT.md` / `.agents/memory/CODEMAP.md` missing, unindexed template, or stale vs current manifests?**
+   - **Yes** → Run `node .agents/skills/index-project/scripts/scan-repo.mjs --check-stale` (exit `2` means stale/missing). Run `/index-project` (or `--write-codemap`) first to ground installed library versions, commands, exports, and shared assets. For greenfield repos missing `docs/`, run `/project-init` first.
    - **No** → Execute Phases 1–3.
 
 ## Phase 1: Research-First Grounding, Reuse & Simple Design
@@ -28,7 +28,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
    - Verify exact installed library versions in manifests (`CONTEXT.md` + lockfile/manifest).
    - Run `/research` (`search_web` against primary docs) to confirm non-deprecated APIs, optimal schema/indexes, security defaults, scalability/perf, upgradable module seams, and simplest idiomatic code (KISS). Skip web search on pure local fixes.
    - For dependency, runtime or CI changes, use the supply-chain evidence checklist in `/research` and retain its dated result with the check evidence.
-4. **Reuse, Lessons & Callers**: Read the assigned ticket (or run `validate-board.mjs .agents/memory/sprint/STATE.json --brief=#<NN>` on resume to pull locked decisions, EARS acceptance, upstream `Downstream Contracts`, and `nextPendingStep`) and relevant index sections. For high-risk or recurring changes, check `.agents/memory/LESSONS.md` (`rg -i '<scope>'`). Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint via `/handoff` (and run native `/compact` when `/context` feels crowded) if work spans context windows.
+4. **Reuse, Lessons, `initCommand` & Callers**: Read the assigned ticket (or run `validate-board.mjs .agents/memory/sprint/STATE.json --brief=#<NN>` on resume to pull locked decisions, Ticketing v2 fields `type`/`sliceType`/`contractRefs`/`migrationRef`/`adrRefs`, optional `initCommand`, EARS acceptance, upstream `Downstream Contracts`, and `nextPendingStep`) and relevant index/canonical `docs/` sections. Treat `initCommand` as **readiness info only** — never execute it automatically (confirm with the user or run explicitly via `aac doctor --run-init`). For high-risk or recurring changes, check `.agents/memory/LESSONS.md` (`rg -i '<scope>'`). Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint via `/handoff` (and run native `/compact` when `/context` feels crowded) if work spans context windows.
 5. **Design Check** (invoke `/codebase-design` for non-trivial modules/seams): simple code (no premature wrappers), narrow DI seam for external I/O/SDK upgradability, O(n)/O(1) + zero N+1, disposal, typed config, `<REDACTED>` structured logs.
 
 ## Phase 2: TDD Execution
@@ -38,6 +38,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 
 ## Phase 3: Verification, Review, Learning & Handover
 1. **Deterministic Gate (Once After Final Edit)**:
+   - Run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --check-scope` before `in-review` (warn exit `0` by default; pass `--strict` when CI/repo enforces `scopeDrift: "strict"`).
    - Update `STATE.json` to `in-review` and run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (mirrors `SPRINT.md` and ticket header) before running final verification and `/code-review`. If review may span sessions, capture the `/handoff` snapshot before checks and append a pause row to `PROGRESS.md`.
    - Confirm all acceptance criteria and edge cases are met. For UI edits, run visual self-critique via `/browser` or Playwright desktop (`1440×900`) + mobile (`390×844`) screenshots using `/ui-ux-design` (`references/visual-critique-checklist.md`); if no dev server or browser exists, run the static-audit checklist and record an honest blocker note in review evidence.
    - Run `node .agents/skills/implement/scripts/audit-diff.mjs` + repo's real test, typecheck, lint, and build commands (`exit 0`). Do not re-run passing checks unless files change.

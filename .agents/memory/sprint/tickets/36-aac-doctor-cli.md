@@ -1,7 +1,7 @@
 # Ticket #36: Add `aac doctor` Health & Doc-Gardening CLI Command
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#29, #30` | **Unblocks**: `#37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -25,10 +25,10 @@
 - **Happy Path Flow**: Team runs `node bin/cli.mjs doctor --target .` → sees concise pass/warn/fail table with remediation commands. In CI, team runs `node bin/cli.mjs doctor --strict --json` → deterministic JSON report exiting `1` if any index drift, broken link, or invalid config exists.
 - **Edge & Failure Flows**: Missing `targetDir` exits `1`; malformed `.aac-manifest.json` or `harness.json` reports `fail` with remediation hint (never crashes with raw stack trace); symlinked markdown links escaping `targetDir` report `fail` (`SEC-001`); `initCommand` configured WITHOUT `--run-init` reports `pass`/`info` ("configured; pass --run-init to execute") and NEVER spawns a process!
 - **Execution Checklist**:
-  - [ ] Step 1: Add `doctor` flag parsing (`--strict`, `--json`, `--run-init`), `runDoctor()`, and help text to `bin/cli.mjs`.
-  - [ ] Step 2: Implement bounded, symlink-safe checks: manifest integrity, `CONTEXT.md` presence/unindexed, `CODEMAP.md` drift (calling `scan-repo.mjs --check-stale` with `shell: false`), `harness.json` validation (via `harness-config.cjs`), broken relative markdown links in `docs/` & `.agents/memory/`, and `initCommand` status / explicit `--run-init`.
-  - [ ] Step 3: Add `v7 aac doctor` tests in `tests/aac.test.mjs` covering clean repo, missing/stale index (exit `0` warn vs exit `1` `--strict`), broken link, malformed `harness.json`, `--json` schema, symlink escape rejection, and proving `initCommand` NEVER runs without `--run-init` (and runs with `--run-init`).
-  - [ ] Step 4: Run Verification Command, `audit-diff.mjs`, and `/code-review`.
+  - [x] Step 1: Add `doctor` flag parsing (`--strict`, `--json`, `--run-init`), `runDoctor()`, and help text to `bin/cli.mjs`.
+  - [x] Step 2: Implement bounded, symlink-safe checks: manifest integrity, `CONTEXT.md` presence/unindexed, `CODEMAP.md` drift (calling `scan-repo.mjs --check-stale` with `shell: false`), `harness.json` validation (via `harness-config.cjs`), broken relative markdown links in `docs/` & `.agents/memory/`, and `initCommand` status / explicit `--run-init`.
+  - [x] Step 3: Add `v7 aac doctor` tests in `tests/aac.test.mjs` covering clean repo, missing/stale index (exit `0` warn vs exit `1` `--strict`), broken link, malformed `harness.json`, `--json` schema, symlink escape rejection, and proving `initCommand` NEVER runs without `--run-init` (and runs with `--run-init`).
+  - [x] Step 4: Run Verification Command, `audit-diff.mjs`, and `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -59,12 +59,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT pass `shell: true` anywhere in `runDoctor`. Do NOT mutate user files during `doctor`.
 - **Verification Command**: `npm test`
-- [ ] `AC-01`: **WHEN** `bin/cli.mjs doctor --json` runs on healthy vs stale/broken fixture repos, **THE** command **SHALL** emit valid JSON reporting manifest, `CONTEXT.md`, `CODEMAP.md`, `harness.json`, markdown links, and `initCommand` status with concrete remediation hints (`REQ-008`, `ERR-004`).
-- [ ] `AC-02`: **WHEN** a repo has warnings only, **THE** `doctor` command **SHALL** exit `0` by default and exit `1` with `--strict` (`REQ-008`, `INV-013`).
-- [ ] `AC-03` (**Security**): **IF** `harness.json` defines an `initCommand` that writes a sentinel file, **THE** `doctor` command **SHALL NOT** create the sentinel without `--run-init`, and **SHALL** execute safely via argv array (`shell: false`) when `--run-init` is explicitly passed (`INV-014`, `SEC-002`).
+- [x] `AC-01`: **WHEN** `bin/cli.mjs doctor --json` runs on healthy vs stale/broken fixture repos, **THE** command **SHALL** emit valid JSON reporting manifest, `CONTEXT.md`, `CODEMAP.md`, `harness.json`, markdown links, and `initCommand` status with concrete remediation hints (`REQ-008`, `ERR-004`).
+- [x] `AC-02`: **WHEN** a repo has warnings only, **THE** `doctor` command **SHALL** exit `0` by default and exit `1` with `--strict` (`REQ-008`, `INV-013`).
+- [x] `AC-03` (**Security**): **IF** `harness.json` defines an `initCommand` that writes a sentinel file, **THE** `doctor` command **SHALL NOT** create the sentinel without `--run-init`, and **SHALL** execute safely via argv array (`shell: false`) when `--run-init` is explicitly passed (`INV-014`, `SEC-002`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: `bin/cli.mjs doctor [--target <dir>] [--strict] [--json] [--run-init]`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE WITH NITS` (Tier 2; 🟢 unclosed code-fence regex heuristic in `checkDoctorMarkdownLinks`, document manifest-mismatch vs `.aac-new` nuance in `#38`) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `task-1112` (`exit 0`): `npm test` `31/31 pass, 0 fail, 0 skipped`; `npm run pack:check` (`103` files); `audit-diff.mjs` PASS (12 files); live `node bin/cli.mjs doctor --target . --json` (`ok: true, status: "warn"`, `73` md files scanned, `0` broken links).
+- **Downstream Contracts**: `bin/cli.mjs doctor [--target <dir>] [--strict] [--json] [--run-init]` (`{ ok, status, targetDir, checks[] }`, 6 symlink-safe checks, `shell: false`, explicit `--run-init` only, `<REDACTED>` output).
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

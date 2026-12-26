@@ -21,12 +21,12 @@ Expand a confirmed Discovery Decision Record (`.agents/memory/discovery/<slug>.m
 
 ## Workflow
 
-1. **Ground Against Repo**: Read DDR/PRD and `CONTEXT.md` once; cite verified `path:symbol` reusable assets, config loaders, and loggers.
+1. **Ground Against Repo**: Read DDR/PRD, `CONTEXT.md`, and `.agents/memory/CODEMAP.md` (refresh via `scan-repo.mjs --write-codemap` if `--check-stale` exits `2`). Link canonical living app docs (`docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/SCHEMA.md`, `docs/openapi.yaml`) instead of duplicating app-wide schemas/contracts inside every feature spec; cite verified `path:symbol` reusable assets, config loaders, and loggers.
 2. **Classify Facts (`KNOWN` / `OPEN` / `ASSUMED` / `N/A`)**: Copy schemas, numbers, and commands verbatim; mark inapplicable sections `N/A — <reason>`.
 3. **Specify Contracts**. Keep the smallest complete contract and include diagrams and operational details where the change applies.
    - Functional `REQ-###` (Given/When/Then), `INV-###`/`ST-###`, and (when UI applies) **UI/UX Brief & Flow** via `/ui-ux-design` (product archetype, primary JTBD flow, WCAG 2.2 AA targets, natural ID/EN microcopy, authentic sample data, and all 6 UI states).
    - **Mermaid Diagrams**: `C4Context`/`C4Container`, `erDiagram` (`PK`/`FK`), `sequenceDiagram`, and `stateDiagram-v2` (from `[*]`), or `N/A — <reason>`.
-   - Security (`SEC-###`), startup-validated config, structured logging (`<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, and measured performance or lifecycle budgets (`NFR-###`, `/perf-audit`).
+   - Security (`SEC-###`), startup-validated config (including `.agents/harness.json` v2 warn-first vs opt-in `strict` `enforcement` sensors when applicable), structured logging (`<REDACTED>`), API Contract (`docs/openapi.yaml` / `AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, and measured performance or lifecycle budgets (`NFR-###`, `/perf-audit`).
    - Use §9 to map every declared `REQ`, `INV`, `NFR`, `SEC`, and `ERR` ID to a public seam and concrete verification. Put supporting IDs in the related column only when that same seam and verification cover them. Use the board as the source of ticket ownership once split.
    - **100% `/grill-me` / DDR Carry-Through**: Before setting `READY FOR TICKETS`, cross-check every `DEC-###` in the DDR and confirm its concrete decision, edge case, UI layout/copy choice, and rejection appears explicitly in the spec (never silently dropped or watered down).
 4. **Readiness Self-Check**: Verify all required sections exist (`§1–§9`), every `REQ`/`NFR`/`SEC`/`INV`/`ERR` ID maps to a public seam and verification in `§9`, zero blocking `OQ-###` remain, `Verification Command` is exact, and Mermaid/API/Rollout/Observability fields are filled (or `N/A — <reason>`).

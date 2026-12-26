@@ -1,10 +1,13 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
 const VERSION = '6.8.0';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -14,16 +17,22 @@ let targetDir = process.cwd();
 let force = false;
 let dryRun = false;
 let withSidecar = false;
+let strict = false;
+let asJson = false;
+let runInit = false;
 let projectId = process.env.AAC_PROJECT_ID || '';
 
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === 'init' || a === 'upgrade' || a === 'uninstall' || a === 'help') cmd = a;
+  if (a === 'init' || a === 'upgrade' || a === 'uninstall' || a === 'doctor' || a === 'help') cmd = a;
   else if (a === '--help' || a === '-h') cmd = 'help';
   else if (a === '--version' || a === '-v') cmd = 'version';
   else if (a === '--force' || a === '-f') force = true;
   else if (a === '--dry-run') dryRun = true;
   else if (a === '--with-sidecar') withSidecar = true;
+  else if (a === '--strict') strict = true;
+  else if (a === '--json') asJson = true;
+  else if (a === '--run-init') runInit = true;
   else if (a === '--project-id' && args[i + 1]) projectId = args[++i];
   else if (a.startsWith('--project-id=')) projectId = a.slice('--project-id='.length);
   else if (a === '--target' && args[i + 1]) targetDir = path.resolve(args[++i]);
@@ -344,8 +353,416 @@ function runUninstall() {
   console.log('✅ Uninstall complete (CONTEXT.md, .agents/memory/, and user modifications preserved).');
 }
 
+function isWithinRealRoot(realRoot, targetPath) {
+  try {
+    const resolved = fs.realpathSync.native(targetPath);
+    const rel = path.relative(realRoot, resolved);
+    return !rel.startsWith('..') && !path.isAbsolute(rel);
+  } catch {
+    return false;
+  }
+}
+
+function redactOutput(raw) {
+  return String(raw || '')
+    .replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b/g, '<REDACTED>')
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{16,}\b/g, '<REDACTED>')
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, '<REDACTED>')
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, '<REDACTED>')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer <REDACTED>')
+    .replace(/((?:password|token|secret|api[_-]?key)\s*[:=]\s*["']?)[^\s"'&]+/gi, '$1<REDACTED>')
+    .slice(0, 400);
+}
+
+function readHeaderSafe(filePath, realRoot, maxBytes = 4096) {
+  if (!isWithinRealRoot(realRoot, filePath)) return null;
+  let fd;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(maxBytes);
+    const n = fs.readSync(fd, buf, 0, maxBytes, 0);
+    return buf.toString('utf8', 0, n);
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch { /* ignore close error */ }
+    }
+  }
+}
+
+function checkDoctorMarkdownLinks(realRoot) {
+  const MAX_FILES = 500;
+  const MAX_MD_BYTES = 262144;
+  const scanRoots = ['docs', '.agents/memory'];
+  const broken = [];
+  const escaped = [];
+  let scanned = 0;
+
+  const walk = (dir) => {
+    if (scanned >= MAX_FILES || !fs.existsSync(dir)) return;
+    if (!isWithinRealRoot(realRoot, dir)) {
+      escaped.push(path.relative(realRoot, dir).replace(/\\/g, '/'));
+      return;
+    }
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (scanned >= MAX_FILES) break;
+      const full = path.join(dir, entry.name);
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      if (entry.isSymbolicLink()) {
+        if (!isWithinRealRoot(realRoot, full)) {
+          escaped.push(path.relative(realRoot, full).replace(/\\/g, '/'));
+        }
+        continue;
+      }
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && entry.name.endsWith('.md')) {
+        scanned += 1;
+        let st;
+        try {
+          st = fs.lstatSync(full);
+        } catch {
+          continue;
+        }
+        if (!st.isFile() || st.size > MAX_MD_BYTES) continue;
+        const content = fs.readFileSync(full, 'utf8').replace(/```[\s\S]*?```/g, '').replace(/~~~[\s\S]*?~~~/g, '');
+        const relFile = path.relative(realRoot, full).replace(/\\/g, '/');
+        for (const match of content.matchAll(/\]\(([^)\s]+)\)/g)) {
+          const href = match[1];
+          if (/^(https?:|mailto:|#|file:|conversation:)/i.test(href)) continue;
+          const targetPart = href.split('#')[0].split('?')[0];
+          if (!targetPart || /[<>{*]/.test(targetPart)) continue;
+          const resolved = path.resolve(path.dirname(full), targetPart);
+          const relCheck = path.relative(realRoot, resolved);
+          if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+            escaped.push(`${relFile} -> ${href}`);
+            continue;
+          }
+          if (!fs.existsSync(resolved)) {
+            broken.push(`${relFile} -> ${href}`);
+            continue;
+          }
+          if (!isWithinRealRoot(realRoot, resolved)) {
+            escaped.push(`${relFile} -> ${href}`);
+          }
+        }
+      }
+    }
+  };
+
+  for (const rel of scanRoots) walk(path.join(realRoot, rel));
+
+  if (escaped.length > 0) {
+    return {
+      id: 'markdown-links',
+      status: 'fail',
+      message: `Symlink or path escape detected in docs/ or .agents/memory/: ${escaped.slice(0, 5).join(', ')}${escaped.length > 5 ? ` (+${escaped.length - 5} more)` : ''}.`,
+      remediation: 'Replace escaping symlinks or relative links with paths contained inside the repository root.',
+    };
+  }
+  if (broken.length > 0) {
+    return {
+      id: 'markdown-links',
+      status: 'fail',
+      message: `Found ${broken.length} broken relative markdown link(s): ${broken.slice(0, 5).join(', ')}${broken.length > 5 ? ` (+${broken.length - 5} more)` : ''}.`,
+      remediation: 'Fix or remove stale relative links in docs/ and .agents/memory/.',
+    };
+  }
+  return {
+    id: 'markdown-links',
+    status: 'pass',
+    message: `Scanned ${scanned} markdown file(s) in docs/ and .agents/memory/ with zero broken links.`,
+  };
+}
+
+function runDoctor() {
+  const checks = [];
+  const finish = (code, report) => {
+    if (asJson) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(`AAC Doctor v${VERSION} — ${report.targetDir}`);
+      for (const c of report.checks) {
+        const icon = c.status === 'pass' ? '✔' : c.status === 'warn' ? '⚠️' : '❌';
+        console.log(`  ${icon} [${c.status.toUpperCase()}] ${c.id}: ${c.message}`);
+        if (c.remediation && c.status !== 'pass') console.log(`      Remediation: ${c.remediation}`);
+      }
+      console.log(`Result: ${report.status.toUpperCase()}${strict ? ' (strict)' : ''}`);
+    }
+    process.exit(code);
+  };
+
+  if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
+    const report = {
+      ok: false,
+      status: 'fail',
+      targetDir,
+      checks: [{
+        id: 'target',
+        status: 'fail',
+        message: `Target directory not found: ${targetDir}`,
+        remediation: 'Pass a valid repository directory via --target <dir>.',
+      }],
+    };
+    finish(1, report);
+    return;
+  }
+
+  const realTargetRoot = fs.realpathSync.native(targetDir);
+  const isSelfRepo = realTargetRoot === fs.realpathSync.native(packageRoot);
+
+  // 1. Manifest integrity
+  const manifestPath = path.join(realTargetRoot, '.agents', '.aac-manifest.json');
+  if (!fs.existsSync(manifestPath)) {
+    if (isSelfRepo) {
+      checks.push({ id: 'manifest', status: 'pass', message: 'AAC source repository (no .aac-manifest.json required).' });
+    } else {
+      checks.push({
+        id: 'manifest',
+        status: 'warn',
+        message: 'Missing .agents/.aac-manifest.json (AAC not initialized in this directory).',
+        remediation: 'Run npx @rafaelghif/aac-core init --target <dir>.',
+      });
+    }
+  } else if (!isWithinRealRoot(realTargetRoot, manifestPath)) {
+    checks.push({
+      id: 'manifest',
+      status: 'fail',
+      message: '.agents/.aac-manifest.json escapes the target directory via symlink.',
+      remediation: 'Replace the symlink with a regular manifest file inside .agents/.',
+    });
+  } else {
+    try {
+      const st = fs.lstatSync(manifestPath);
+      if (!st.isFile() || st.size > 1024 * 1024) throw new Error('Manifest must be a regular file <= 1 MB');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || !manifest.files || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) {
+        throw new Error('Expected an object with a files map');
+      }
+      const badEntries = [];
+      const mismatches = [];
+      for (const [relPath, recordedHash] of Object.entries(manifest.files)) {
+        const dstPath = resolveManagedPath(realTargetRoot, relPath);
+        if (!dstPath) {
+          badEntries.push(String(relPath));
+          continue;
+        }
+        if (!fs.existsSync(dstPath)) {
+          mismatches.push(`missing:${relPath}`);
+          continue;
+        }
+        if (!isWithinRealRoot(realTargetRoot, dstPath)) {
+          badEntries.push(`escape:${relPath}`);
+          continue;
+        }
+        const fileStat = fs.lstatSync(dstPath);
+        if (!fileStat.isFile()) {
+          mismatches.push(`non-file:${relPath}`);
+          continue;
+        }
+        if (sha256(fs.readFileSync(dstPath)) !== recordedHash) {
+          mismatches.push(`hash:${relPath}`);
+        }
+      }
+      if (badEntries.length > 0) {
+        checks.push({
+          id: 'manifest',
+          status: 'fail',
+          message: `Unsafe manifest entries: ${badEntries.slice(0, 5).join(', ')}.`,
+          remediation: 'Restore a clean .agents/.aac-manifest.json or re-run npx @rafaelghif/aac-core init --force.',
+        });
+      } else if (mismatches.length > 0) {
+        checks.push({
+          id: 'manifest',
+          status: 'fail',
+          message: `Manifest integrity mismatch on ${mismatches.length} file(s): ${mismatches.slice(0, 5).join(', ')}${mismatches.length > 5 ? ` (+${mismatches.length - 5} more)` : ''}.`,
+          remediation: 'Run npx @rafaelghif/aac-core upgrade --target <dir> (or --force to restore managed files).',
+        });
+      } else {
+        checks.push({
+          id: 'manifest',
+          status: 'pass',
+          message: `Manifest v${manifest.version || 'unknown'} verified (${Object.keys(manifest.files).length} file(s)).`,
+        });
+      }
+    } catch (err) {
+      checks.push({
+        id: 'manifest',
+        status: 'fail',
+        message: `Malformed .agents/.aac-manifest.json (${err.message}).`,
+        remediation: 'Restore or re-run npx @rafaelghif/aac-core init --force.',
+      });
+    }
+  }
+
+  // 2. CONTEXT.md presence / unindexed placeholder check
+  const contextPath = path.join(realTargetRoot, 'CONTEXT.md');
+  if (!fs.existsSync(contextPath)) {
+    checks.push({
+      id: 'context',
+      status: 'warn',
+      message: 'Missing CONTEXT.md.',
+      remediation: 'Run /index-project to index this repository.',
+    });
+  } else if (!isWithinRealRoot(realTargetRoot, contextPath)) {
+    checks.push({
+      id: 'context',
+      status: 'fail',
+      message: 'CONTEXT.md escapes the target directory via symlink.',
+      remediation: 'Replace CONTEXT.md with a regular file inside the repository root.',
+    });
+  } else {
+    const header = readHeaderSafe(contextPath, realTargetRoot) || '';
+    if (/_\[(?:To be indexed|exact )/i.test(header)) {
+      checks.push({
+        id: 'context',
+        status: 'warn',
+        message: 'CONTEXT.md still contains unindexed template placeholders.',
+        remediation: 'Run /index-project to populate CONTEXT.md.',
+      });
+    } else {
+      checks.push({ id: 'context', status: 'pass', message: 'CONTEXT.md is present and indexed.' });
+    }
+  }
+
+  // 3. CODEMAP.md drift check via scan-repo.mjs --check-stale (shell: false)
+  const scanScript = path.join(packageRoot, '.agents', 'skills', 'index-project', 'scripts', 'scan-repo.mjs');
+  const codemapPath = path.join(realTargetRoot, '.agents', 'memory', 'CODEMAP.md');
+  if (fs.existsSync(codemapPath) && !isWithinRealRoot(realTargetRoot, codemapPath)) {
+    checks.push({
+      id: 'codemap',
+      status: 'fail',
+      message: '.agents/memory/CODEMAP.md escapes the target directory via symlink.',
+      remediation: 'Remove the symlink and run node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap.',
+    });
+  } else {
+    const scanRes = spawnSync(process.execPath, [scanScript, '--root', realTargetRoot, '--check-stale'], {
+      encoding: 'utf8',
+      shell: false,
+      timeout: 10000,
+    });
+    if (scanRes.error) {
+      checks.push({
+        id: 'codemap',
+        status: 'fail',
+        message: `CODEMAP check failed to execute (${redactOutput(scanRes.error.message)}).`,
+        remediation: 'Verify Node.js runtime and run node .agents/skills/index-project/scripts/scan-repo.mjs --check-stale.',
+      });
+    } else if (scanRes.status === 0) {
+      checks.push({ id: 'codemap', status: 'pass', message: 'CODEMAP.md is fresh.' });
+    } else if (scanRes.status === 2) {
+      const detail = redactOutput((scanRes.stdout || scanRes.stderr || '').trim().split(/\r?\n/)[0] || 'CODEMAP.md is missing or stale.');
+      checks.push({
+        id: 'codemap',
+        status: 'warn',
+        message: detail,
+        remediation: 'Run node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap.',
+      });
+    } else {
+      const detail = redactOutput((scanRes.stderr || scanRes.stdout || '').trim().split(/\r?\n/)[0] || `scan-repo exited ${scanRes.status}`);
+      checks.push({
+        id: 'codemap',
+        status: 'fail',
+        message: `CODEMAP check error: ${detail}`,
+        remediation: 'Inspect symlink safety and run node .agents/skills/index-project/scripts/scan-repo.mjs --check-stale.',
+      });
+    }
+  }
+
+  // 4. .agents/harness.json v1/v2 validation
+  let harnessCfg = null;
+  const harnessPath = path.join(realTargetRoot, '.agents', 'harness.json');
+  if (fs.existsSync(harnessPath) && !isWithinRealRoot(realTargetRoot, harnessPath)) {
+    checks.push({
+      id: 'harness-config',
+      status: 'fail',
+      message: '.agents/harness.json escapes the target directory via symlink.',
+      remediation: 'Replace .agents/harness.json with a regular file inside .agents/.',
+    });
+  } else {
+    try {
+      const { loadHarnessConfig } = require(path.join(packageRoot, '.agents', 'harness-config.cjs'));
+      harnessCfg = loadHarnessConfig(realTargetRoot);
+      if (fs.existsSync(harnessPath)) {
+        checks.push({
+          id: 'harness-config',
+          status: 'pass',
+          message: `.agents/harness.json v${harnessCfg.version} is valid.`,
+        });
+      } else {
+        checks.push({
+          id: 'harness-config',
+          status: 'pass',
+          message: 'No .agents/harness.json found (using v2 warn-first defaults).',
+        });
+      }
+    } catch (err) {
+      checks.push({
+        id: 'harness-config',
+        status: 'fail',
+        message: redactOutput(err.message),
+        remediation: 'Fix .agents/harness.json or copy a preset from .agents/harness-presets/.',
+      });
+    }
+  }
+
+  // 5. Broken relative markdown links in docs/ and .agents/memory/
+  checks.push(checkDoctorMarkdownLinks(realTargetRoot));
+
+  // 6. initCommand status (NEVER execute without explicit --run-init)
+  const initCmd = harnessCfg && harnessCfg.initCommand ? harnessCfg.initCommand : null;
+  if (!initCmd) {
+    checks.push({ id: 'init-command', status: 'pass', message: 'No initCommand configured.' });
+  } else if (!runInit) {
+    checks.push({
+      id: 'init-command',
+      status: 'pass',
+      message: `initCommand is configured (${initCmd.command.length} arg(s)); skipped (pass --run-init to execute).`,
+      remediation: 'Run npx @rafaelghif/aac-core doctor --target <dir> --run-init to execute.',
+    });
+  } else {
+    const execRes = spawnSync(initCmd.command[0], initCmd.command.slice(1), {
+      cwd: realTargetRoot,
+      shell: false,
+      timeout: initCmd.timeoutMs || 15000,
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024,
+    });
+    if (execRes.error) {
+      checks.push({
+        id: 'init-command',
+        status: 'fail',
+        message: `initCommand failed to run (${redactOutput(execRes.error.message)}).`,
+        remediation: 'Verify initCommand executable exists and completes within timeoutMs.',
+      });
+    } else if (execRes.status === 0) {
+      checks.push({ id: 'init-command', status: 'pass', message: 'initCommand executed successfully (exit 0).' });
+    } else {
+      const detail = redactOutput((execRes.stderr || execRes.stdout || '').trim().split(/\r?\n/)[0] || '');
+      checks.push({
+        id: 'init-command',
+        status: 'fail',
+        message: `initCommand exited ${execRes.status}${detail ? `: ${detail}` : '.'}`,
+        remediation: 'Fix the failing initCommand and re-run with --run-init.',
+      });
+    }
+  }
+
+  const hasFail = checks.some((c) => c.status === 'fail');
+  const hasWarn = checks.some((c) => c.status === 'warn');
+  const overallStatus = hasFail ? 'fail' : hasWarn ? 'warn' : 'pass';
+  const ok = !(hasFail || (strict && hasWarn));
+  finish(ok ? 0 : 1, { ok, status: overallStatus, targetDir: realTargetRoot, checks });
+}
+
 if (cmd === 'init' || cmd === 'upgrade') runInstallOrUpgrade();
 else if (cmd === 'uninstall') runUninstall();
+else if (cmd === 'doctor') runDoctor();
 else if (cmd === 'version') console.log(VERSION);
 else {
   console.log(`AAC (Antigravity Agent Core) CLI v${VERSION}
@@ -353,5 +770,6 @@ Usage:
   npx @rafaelghif/aac-core init [--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]
   npx @rafaelghif/aac-core upgrade [--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]
   npx @rafaelghif/aac-core uninstall [--target <dir>] [--force] [--dry-run]
+  npx @rafaelghif/aac-core doctor [--target <dir>] [--strict] [--json] [--run-init]
   npx @rafaelghif/aac-core --version`);
 }

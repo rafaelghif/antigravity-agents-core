@@ -3363,3 +3363,164 @@ test('v7 ticketing v2 & scope (#34): v1/v2 compat, enum validation, touchpoint c
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('v7 align workflow skills (#35): core workflow skills & rubric align to v7.0 contracts', () => {
+  const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  const discover = read('.agents/skills/discover/SKILL.md');
+  assert.match(discover, /\/project-init/);
+  assert.match(discover, /docs\/PRD\.md/);
+  assert.match(discover, /CODEMAP\.md/);
+  assert.match(discover, /--check-stale/);
+
+  const toSpec = read('.agents/skills/to-spec/SKILL.md');
+  assert.match(toSpec, /CODEMAP\.md/);
+  assert.match(toSpec, /docs\/ARCHITECTURE\.md/);
+  assert.match(toSpec, /docs\/SCHEMA\.md/);
+  assert.match(toSpec, /docs\/openapi\.yaml/);
+  assert.match(toSpec, /harness\.json/);
+
+  const implement = read('.agents/skills/implement/SKILL.md');
+  assert.match(implement, /--check-stale/);
+  assert.match(implement, /CODEMAP\.md/);
+  assert.match(implement, /initCommand/);
+  assert.match(implement, /--check-scope/);
+  assert.doesNotMatch(implement, /invoke_subagent|wave-execute/);
+
+  const codeReview = read('.agents/skills/code-review/SKILL.md');
+  assert.match(codeReview, /--check-scope/);
+  assert.match(codeReview, /CODEMAP\.md/);
+  assert.match(codeReview, /sqlGuard/);
+  assert.match(codeReview, /prodConsole/);
+  assert.match(codeReview, /localhostUrl/);
+
+  const rubric = read('.agents/skills/code-review/references/review-rubric.md');
+  assert.match(rubric, /contractRefs/);
+  assert.match(rubric, /--check-scope/);
+  assert.match(rubric, /sqlGuard/);
+  assert.match(rubric, /docs\/SCHEMA\.md/);
+  assert.match(rubric, /CODEMAP\.md/);
+
+  const dbMig = read('.agents/skills/database-migration/SKILL.md');
+  assert.match(dbMig, /sqlGuard/);
+  assert.match(dbMig, /docs\/SCHEMA\.md/);
+  assert.match(dbMig, /CODEMAP\.md/);
+});
+
+test('v7 aac doctor (#36): clean/warn/strict/JSON, broken links, malformed configs, symlink safety, and explicit --run-init', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-v7-doctor-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-v7-doctor-out-'));
+  try {
+    const cli = path.join(repoRoot, 'bin/cli.mjs');
+    const scanScript = path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs');
+    const runDoc = (dir, extra = []) => spawnSync(process.execPath, [cli, 'doctor', '--target', dir, ...extra], { encoding: 'utf8' });
+
+    // Missing target dir -> exit 1 + valid JSON
+    const missingDir = path.join(tmp, 'does-not-exist');
+    const missRes = runDoc(missingDir, ['--json']);
+    assert.equal(missRes.status, 1);
+    const missJson = JSON.parse(missRes.stdout);
+    assert.equal(missJson.ok, false);
+    assert.equal(missJson.status, 'fail');
+
+    // Initialize clean fixture repo
+    const repo = path.join(tmp, 'app');
+    fs.mkdirSync(repo, { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'doc-app', version: '1.0.0' }));
+    assert.equal(spawnSync(process.execPath, [cli, 'init', '--target', repo], { encoding: 'utf8' }).status, 0);
+
+    // Freshly initialized repo has placeholder CONTEXT.md + missing CODEMAP.md -> warn (exit 0 default, exit 1 --strict)
+    const warnDefault = runDoc(repo, ['--json']);
+    assert.equal(warnDefault.status, 0, warnDefault.stdout + warnDefault.stderr);
+    const warnJson = JSON.parse(warnDefault.stdout);
+    assert.equal(warnJson.ok, true);
+    assert.equal(warnJson.status, 'warn');
+    assert.ok(warnJson.checks.find((c) => c.id === 'context' && c.status === 'warn' && c.remediation));
+    assert.ok(warnJson.checks.find((c) => c.id === 'codemap' && c.status === 'warn' && c.remediation));
+
+    const warnStrict = runDoc(repo, ['--strict', '--json']);
+    assert.equal(warnStrict.status, 1);
+    assert.equal(JSON.parse(warnStrict.stdout).ok, false);
+
+    // Populate real CONTEXT.md + generate CODEMAP.md + valid docs/ -> all pass
+    fs.writeFileSync(path.join(repo, 'CONTEXT.md'), '# Project Context\nVerified doc-app.\n');
+    fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'docs/PRD.md'), '# PRD\nSee [Architecture](ARCHITECTURE.md).\n');
+    fs.writeFileSync(path.join(repo, 'docs/ARCHITECTURE.md'), '# Architecture\nOK.\n');
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root', repo, '--write-codemap'], { encoding: 'utf8' }).status, 0);
+
+    const cleanRes = runDoc(repo, ['--strict', '--json']);
+    assert.equal(cleanRes.status, 0, cleanRes.stdout + cleanRes.stderr);
+    const cleanJson = JSON.parse(cleanRes.stdout);
+    assert.equal(cleanJson.ok, true);
+    assert.equal(cleanJson.status, 'pass');
+    for (const id of ['manifest', 'context', 'codemap', 'harness-config', 'markdown-links', 'init-command']) {
+      assert.equal(cleanJson.checks.find((c) => c.id === id)?.status, 'pass', `Expected ${id} to pass`);
+    }
+
+    // Broken relative link in docs/ -> fail (exit 1)
+    fs.writeFileSync(path.join(repo, 'docs/PRD.md'), '# PRD\nBroken [Missing](NOPE.md).\n');
+    const brokenRes = runDoc(repo, ['--json']);
+    assert.equal(brokenRes.status, 1);
+    assert.equal(JSON.parse(brokenRes.stdout).checks.find((c) => c.id === 'markdown-links')?.status, 'fail');
+    fs.writeFileSync(path.join(repo, 'docs/PRD.md'), '# PRD\nSee [Architecture](ARCHITECTURE.md).\n');
+
+    // Symlink escape in docs/ -> fail (SEC-001)
+    const outsideSecret = path.join(outside, 'secret.md');
+    fs.writeFileSync(outsideSecret, '# outside\n');
+    fs.symlinkSync(outsideSecret, path.join(repo, 'docs/escape.md'));
+    const symRes = runDoc(repo, ['--json']);
+    assert.equal(symRes.status, 1);
+    assert.equal(JSON.parse(symRes.stdout).checks.find((c) => c.id === 'markdown-links')?.status, 'fail');
+    fs.unlinkSync(path.join(repo, 'docs/escape.md'));
+
+    // Malformed harness.json -> fail cleanly with remediation
+    fs.writeFileSync(path.join(repo, '.agents/harness.json'), '{bad json');
+    const badCfg = runDoc(repo, ['--json']);
+    assert.equal(badCfg.status, 1);
+    const badCfgObj = JSON.parse(badCfg.stdout).checks.find((c) => c.id === 'harness-config');
+    assert.equal(badCfgObj?.status, 'fail');
+    assert.ok(badCfgObj?.remediation);
+
+    // Valid harness.json with initCommand -> NEVER executes without --run-init, executes with --run-init
+    const sentinel = path.join(repo, '.init-sentinel');
+    fs.writeFileSync(path.join(repo, '.agents/harness.json'), JSON.stringify({
+      version: 2,
+      initCommand: {
+        command: [process.execPath, '-e', `require('node:fs').writeFileSync(${JSON.stringify(sentinel)}, 'ok')`],
+        timeoutMs: 5000,
+      },
+    }));
+    const noRun = runDoc(repo, ['--json']);
+    assert.equal(noRun.status, 0, noRun.stdout + noRun.stderr);
+    assert.equal(fs.existsSync(sentinel), false, 'doctor MUST NOT run initCommand without --run-init');
+    assert.match(JSON.parse(noRun.stdout).checks.find((c) => c.id === 'init-command')?.message || '', /--run-init/);
+
+    const withRun = runDoc(repo, ['--run-init', '--json']);
+    assert.equal(withRun.status, 0, withRun.stdout + withRun.stderr);
+    assert.equal(fs.existsSync(sentinel), true, 'doctor --run-init should execute argv initCommand');
+
+    // Secret redaction when --run-init fails with a token on stderr
+    const fakeToken = 'ghp_' + '1234567890abcdefghij123456';
+    fs.writeFileSync(path.join(repo, '.agents/harness.json'), JSON.stringify({
+      version: 2,
+      initCommand: {
+        command: [process.execPath, '-e', `console.error('auth failed ${fakeToken}'); process.exit(1)`],
+        timeoutMs: 5000,
+      },
+    }));
+    const failInit = runDoc(repo, ['--run-init', '--json']);
+    assert.equal(failInit.status, 1);
+    assert.equal(failInit.stdout.includes(fakeToken), false);
+    assert.match(failInit.stdout, /<REDACTED>/);
+
+    // Manifest hash mismatch -> fail (exit 1)
+    fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# Modified\n');
+    fs.unlinkSync(path.join(repo, '.agents/harness.json'));
+    const badManifest = runDoc(repo, ['--json']);
+    assert.equal(badManifest.status, 1);
+    assert.equal(JSON.parse(badManifest.stdout).checks.find((c) => c.id === 'manifest')?.status, 'fail');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});

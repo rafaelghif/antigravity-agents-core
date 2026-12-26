@@ -611,7 +611,7 @@
       "wave": "Wave 3",
       "title": "Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md",
       "file": "tickets/35-align-workflow-skills.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#29",
         "#31",
@@ -639,19 +639,19 @@
       "steps": [
         {
           "text": "Step 1: Update discover/SKILL.md and to-spec/SKILL.md to reference docs/ canonical artifacts and CODEMAP.md",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Update implement/SKILL.md with --check-stale, optional initCommand readiness, and --check-scope",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Update code-review/SKILL.md, review-rubric.md, and database-migration/SKILL.md for v7 sensors",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Run npm test (P1-6, P1-7, P1-8), audit-diff.mjs, and /code-review",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -664,8 +664,8 @@
             "DEC-005",
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (task-1112 exit 0; v7 align workflow skills #35 + P1-7 0 broken links; audit-diff PASS)",
           "locked": true
         },
         {
@@ -674,13 +674,15 @@
           "decRefs": [
             "DEC-004"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (task-1112 exit 0; 31/31 pass incl. P1-6, P1-7, P1-8)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "Core workflow skills (discover, to-spec, implement, code-review, review-rubric.md, database-migration) aligned to docs/ canonical artifacts, CODEMAP.md/--check-stale, display-only initCommand, --check-scope, and warn-first/strict v7 sensors"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -688,7 +690,7 @@
       "wave": "Wave 3",
       "title": "Add aac doctor Health & Doc-Gardening CLI Command",
       "file": "tickets/36-aac-doctor-cli.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#29",
         "#30"
@@ -709,19 +711,19 @@
       "steps": [
         {
           "text": "Step 1: Add doctor command flag parsing (--strict, --json, --run-init), runDoctor(), and help text in bin/cli.mjs",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Implement read-only symlink-safe checks for manifest, CONTEXT.md, CODEMAP.md drift, harness.json, markdown links, and initCommand status",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Add v7 aac doctor tests in tests/aac.test.mjs proving clean/warn/strict/JSON, symlink rejection, and no implicit initCommand run",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -731,8 +733,8 @@
           "decRefs": [
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 aac doctor #36 & live doctor --target . --json (task-1112 exit 0; 6 check IDs, 73 md files scanned, 0 broken links)",
           "locked": true
         },
         {
@@ -742,8 +744,8 @@
             "DEC-002",
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 aac doctor #36 (task-1112 exit 0; warn default exit 0, --strict exit 1)",
           "locked": true
         },
         {
@@ -752,13 +754,15 @@
           "decRefs": [
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 aac doctor #36 (task-1112 exit 0; sentinel absent without --run-init, created with --run-init, stderr tokens <REDACTED>)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "bin/cli.mjs doctor [--target <dir>] [--strict] [--json] [--run-init] ({ ok, status, targetDir, checks[] }, 6 symlink-safe checks, shell: false, explicit --run-init only, redacted output)"
+      ],
+      "reviewVerdict": "APPROVE WITH NITS",
       "commitSha": null
     },
     {
@@ -766,7 +770,7 @@
       "wave": "Wave 4",
       "title": "Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills)",
       "file": "tickets/37-evals-and-docs-parity.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#31",
         "#32",
