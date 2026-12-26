@@ -15,7 +15,7 @@ body:
       label: Steps to reproduce
       description: Commands, hook payload, or prompt that triggered the issue.
       placeholder: |
-        1. Run `npx @rafaelghif/aac-core@6.8.0 init`
+        1. Run `npx @rafaelghif/aac-core@7.0.0 init`
         2. ...
     validations:
       required: true

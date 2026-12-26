@@ -5,14 +5,17 @@ const path = require('node:path');
 const MAX_STDIN_BYTES = 262144;
 const MAX_STATE_BYTES = 65536;
 const MAX_BOARD_BYTES = 131072;
-const HEADER_PROBE_BYTES = 4096;
+const HEADER_PROBE_BYTES = 65536;
 const MAX_MANIFEST_BYTES = 1048576;
 const STATUS_RANK = { 'in-review': 0, 'in-progress': 1, ready: 2, blocked: 3 };
 
 function readHeader(filePath) {
   let fd;
   try {
-    fd = fs.openSync(filePath, 'r');
+    const st = fs.lstatSync(filePath);
+    if (!st.isFile()) return '';
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+    fd = fs.openSync(filePath, flags);
     const buffer = Buffer.alloc(HEADER_PROBE_BYTES);
     return buffer.toString('utf8', 0, fs.readSync(fd, buffer));
   } catch {
@@ -36,7 +39,7 @@ function hasExternalBlocker(value) {
 function reciteState(root) {
   try {
     const stateFile = path.join(root, '.agents', 'memory', 'sprint', 'STATE.json');
-    const st = fs.statSync(stateFile);
+    const st = fs.lstatSync(stateFile);
     if (st.isFile() && st.size <= MAX_STATE_BYTES) {
       const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
       if (String(state.boardStatus || '').toUpperCase() === 'DONE' || !Array.isArray(state.tickets)) return '';
@@ -65,7 +68,7 @@ function reciteState(root) {
 
   try {
     const boardFile = path.join(root, '.agents', 'memory', 'sprint', 'SPRINT.md');
-    const st = fs.statSync(boardFile);
+    const st = fs.lstatSync(boardFile);
     if (st.isFile() && st.size <= MAX_BOARD_BYTES) {
       const raw = fs.readFileSync(boardFile, 'utf8');
       if (/Board Status\*\*:\s*`?DONE\b/i.test(raw.slice(0, HEADER_PROBE_BYTES))) return '';
@@ -112,7 +115,12 @@ function computeManifestHash(root, relPaths) {
       const relCheck = path.relative(realRoot, realParent);
       if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) return null;
       hash.update(`${normalized}:`);
-      hash.update(fs.readFileSync(abs));
+      const buf = fs.readFileSync(abs);
+      if (!buf.includes(0)) {
+        hash.update(Buffer.from(buf.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
+      } else {
+        hash.update(buf);
+      }
       hash.update('\0');
     } catch {
       hash.update(`${normalized}:MISSING\0`);

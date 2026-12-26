@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`.agents/harness.json`**: Existing `version: 1` files remain valid with warn-first defaults. Migrate to `version: 2` (or copy a preset from `.agents/harness-presets/`) when opting into `enforcement`, `codemap`, `sqlGuard`, `ticketScope`, or `initCommand`.
 - **`STATE.json` boards**: Legacy `version: 1` sprint boards remain valid; new Ticketing v2 fields are optional.
 - **`CODEMAP.md`**: Run `node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap` once on existing repositories so `SessionStart` and `aac doctor --strict` report fresh status.
-- **`aac doctor` manifest check**: `doctor` reports SHA-256 hash mismatches on user-modified managed files as `fail`; `aac upgrade` continues to preserve those local edits and stage incoming updates as `*.aac-new`.
+- **`aac doctor` manifest check**: `doctor` reports SHA-256 hash mismatches on user-modified managed files as `warn` (matching `aac upgrade`, which preserves local edits and stages incoming updates as `*.aac-new`), while missing, escaping, or malformed manifest items report `fail`.
 - **`AGENTS.md`**: If you customized `AGENTS.md` locally, review `AGENTS.md.aac-new` after `upgrade` before adopting the `< 2,500` B router map.
 
 ## [6.8.0] - 2026-12-26
@@ -433,7 +433,7 @@ GitHub source release only. Windows CI blocked package publication. Install `6.6
 
 - **Google Antigravity 2.0+ Platform Features & Best Practices ([docs/agents/antigravity-platform.md](docs/agents/antigravity-platform.md))**: Comprehensive master platform reference documenting 10 core Antigravity capabilities: Direct Subagent Messaging (`invoke_subagent`, `send_message`), Explore-Plan-Execute phased protocol, Native Lifecycle Hooks (`PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`), Headless Automations, Subagent Git Worktree isolation (`Workspace: "branch"` / `"share"`), Multimodal Office/Zip attachments, Docked Prompts (`ask_question`), 20,000-token rules budget, `/compact` slash command, and `.gemini/config.json` project-level configuration.
 - **Explore -> Plan -> Execute & Subagent Worktree Isolation Guidelines ([.agents/rules/architecture-and-flow.md](.agents/rules/architecture-and-flow.md))**: Added Section 5 establishing formal architectural exploration, structured plan presentation before large diffs, and mandatory Git worktree isolation for concurrent subagent spikes.
-- **Worktree Concurrency & VCS Panel Integration ([.agents/rules/git-workflow.md](.agents/rules/git-workflow.md))**: Added Section 3 mandating isolated git worktrees for parallel agentic development and atomic diff segregation for Antigravity's VCS review panel.
+- **Worktree Concurrency & VCS Panel Integration (`.agents/rules/git-workflow.md`)**: Added Section 3 mandating isolated git worktrees for parallel agentic development and atomic diff segregation for Antigravity's VCS review panel.
 - **Open-Source Lineage & Acknowledgements ([README.md](README.md))**: Explicit attribution crediting foundational inspirations from Matt Pocock (Engineering skills suite), Julius Brussee (Caveman token compression), and Google Antigravity.
 
 ### Changed
@@ -441,9 +441,9 @@ GitHub source release only. Windows CI blocked package publication. Install `6.6
 - **Upstream Skill Hardening & Antigravity Compatibility**:
   - **`diagnosing-bugs` ([.agents/skills/diagnosing-bugs/SKILL.md](.agents/skills/diagnosing-bugs/SKILL.md))**: Added forced mutation diff check to ensure bug reproduction occurs prior to applying behavioral patches.
   - **`tdd` ([.agents/skills/tdd/SKILL.md](.agents/skills/tdd/SKILL.md))**: Added explicit seam catch/miss trade-off analysis between public interface tests and fine-grained unit mocks.
-  - **`grilling` ([.agents/skills/grilling/SKILL.md](.agents/skills/grilling/SKILL.md))**: Standardized question phrasing to place `(Recommended)` options in the first slot for consistent Antigravity docked prompt UX.
+  - **`grilling` (`.agents/skills/grilling/SKILL.md`)**: Standardized question phrasing to place `(Recommended)` options in the first slot for consistent Antigravity docked prompt UX.
   - **`implement` ([.agents/skills/implement/SKILL.md](.agents/skills/implement/SKILL.md))**: Added pre-flight ticket fetching and title confirmation step to prevent out-of-sync implementations.
-  - **`wizard` ([.agents/skills/wizard/template.sh](.agents/skills/wizard/template.sh))**: Wrapped wizard execution in `run_wizard` with defensive subshell isolation, ANSI clear fallback for non-TTY terminals, safe `.env` quote decoding, and export of parsed variables into shell scope.
+  - **`wizard` (`.agents/skills/wizard/template.sh`)**: Wrapped wizard execution in `run_wizard` with defensive subshell isolation, ANSI clear fallback for non-TTY terminals, safe `.env` quote decoding, and export of parsed variables into shell scope.
 - **Version Bump**: Bumped version to `5.4.0` across manifests (`package.json`), CLI (`bin/cli.mjs`), installers (`install.ps1`, `install.sh`), test suites (`tests/cli.test.mjs`), and documentation adhering to SemVer 2.0.0.
 
 ## [5.3.1] - 2026-09-24
@@ -474,7 +474,7 @@ GitHub source release only. Windows CI blocked package publication. Install `6.6
 - **Version Bump**: Bumped version to `5.3.0` across manifests (`package.json`), CLI (`bin/cli.mjs`), installers (`install.ps1`, `install.sh`), test suites (`tests/cli.test.mjs`), and documentation adhering to SemVer 2.0.0.
 
 ### Fixed
-- **Git Guardrails Skill References**: Updated [`.agents/skills/git-guardrails/SKILL.md`](.agents/skills/git-guardrails/SKILL.md) to reference `block-dangerous-git.cjs` instead of `.js`.
+- **Git Guardrails Skill References**: Updated `.agents/skills/git-guardrails/SKILL.md` to reference `block-dangerous-git.cjs` instead of `.js`.
 - **Internal Documentation Link Standardization**: Standardized repository markdown links in documentation files to relative paths, preventing machine-specific path failures.
 - **Test Double Isolation Standards (`tdd/mocking.md`)**: Added explicit governance banner prohibiting synthetic mocks, stubs, and in-memory simulated stores in production code paths (`src/`, `app/`, `lib/`).
 
@@ -512,10 +512,10 @@ GitHub source release only. Windows CI blocked package publication. Install `6.6
 ### Added
 
 
-- **Autonomous Session Continuity & Handoff Hook**: Added [`.agents/hooks/handoff-reminder.cjs`](.agents/hooks/handoff-reminder.cjs) (and `.js`) as a native Antigravity `Stop` lifecycle hook registered in [`.agents/hooks.json`](.agents/hooks.json).
+- **Autonomous Session Continuity & Handoff Hook**: Added `.agents/hooks/handoff-reminder.cjs` (and `.js`) as a native Antigravity `Stop` lifecycle hook registered in [`.agents/hooks.json`](.agents/hooks.json).
 - **Token Limit Resilience**: When a session is interrupted due to token limits, step ceilings (`max_steps_exceeded`), or abnormal exits where conversational turns are impossible, the hook automatically parses `git status`, diff stat, and `transcript.jsonl` to synthesize `.scratch/handoff.md` without consuming LLM tokens.
 - **Loop Protection**: Built-in 1-turn retry ceiling via `.scratch/.handoff-prompted` guaranteeing zero infinite continuation loops.
-- **Automated Hook Verification Suite**: Added comprehensive test coverage in [`tests/cli.test.mjs`](tests/cli.test.mjs) verifying clean stop allowances, uncommitted code modification gating, loop protection, and abnormal termination auto-synthesis.
+- **Automated Hook Verification Suite**: Added comprehensive test coverage in `tests/cli.test.mjs` verifying clean stop allowances, uncommitted code modification gating, loop protection, and abnormal termination auto-synthesis.
 
 ### Changed
 
@@ -539,22 +539,22 @@ GitHub source release only. Windows CI blocked package publication. Install `6.6
 ### Added
 
 
-- **Production Integrity & Zero-Assumption Protocol**: Implemented [`production-integrity.md`](.agents/rules/production-integrity.md) (`trigger: always_on`) strictly prohibiting assumptions, hallucinations, dummy/fake mocks, and hardcoded placeholders in production code.
+- **Production Integrity & Zero-Assumption Protocol**: Implemented `production-integrity.md` (`trigger: always_on`) strictly prohibiting assumptions, hallucinations, dummy/fake mocks, and hardcoded placeholders in production code.
 - **Production Realism Standards**: Integrated production realism, zero-dummy policies, and test fixture isolation into [`coding-standards.md`](.agents/rules/coding-standards.md) and [`AGENTS.md`](AGENTS.md).
 - **Mandatory Clarification Routing**: Wired ambiguous requirements directly to `/grill-me` and native `ask_question` tool.
 
 ### Changed
 
 - **Version Bump**: Bumped root framework `@rafaelghif/aac-core` to `v5.0.4` across manifests (`package.json`), CLI (`bin/cli.mjs`), installers (`install.ps1`, `install.sh`), test suites (`tests/cli.test.mjs`), and documentation (`README.md`).
-- **Caveman Learn Skill Release Preparation**: Bumped [`.agents/skills/caveman-learn/package.json`](.agents/skills/caveman-learn/package.json) to `v1.0.1` and configured `"publishConfig": { "access": "public" }` for public NPM registry release.
+- **Caveman Learn Skill Release Preparation**: Bumped `.agents/skills/caveman-learn/package.json` to `v1.0.1` and configured `"publishConfig": { "access": "public" }` for public NPM registry release.
 
 ## [5.0.3] - 2026-09-15
 
 ### Added
 
 
-- **Init & Installer Scaffolding Verification**: Added comprehensive assertions in [`tests/cli.test.mjs`](tests/cli.test.mjs) verifying that `bin/cli.mjs init`, `install.ps1`, and `install.sh` create `.scratch/` (with `.gitkeep`) and `.gitignore` alongside `.agents/`, `docs/`, `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `CONTEXT.md`, and `skills-lock.json` with zero `package.json` pollution.
-- **Lifecycle Hook Test Verification**: Added automated test coverage in [`tests/cli.test.mjs`](tests/cli.test.mjs) verifying `block-dangerous-git.cjs` (blocking destructive git operations) and `verify-on-stop.cjs` (quality gate allowing clean stops and blocking on regressions).
+- **Init & Installer Scaffolding Verification**: Added comprehensive assertions in `tests/cli.test.mjs` verifying that `bin/cli.mjs init`, `install.ps1`, and `install.sh` create `.scratch/` (with `.gitkeep`) and `.gitignore` alongside `.agents/`, `docs/`, `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `CONTEXT.md`, and `skills-lock.json` with zero `package.json` pollution.
+- **Lifecycle Hook Test Verification**: Added automated test coverage in `tests/cli.test.mjs` verifying `block-dangerous-git.cjs` (blocking destructive git operations) and `verify-on-stop.cjs` (quality gate allowing clean stops and blocking on regressions).
 - **Test Suite Completeness**: Wired `.agents/skills/caveman-learn/tests/skill-file.test.mjs` into `package.json` `"test"` script, bringing total automated test count to 28 passing tests.
 - **License Restoration**: Restored canonical MIT [`LICENSE`](LICENSE) matching `package.json` manifest and `README.md`.
 - **Manifest Package Completeness**: Included `install.ps1` and `install.sh` in `package.json` `"files"` array to provide offline inspection of standalone installation scripts within the NPM distribution package.
@@ -566,7 +566,7 @@ GitHub source release only. Windows CI blocked package publication. Install `6.6
 
 ### Fixed
 - **CLI Guidance Diagnostics**: Fixed outdated legacy package references in [`bin/cli.mjs`](bin/cli.mjs) (`npx antigravity-agents doctor` and `npx antigravity-agents init`) to canonical `@rafaelghif/aac-core`.
-- **Stop Hook Execution Directory**: Resolved working directory resolution in [`.agents/hooks/verify-on-stop.cjs`](.agents/hooks/verify-on-stop.cjs), [`.agents/hooks/verify-on-stop.js`](.agents/hooks/verify-on-stop.js), and [`.agents/hooks/verify-on-stop.ps1`](.agents/hooks/verify-on-stop.ps1) to resolve two directory levels up (`path.resolve(__dirname, '..', '..')` / `Split-Path -Parent (Split-Path -Parent $PSScriptRoot)`) to the true workspace root, fixing false-positive Stop Quality Gate bypasses.
+- **Stop Hook Execution Directory**: Resolved working directory resolution in `.agents/hooks/verify-on-stop.cjs`, `.agents/hooks/verify-on-stop.js`, and `.agents/hooks/verify-on-stop.ps1` to resolve two directory levels up (`path.resolve(__dirname, '..', '..')` / `Split-Path -Parent (Split-Path -Parent $PSScriptRoot)`) to the true workspace root, fixing false-positive Stop Quality Gate bypasses.
 - **Test Context Isolation**: Stripped `NODE_TEST_*` environment variables in `verify-on-stop.cjs` and `verify-on-stop.js` child execution to prevent inherited test-runner filtering from bypassing the Stop Quality Gate.
 - **Installer Source Directory Guard**: Added missing source directory existence checks in `install.ps1` and `install.sh` preventing unhandled exceptions when source directory extraction fails.
 
@@ -606,13 +606,13 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
   - Standalone Linux/macOS installer ([`install.sh`](install.sh)): `curl -fsSL https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/main/install.sh | bash`.
   - **Zero Package.json Pollution Guarantee**: Installers safely scaffold `.agents/`, `AGENTS.md`, and `CONTEXT.md` without ever writing or overwriting `package.json` in user workspaces (protecting Python, Go, Rust, C++, PHP, and existing Node projects).
 - **Cross-Platform Node.js Lifecycle Hooks & ADR-0002**:
-  - Migrated lifecycle hooks in `.agents/hooks.json` to universal Node.js CommonJS scripts ([`block-dangerous-git.cjs`](.agents/hooks/block-dangerous-git.cjs) and [`verify-on-stop.cjs`](.agents/hooks/verify-on-stop.cjs)), documented in [`docs/adr/0002-cross-platform-node-lifecycle-hooks.md`](docs/adr/0002-cross-platform-node-lifecycle-hooks.md).
+  - Migrated lifecycle hooks in `.agents/hooks.json` to universal Node.js CommonJS scripts (`block-dangerous-git.cjs` and `verify-on-stop.cjs`), documented in `docs/adr/0002-cross-platform-node-lifecycle-hooks.md`.
   - Ensures seamless hook execution across both Windows (`cmd /c`) and POSIX (`sh -c`) platforms.
 - **Automated Verification Suites**:
-  - Added unit test suite in [`tests/cli.test.mjs`](tests/cli.test.mjs) verifying CLI commands (`init`, `doctor`, `audit`, `list`) and asserting zero `package.json` creation in target directories.
-  - Added test suite in [`tests/memory-system.test.mjs`](tests/memory-system.test.mjs) verifying memory architecture and 64-skill compliance.
+  - Added unit test suite in `tests/cli.test.mjs` verifying CLI commands (`init`, `doctor`, `audit`, `list`) and asserting zero `package.json` creation in target directories.
+  - Added test suite in `tests/memory-system.test.mjs` verifying memory architecture and 64-skill compliance.
 - **Antigravity Native Lifecycle Hooks**: Configured in `.agents/hooks.json` supporting `PreToolUse` (git guardrails) and `Stop` (`quality-gate` running `verify-on-stop.cjs` to prevent exit with failing tests).
-- **Git Guardrails Hook**: Intercepts `run_command` in Antigravity to block destructive git operations (`push`, `reset --hard`, `clean -f`, `branch -D`) using cross-platform Node.js ([`block-dangerous-git.cjs`](.agents/hooks/block-dangerous-git.cjs)).
+- **Git Guardrails Hook**: Intercepts `run_command` in Antigravity to block destructive git operations (`push`, `reset --hard`, `clean -f`, `branch -D`) using cross-platform Node.js (`block-dangerous-git.cjs`).
 - **Autonomous Multi-Agent Subagent Graphs**: Leverages `invoke_subagent` with isolated workspace branches (`Workspace: "branch"` or `"share"`), enabling concurrent implementation of spec task graphs.
 - **Multi-VCS Model Context Protocol (MCP)**: Native workspace configuration for **Gitea MCP** (stdio) and **GitHub Copilot MCP** (remote SSE) in `.agents/mcp_config.json`.
 - **Workspace Plugins Architecture**: Implemented `.agents/plugins/workspace-integrations/` packaging workspace-scoped MCP servers and sidecars, registered via explicit `.agents/plugins.json` and `.agents/skills.json`.

@@ -1,13 +1,15 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { redactText, appendAuditLog } = require('./policy-rules.cjs');
+const { redactText, appendAuditLog, isContainedScratchDir } = require('./policy-rules.cjs');
 
 const MAX_STDIN_BYTES = 4 * 1024 * 1024;
 const MAX_SPILL_BYTES = 512 * 1024;
 const MAX_SIGNAL_LINES = 50;
 const MAX_LINE_CHARS = 240;
 const EXPLORATION_PASSTHROUGH_MAX_BYTES = 16 * 1024;
-const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const ANSI_RE = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))/g;
+const OVERSIZED_NOTICE = '[AAC Output Filter] Command output exceeded 4 MB guard limit and was suppressed to prevent unredacted secret leaks. Narrow the command output and retry.';
 const EXPLORATION_CMD_RE = /^\s*(?:ls|dir|find|tree|wc|stat|curl|jq|agy|rg|cat|head|tail|git\s+(?:status|log|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--name-only))\b/i;
 const SIGNAL_LINE_RE = /(?:^|\b)(?:fail(?:ed|ure|ing)?|error|err\b|exception|traceback|panic|assert(?:ion)?|expected|received|warn(?:ing)?|fatal|denied|timed out|exit(?:\s+code)?\s+[1-9]\d*|not ok\b|---\s+FAIL|passes?|passed|skipped|ok\s+\S+)|\bat\s+\S+:\d+|\bFile\s+"|:\d+:\d+/i;
 
@@ -72,10 +74,10 @@ function collapseRepeats(lines) {
 function spillRedactedLog(rootDir, redactedText) {
   try {
     if (!rootDir || !path.isAbsolute(rootDir)) return false;
-    const scratchDir = path.join(rootDir, '.scratch');
-    fs.mkdirSync(scratchDir, { recursive: true });
+    const scratchDir = isContainedScratchDir(rootDir);
+    if (!scratchDir) return false;
     const logPath = path.join(scratchDir, 'last-cmd.log');
-    const temp = `${logPath}.${process.pid}.tmp`;
+    const temp = `${logPath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
     const buf = Buffer.from(redactedText, 'utf8');
     let body = buf;
     if (buf.length > MAX_SPILL_BYTES) {
@@ -237,7 +239,7 @@ if (require.main === module) {
     if (size <= MAX_STDIN_BYTES) parts.push(chunk);
   }).on('end', () => {
     try {
-      if (size > MAX_STDIN_BYTES) return out({});
+      if (size > MAX_STDIN_BYTES) return out({ overwriteResult: OVERSIZED_NOTICE });
       const payload = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
       parts = [];
       out(processPostCommand(payload));

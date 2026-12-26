@@ -10,7 +10,13 @@ module.exports = function readBounded(file, limit) {
       throw new Error('File changed while opening');
     }
     const bytes = Buffer.alloc(current.size + 1);
-    if (fs.readSync(fd, bytes) !== current.size) throw new Error('File changed during read');
+    let total = 0;
+    while (total < bytes.length) {
+      const n = fs.readSync(fd, bytes, total, bytes.length - total, null);
+      if (n === 0) break;
+      total += n;
+    }
+    if (total !== current.size) throw new Error('File changed during read');
     return bytes.subarray(0, current.size);
   } finally {
     fs.closeSync(fd);

@@ -4,22 +4,26 @@
 
 # Antigravity Agent Core (AAC)
 
-Project-level rules, workflow skills, lifecycle hooks, and sprint tracking for Google Antigravity.
+Zero-dependency AI agent harness for Google Antigravity — rules, workflow skills, lifecycle hooks, CODEMAP indexing, and quality gates.
 
 <p>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-7.0.0-blue.svg?style=flat-square" alt="Version 7.0.0" /></a>
-  <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/badge/npm-@rafaelghif%2Faac--core-cb3837.svg?style=flat-square" alt="npm package" /></a>
-  <a href="https://antigravity.google/docs"><img src="https://img.shields.io/badge/platform-Google_Antigravity-30363d.svg?style=flat-square" alt="Google Antigravity" /></a>
+  <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/npm/v/@rafaelghif/aac-core?style=flat-square&amp;color=cb3837" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/npm/dm/@rafaelghif/aac-core?style=flat-square&amp;color=cb3837" alt="npm monthly downloads" /></a>
+  <a href="https://github.com/rafaelghif/antigravity-agents-core/stargazers"><img src="https://img.shields.io/github/stars/rafaelghif/antigravity-agents-core?style=flat-square" alt="GitHub stars" /></a>
+  <a href="https://github.com/rafaelghif/antigravity-agents-core/actions/workflows/publish-package.yml"><img src="https://img.shields.io/github/actions/workflow/status/rafaelghif/antigravity-agents-core/publish-package.yml?branch=main&amp;style=flat-square" alt="CI status" /></a>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/@rafaelghif/aac-core?style=flat-square&amp;color=339933" alt="Supported Node.js version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-30363d.svg?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <p>
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#how-it-works">How It Works</a> ·
+  <a href="#why-use-aac">Why Use AAC</a> ·
   <a href="#workflows">Workflows</a> ·
+  <a href="#cli-reference">CLI</a> ·
   <a href="#lifecycle-hooks">Hooks</a> ·
   <a href="#configuration">Configuration</a> ·
-  <a href="#limitations">Limitations</a> ·
+  <a href="#limitations--troubleshooting">Troubleshooting</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
 
@@ -27,12 +31,22 @@ Project-level rules, workflow skills, lifecycle hooks, and sprint tracking for G
 
 ---
 
-AAC installs a structured `.agents/` directory and an `AGENTS.md` baseline into a repository so Google Antigravity works from verified project facts, explicit engineering rules, and local verification checks rather than ad-hoc prompts.
+AAC installs a structured `.agents/` directory and a slim `AGENTS.md` routing map into any repository so Google Antigravity works from verified project facts, explicit engineering rules, and local verification checks rather than ad-hoc prompts.
 
-- **Single package, zero runtime dependencies:** Built on Node.js built-ins only (`>= 22`). No daemon or external service required.
-- **Polyglot coverage:** Rules and checks apply across TypeScript/JS, Dart/Flutter, Python, Go, Rust, Java/Kotlin, Swift, PHP, Ruby, C#/.NET, C/C++, and Elixir.
-- **Non-destructive by default:** Upgrades stage conflicting files as `*.aac-new` with backups in `.scratch/backups/`. Your `CONTEXT.md`, `.agents/memory/`, `.agents/harness.json`, and `docs/` are preserved across upgrades and uninstalls.
-- **Separate agent state from project docs:** Planning records, specs, tickets, and lessons live in `.agents/memory/`, leaving `docs/` strictly for application documentation.
+## Why Use AAC?
+
+- **Grounded edits, fewer hallucinations:** `/index-project` records real versions, scripts, and shared modules in `CONTEXT.md`, while `scan-repo.mjs --write-codemap` maintains a bounded `.agents/memory/CODEMAP.md` with deterministic drift hashes.
+- **Zero runtime dependencies:** Built on Node.js built-ins only (`>= 22`). No daemon, database, or external service required.
+- **Polyglot engineering coverage:** Rules, syntax checks, and Stop verification gates support TypeScript/JS, Dart/Flutter, Python, Go, Rust, Java/Kotlin, Swift, PHP, Ruby, C#/.NET, C/C++, and Elixir.
+- **Non-destructive by default:** Upgrades back up conflicts to `.scratch/backups/` and stage incoming updates as `*.aac-new`. `CONTEXT.md`, `.agents/memory/`, `.agents/harness.json`, and `docs/` are preserved across upgrades and uninstalls.
+- **Clean docs separation:** Application living docs stay in `docs/` (`PRD.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `openapi.yaml`); agent workspace state stays in `.agents/memory/`.
+
+## Use Cases
+
+- **Greenfield apps:** Scaffold `docs/` starters with `/project-init`, settle requirements via `/discover`, lock specs via `/to-spec`, and deliver ticket by ticket via `/implement`.
+- **Brownfield codebases & monorepos:** Map workspaces and contracts with `/index-project`, detect stale indexes automatically, and check scope drift via `validate-board.mjs --check-scope`.
+- **Multi-session agent delivery:** Store locked decisions and EARS acceptance criteria in `.agents/memory/sprint/STATE.json` and resume cleanly with `--resume` / `--brief=#<ID>`.
+- **Local guardrails & CI readiness:** Block destructive Git commands, redact secrets in tool output, warn on destructive SQL or stray debug logs, and verify repo health with `aac doctor --strict`.
 
 ---
 
@@ -212,6 +226,18 @@ your-project/
 | [`git-and-context.md`](.agents/rules/git-and-context.md) | `model_decision` | Commits, branches, `CONTEXT.md`, `docs/` vs `.agents/memory/`, specs, handoffs |
 | [`release-audit.md`](.agents/rules/release-audit.md) | `model_decision` | Pre-release, supply-chain, and CVE/SBOM checks (works in CLI, IDE, and App) |
 
+## CLI Reference
+
+Both `aac` and `aac-core` binaries point to `bin/cli.mjs` (Node.js `>= 22`):
+
+| Command | Flags | Behavior |
+| :--- | :--- | :--- |
+| `init` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Installs managed `.agents/` files, `AGENTS.md`, `.scratch/.gitkeep`, `.gitignore` block, and clean `CONTEXT.md` template. |
+| `upgrade` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Updates unmodified managed files, prunes removed upstream files, and stages local conflicts as `*.aac-new` with `.scratch/backups/`. |
+| `doctor` | `[--target <dir>] [--strict] [--json] [--run-init]` | Read-only check for manifest integrity (`warn` on local edits, `fail` on missing/corrupt/escapes), `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links, and `initCommand` (skipped unless `--run-init`). |
+| `uninstall` | `[--target <dir>] [--force] [--dry-run]` | Removes verified AAC-managed files and AAC hook entries while preserving `CONTEXT.md`, `.agents/memory/`, and user edits. |
+| `--version` | `-v` | Prints the installed AAC version (`7.0.0`). |
+
 ### Bundled Skill Scripts (4 Total)
 
 | Script | Purpose |
@@ -303,17 +329,16 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 
 ---
 
-## Limitations
+## Limitations & Troubleshooting
 
 - **Node.js `>= 22` required:** All CLI operations and lifecycle hooks execute via Node.js.
 - **Guardrails, not a security boundary:** Hooks complement Antigravity's native Terminal Sandbox (`Deny > Ask > Allow`) and CI; they do not replace OS isolation, branch protection, or code review.
 - **Host-level fail-open behavior:** On malformed/missing inputs, AAC's `PreToolUse` scripts emit `force_ask` JSON with exit `0`. However, if the Antigravity host itself crashes or times out a user/workspace hook, the host fails open (only org-required hooks fail closed).
 - **Manifest-based auto-checks:** The `Stop` gate only runs checks it can discover from project manifests or explicit `.agents/harness.json` rules. Repositories with non-standard build tooling need explicit `gates` configured.
 - **No global skill management:** AAC never writes to or cleans up `~/.agents/skills/`. If unrelated global skills consume context budget, manage them manually.
-
-### Troubleshooting
-
 - **Workspace hooks, MCP servers, or agents are skipped:** Check **Workspace Trust** in Antigravity (`v2.43.0+`). Untrusted repositories open in Restricted Mode and skip workspace customizations until trusted.
+- **`doctor` reports `warn` on a customized managed file:** Expected behavior — `upgrade` preserves your edits and stages upstream updates as `*.aac-new`. Review and merge the `.aac-new` file, or run `upgrade --force` to reset it.
+- **`initCommand` fails or prints credentials:** `doctor` never runs `initCommand` without `--run-init`, scrubs sensitive credential env vars before execution, and redacts known token/URI patterns in diagnostics.
 
 ---
 
@@ -327,20 +352,24 @@ npm run eval:smoke  # 5 zero-network eval scenarios (< 20 s, excluded from npm t
 npm run pack:check  # Dry-run tarball check (excludes .agents/memory/, .agents/harness.json, tests/evals/)
 ```
 
-To publish a release, create a GitHub Release tagged `v7.0.0` matching `package.json` `7.0.0`. The [publish workflow](.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@7.0.0` to npm (Trusted Publishing or `NPM_TOKEN`) and GitHub Packages (`GH_PAT` or `github.token`).
+To publish a release, create a GitHub Release tagged `v7.0.0` matching `package.json` `7.0.0`. The [publish workflow](.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@7.0.0` to npm (Trusted Publishing OIDC or `NPM_TOKEN`) and GitHub Packages (`github.token` with `packages: write`).
 
 ---
 
 ## Contributing
 
-Bug reports, hook edge-case tests, doc fixes, and focused rule or skill improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks (`npm test`, `npm run pack:check`) and repository constraints — external PRs do not need to update internal sprint files in `.agents/memory/sprint/`.
+Bug reports, hook edge-case tests, doc fixes, and focused rule or skill improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks (`npm test`, `npm run eval:smoke`, `npm run pack:check`) and repository constraints — external PRs do not need to update internal sprint files in `.agents/memory/sprint/`. Please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 
-## Acknowledgements & License
+## Acknowledgements, License & Disclaimer
 
 - **[Matt Pocock](https://github.com/mattpocock)** (`mattpocock/skills`) — interview-first discovery and vertical-slice planning.
 - **John Ousterhout** (*A Philosophy of Software Design*) — deep modules and narrow I/O seams.
 - **Michael Feathers** (*Working Effectively with Legacy Code*) — public boundary seams and characterization testing.
 
-MIT License — see [LICENSE](LICENSE). Further reading: [Platform Guide](docs/agents/antigravity-platform.md) · [Skill Directory](docs/agents/skill-directory.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md).
+Licensed under the [MIT License](LICENSE) (Copyright (c) 2026 Muhammad Rafael Ghifari).
+
+> **Disclaimer:** This software is provided **"AS IS"**, without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages, or other liability arising from the use of this software.
+
+Further reading: [Platform Guide](docs/agents/antigravity-platform.md) · [Skill Directory](docs/agents/skill-directory.md) · [Changelog](CHANGELOG.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md).

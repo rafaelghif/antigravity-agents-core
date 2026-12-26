@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import readBounded from '../../../bounded-file.cjs';
@@ -70,9 +71,18 @@ function hasExternalBlocker(raw) {
 }
 
 function writeAtomic(filePath, content) {
-  const tmp = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, content, 'utf8');
-  fs.renameSync(tmp, filePath);
+  const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  const fd = fs.openSync(tmp, 'wx', 0o600);
+  try {
+    try {
+      fs.writeFileSync(fd, content, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, filePath);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 function updateTicketStatusInMarkdown(ticketPath, status) {
@@ -85,8 +95,13 @@ function updateTicketStatusInMarkdown(ticketPath, status) {
   return false;
 }
 
+function stripMdCell(raw) {
+  return String(raw || '').replace(/[*`]/g, '').trim().toLowerCase();
+}
+
 function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus) {
   const raw = readBounded(boardPath, 1024 * 1024).toString('utf8');
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const lines = raw.split(/\r?\n/);
   let inTrace = false;
   let statusCol = -1;
@@ -99,7 +114,7 @@ function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus) {
     }
     if (!lines[i].trimStart().startsWith('|')) continue;
     if (/^\s*\|[\s:|\-]+\|$/.test(lines[i + 1] || '')) {
-      const hdr = lines[i].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().toLowerCase());
+      const hdr = lines[i].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(stripMdCell);
       ticketCol = hdr.indexOf('ticket');
       statusCol = hdr.indexOf('status');
       continue;
@@ -114,7 +129,7 @@ function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus) {
     cols[statusCol] = ` \`${targetStatus}\` `;
     lines[i] = `|${cols.join('|')}|`;
   }
-  const updated = lines.join('\n');
+  const updated = lines.join(eol);
   if (updated !== raw) {
     writeAtomic(boardPath, updated);
     return true;
@@ -156,6 +171,11 @@ function validateAndHandleStateJson(stateFilePath) {
   const allowedSliceTypes = new Set(['vertical', 'enabler']);
   const isPlaceholder = (v) => !String(v || '').trim() || /^(?:pending|tbd|todo|none|n\/a|-|looks good)$/i.test(String(v).trim());
   const normId = (raw) => String(raw || '').trim().replace(/^#/, '');
+  const normNum = (raw) => {
+    const d = normId(raw);
+    return /^\d+$/.test(d) ? String(Number(d)) : d;
+  };
+  const isSafeRef = (r) => typeof r === 'string' && r.trim() && !r.includes('\0') && !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(r);
 
   let loadedCfg = null;
   try {
@@ -177,7 +197,13 @@ function validateAndHandleStateJson(stateFilePath) {
   }
   if (state?.initCommand !== undefined && state?.initCommand !== null) {
     const ic = state.initCommand;
-    if (!ic || typeof ic !== 'object' || Array.isArray(ic)
+    if (harnessConfig) {
+      try {
+        harnessConfig.validateHarnessConfig({ version: 2, initCommand: ic });
+      } catch (err) {
+        stErrors.push(`STATE.json initCommand invalid: ${err.message}`);
+      }
+    } else if (!ic || typeof ic !== 'object' || Array.isArray(ic)
         || !Array.isArray(ic.command) || ic.command.length === 0 || ic.command.length > 16
         || ic.command.some((c) => typeof c !== 'string' || !c.trim() || c.includes('\0'))) {
       stErrors.push('STATE.json initCommand must be { command: string[1..16], timeoutMs?: number } (never a shell string).');
@@ -199,13 +225,16 @@ function validateAndHandleStateJson(stateFilePath) {
   }
 
   const byId = new Map();
+  const byNum = new Map();
   for (const t of tickets) {
     const id = normId(t?.id);
     if (!/^\d+$/.test(id)) {
       stErrors.push(`Invalid ticket ID: ${String(t?.id)}.`);
       continue;
     }
-    if (byId.has(id)) stErrors.push(`Duplicate ticket ID: #${id}.`);
+    const numKey = normNum(id);
+    if (byNum.has(numKey)) stErrors.push(`Duplicate ticket ID: #${id} (collides with #${byNum.get(numKey)}).`);
+    byNum.set(numKey, id);
     byId.set(id, t);
     const st = String(t?.status || '').toLowerCase();
     if (!allowedStatuses.has(st)) stErrors.push(`Ticket #${id} has invalid status '${st}'.`);
@@ -215,14 +244,14 @@ function validateAndHandleStateJson(stateFilePath) {
     if (t?.sliceType !== undefined && !allowedSliceTypes.has(String(t.sliceType))) {
       stErrors.push(`Ticket #${id} has invalid sliceType '${String(t.sliceType)}'. Allowed: ${[...allowedSliceTypes].join(', ')}.`);
     }
-    if (t?.contractRefs !== undefined && (!Array.isArray(t.contractRefs) || t.contractRefs.some((r) => typeof r !== 'string' || !r.trim()))) {
-      stErrors.push(`Ticket #${id} contractRefs must be an array of non-empty strings.`);
+    if (t?.contractRefs !== undefined && (!Array.isArray(t.contractRefs) || t.contractRefs.some((r) => !isSafeRef(r)))) {
+      stErrors.push(`Ticket #${id} contractRefs must be an array of safe non-empty strings.`);
     }
-    if (t?.adrRefs !== undefined && (!Array.isArray(t.adrRefs) || t.adrRefs.some((r) => typeof r !== 'string' || !r.trim()))) {
-      stErrors.push(`Ticket #${id} adrRefs must be an array of non-empty strings.`);
+    if (t?.adrRefs !== undefined && (!Array.isArray(t.adrRefs) || t.adrRefs.some((r) => !isSafeRef(r)))) {
+      stErrors.push(`Ticket #${id} adrRefs must be an array of safe non-empty strings.`);
     }
-    if (t?.migrationRef !== undefined && t?.migrationRef !== null && (typeof t.migrationRef !== 'string' || !t.migrationRef.trim())) {
-      stErrors.push(`Ticket #${id} migrationRef must be a non-empty string or null.`);
+    if (t?.migrationRef !== undefined && t?.migrationRef !== null && !isSafeRef(t.migrationRef)) {
+      stErrors.push(`Ticket #${id} migrationRef must be a safe non-empty string or null.`);
     }
     if (Array.isArray(t?.touchpoints) && t.touchpoints.length > maxTouchpoints) {
       stWarnings.push(`WARN: Ticket #${id} declares ${t.touchpoints.length} touchpoints (maxTouchpoints=${maxTouchpoints}). Consider splitting into smaller vertical slices.`);
@@ -245,7 +274,7 @@ function validateAndHandleStateJson(stateFilePath) {
     }
     for (const ac of Array.isArray(t.acceptance) ? t.acceptance : []) {
       if (!ac?.id || !String(ac?.ears || '').trim()) stErrors.push(`Ticket #${id} acceptance entry needs id and ears statement.`);
-      if (!/\bWHEN\b|\bIF\b|\bWHILE\b|\bTHE\b.*\bSHALL\b/i.test(String(ac?.ears || ''))) {
+      if (!/\b(?:WHEN|IF|WHILE|WHERE|THE)\b[\s\S]*\bSHALL\b/i.test(String(ac?.ears || ''))) {
         stErrors.push(`Ticket #${id} acceptance ${ac?.id || '?'} should use EARS format (WHEN ..., THE ... SHALL ...).`);
       }
       for (const ref of Array.isArray(ac?.decRefs) ? ac.decRefs : []) {
@@ -258,9 +287,9 @@ function validateAndHandleStateJson(stateFilePath) {
   const depsMap = new Map();
   const indeg = new Map();
   const adj = new Map();
-  const normNum = (raw) => String(Number(normId(raw)));
   for (const [id, t] of byId) {
-    const deps = Array.isArray(t.blockedBy) ? t.blockedBy.map(normId) : [];
+    const rawDeps = Array.isArray(t.blockedBy) ? t.blockedBy.map(normId) : [];
+    const deps = rawDeps.map((d) => byNum.get(normNum(d)) || d);
     if (new Set(deps).size !== deps.length) stErrors.push(`Ticket #${id} has duplicate blockedBy entries.`);
     depsMap.set(id, deps);
     indeg.set(id, deps.length);
@@ -342,15 +371,27 @@ function validateAndHandleStateJson(stateFilePath) {
     const boardSibling = path.join(sprintDir, 'SPRINT.md');
     if (fs.existsSync(boardSibling)) {
       const boardText = readBounded(boardSibling, 1024 * 1024).toString('utf8');
-      for (const line of boardText.split(/\r?\n/)) {
+      const boardLines = boardText.split(/\r?\n/);
+      let ticketCol = -1;
+      let statusCol = -1;
+      for (let i = 0; i < boardLines.length; i++) {
+        const line = boardLines[i];
         if (/^##\s+(?:\d+\.\s+)?Traceability\b/i.test(line)) break;
         if (!line.trimStart().startsWith('|')) continue;
-        const idM = /\[`?#(\d+)`?\]|`#(\d+)`/.exec(line);
-        const stM = /`(blocked|ready|in-progress|in-review|done)`/i.exec(line);
-        if (!idM || !stM) continue;
-        const rowId = [...byId.keys()].find((k) => normNum(k) === normNum(idM[1] || idM[2]));
-        if (rowId && String(byId.get(rowId).status).toLowerCase() !== stM[1].toLowerCase()) {
-          stErrors.push(`Status mismatch for #${rowId}: STATE.json='${byId.get(rowId).status}' vs SPRINT.md='${stM[1].toLowerCase()}'. Run with --sync.`);
+        if (/^\s*\|[\s:|\-]+\|$/.test(boardLines[i + 1] || '')) {
+          const hdr = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(stripMdCell);
+          ticketCol = hdr.indexOf('ticket');
+          statusCol = hdr.indexOf('status');
+          continue;
+        }
+        if (ticketCol === -1 || statusCol === -1) continue;
+        const cols = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/);
+        const idM = /#(\d+)/.exec(cols[ticketCol] || '');
+        const stCell = stripMdCell(cols[statusCol] || '');
+        if (!idM || !allowedStatuses.has(stCell)) continue;
+        const rowId = byNum.get(normNum(idM[1]));
+        if (rowId && String(byId.get(rowId).status).toLowerCase() !== stCell) {
+          stErrors.push(`Status mismatch for #${rowId}: STATE.json='${byId.get(rowId).status}' vs SPRINT.md='${stCell}'. Run with --sync.`);
         }
       }
     }
@@ -380,20 +421,23 @@ function validateAndHandleStateJson(stateFilePath) {
       const rel = path.relative(fs.realpathSync.native(top), fs.realpathSync.native(stateFilePath)).replace(/\\/g, '/');
       const headRaw = execFileSync('git', ['show', `HEAD:${rel}`], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
       const headState = JSON.parse(headRaw);
+      const canonArr = (arr, fn = (x) => String(x)) => JSON.stringify([...(Array.isArray(arr) ? arr : [])].map(fn).sort());
       const curDec = new Map(decisions.map((d) => [d.id, d]));
       for (const hd of (headState.decisions || []).filter((d) => d?.locked)) {
         const cd = curDec.get(hd.id);
-        if (!cd || cd.statement !== hd.statement || cd.rejected !== hd.rejected || cd.locked !== true) {
-          stErrors.push(`Locked decision ${hd.id} was modified, unlocked, or deleted compared to HEAD.`);
+        if (!cd || cd.statement !== hd.statement || cd.rejected !== hd.rejected || cd.locked !== true
+            || (Array.isArray(hd.appliesTo) && canonArr(cd.appliesTo, normNum) !== canonArr(hd.appliesTo, normNum))) {
+          stErrors.push(`Locked decision ${hd.id} was modified, narrowed, unlocked, or deleted compared to HEAD.`);
         }
       }
       for (const ht of headState.tickets || []) {
-        const ct = byId.get(normId(ht.id));
+        const ct = byId.get(byNum.get(normNum(ht.id)) || normId(ht.id));
         const curAcs = new Map((ct?.acceptance || []).map((a) => [a.id, a]));
         for (const ha of (ht.acceptance || []).filter((a) => a?.locked)) {
           const ca = curAcs.get(ha.id);
-          if (!ca || ca.ears !== ha.ears || ca.locked !== true) {
-            stErrors.push(`Locked acceptance ${ht.id}/${ha.id} EARS statement was modified, unlocked, or deleted compared to HEAD.`);
+          if (!ca || ca.ears !== ha.ears || ca.locked !== true
+              || (Array.isArray(ha.decRefs) && canonArr(ca.decRefs) !== canonArr(ha.decRefs))) {
+            stErrors.push(`Locked acceptance ${ht.id}/${ha.id} EARS statement or decRefs was modified, unlocked, or deleted compared to HEAD.`);
           }
         }
       }
@@ -424,8 +468,9 @@ function validateAndHandleStateJson(stateFilePath) {
       process.exit(0);
     }
     const normPath = (raw) => String(raw || '')
-      .replace(/^(?:CREATE|MODIFY|DELETE|UPDATE|ADD|REMOVE)\s+/i, '')
+      .replace(/^(?:CREATE|MODIFY|DELETE|UPDATE|ADD|REMOVE|RENAME)\s+/i, '')
       .trim()
+      .replace(/^`|`$/g, '')
       .replace(/\\/g, '/')
       .replace(/^\.\//, '');
     const allowedExact = new Set();
@@ -467,7 +512,7 @@ function validateAndHandleStateJson(stateFilePath) {
           console.error('FAIL: Invalid --base ref for --check-scope.');
           process.exit(1);
         }
-        const rawDiff = execFileSync('git', ['diff', '--name-only', '-z', `${baseRef}...HEAD`], {
+        const rawDiff = execFileSync('git', ['diff', '--name-only', '-z', `${baseRef}...HEAD`, '--'], {
           cwd: repoRoot,
           stdio: ['ignore', 'pipe', 'pipe'],
         }).toString('utf8');
@@ -497,7 +542,8 @@ function validateAndHandleStateJson(stateFilePath) {
   }
 
   if (briefArgs.length) {
-    const tid = normId(briefArgs[0].slice('--brief='.length));
+    const rawTid = normId(briefArgs[0].slice('--brief='.length));
+    const tid = byNum.get(normNum(rawTid)) || rawTid;
     const t = byId.get(tid);
     if (!t) {
       console.error(`FAIL: Ticket #${tid} not found in ${stateFilePath}.`);
@@ -577,8 +623,15 @@ function validateAndHandleStateJson(stateFilePath) {
 if (stateModePath && !specArgs.length) {
   validateAndHandleStateJson(stateModePath);
 }
+if (specArgs.length && isJsonInput) {
+  const siblingBoard = path.join(path.dirname(inputPath), 'SPRINT.md');
+  if (!fs.existsSync(siblingBoard)) {
+    console.error('FAIL: --spec= requires a SPRINT.md file alongside STATE.json (or pass SPRINT.md directly).');
+    process.exit(1);
+  }
+}
 
-const boardPath = inputPath;
+const boardPath = (specArgs.length && isJsonInput) ? path.join(path.dirname(inputPath), 'SPRINT.md') : inputPath;
 let boardDir, board;
 try {
   boardDir = fs.realpathSync(path.dirname(boardPath));
@@ -955,7 +1008,7 @@ if (briefArgs.length) {
     pendingBlockers,
     unblocks,
     upstreamContracts: blockers.filter((b) => b.downstreamContracts && !/^none$/i.test(b.downstreamContracts))
-      .map(({ id, downstreamContracts }) => ({ id, contracts: downstreamContracts })),
+      .map(({ id, downstreamContracts }) => ({ id, contract: downstreamContracts, contracts: downstreamContracts })),
     nextPendingStep: nextPendingStep || null,
     doneSteps: steps.filter((s) => /^\-\s*\[[xX]\]/.test(s)).length,
     totalSteps: steps.length,

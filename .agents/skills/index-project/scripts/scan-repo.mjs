@@ -22,34 +22,104 @@ Options:
 }
 
 let rootDir = process.cwd();
-const asJson = args.includes('--json');
-const emitCodemap = args.includes('--codemap');
-const writeCodemap = args.includes('--write-codemap');
-const checkStale = args.includes('--check-stale');
-const rootIdx = args.indexOf('--root');
-if (rootIdx !== -1 && args[rootIdx + 1]) rootDir = path.resolve(args[rootIdx + 1]);
+let asJson = false;
+let emitCodemap = false;
+let writeCodemap = false;
+let checkStale = false;
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === '--json') asJson = true;
+  else if (a === '--codemap') emitCodemap = true;
+  else if (a === '--write-codemap') writeCodemap = true;
+  else if (a === '--check-stale') checkStale = true;
+  else if (a === '--root') {
+    const val = args[i + 1];
+    if (!val || val.startsWith('-')) {
+      console.error('FAIL: --root requires a directory path.');
+      process.exit(1);
+    }
+    rootDir = path.resolve(val);
+    i++;
+  } else if (a.startsWith('--root=')) {
+    const val = a.slice('--root='.length);
+    if (!val) {
+      console.error('FAIL: --root requires a non-empty directory path.');
+      process.exit(1);
+    }
+    rootDir = path.resolve(val);
+  } else {
+    console.error(`FAIL: Unknown flag: ${a}`);
+    process.exit(1);
+  }
+}
 
 if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
-  console.error(`FAIL: Root directory not found: ${rootDir}`);
+  if (checkStale && asJson) {
+    console.log(JSON.stringify({ fresh: false, error: `Root directory not found: ${rootDir}` }));
+  } else {
+    console.error(`FAIL: Root directory not found: ${rootDir}`);
+  }
   process.exit(1);
 }
 const realRootDir = fs.realpathSync.native(rootDir);
+
+function isOutsideRoot(parentPath) {
+  const rel = path.relative(realRootDir, parentPath);
+  if (path.isAbsolute(rel)) return true;
+  const checkRel = process.platform === 'win32' ? rel.toLowerCase() : rel;
+  return checkRel === '..' || checkRel.startsWith(`..${path.sep}`);
+}
 
 const MAX_DEPTH = 5;
 const MAX_WORKSPACES = 100;
 const MAX_DIRS_VISITED = 5000;
 const MAX_MANIFEST_BYTES = 1048576;
+const MAX_HASH_BYTES = 16 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 262144;
 const MAX_SOURCE_FILES_SCANNED = 300;
 const MAX_SCHEMA_FILES = 128;
 const DEFAULT_CODEMAP_MAX_BYTES = 18000;
 const CODEMAP_REL = '.agents/memory/CODEMAP.md';
 const IGNORE_DIRS = new Set([
-  '.git', 'node_modules', '.dart_tool', 'build', 'dist', '.next', '.nuxt',
+  '.git', '.agents', 'node_modules', '.dart_tool', 'build', 'dist', '.next', '.nuxt',
   'target', 'vendor', '__pycache__', '.venv', 'venv', '.idea', '.scratch', 'coverage',
+  '.turbo', '.gradle', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox',
 ]);
 const SOURCE_EXT_RE = /\.(?:[cm]?[jt]sx?|dart|go|py|rs)$/i;
 const SCHEMA_FILE_RE = /(?:\.(?:sql|prisma|graphql|gql|proto)$|(?:^|\/)(?:openapi|swagger)\.(?:ya?ml|json)$|(?:^|\/)schema\.(?:ts|js|py|prisma|sql|graphql)$)/i;
+
+function posixCmp(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compileGlob(pattern) {
+  const norm = String(pattern || '').replace(/\\/g, '/').replace(/^\.\//, '');
+  let re = '^';
+  for (let i = 0; i < norm.length; i++) {
+    const ch = norm[i];
+    if (ch === '*') {
+      if (norm[i + 1] === '*') {
+        if (norm[i + 2] === '/') {
+          re += '(?:.*/)?';
+          i += 2;
+        } else {
+          re += '.*';
+          i += 1;
+        }
+      } else {
+        re += '[^/]*';
+      }
+    } else if (ch === '?') {
+      re += '[^/]';
+    } else if (/[.+^${}()|[\]\\]/.test(ch)) {
+      re += `\\${ch}`;
+    } else {
+      re += ch;
+    }
+  }
+  re += '$';
+  return new RegExp(re);
+}
 
 const MANIFEST_CANDIDATES = [
   'package.json', 'tsconfig.json', 'pubspec.yaml', 'analysis_options.yaml',
@@ -63,8 +133,7 @@ function isContainedRegularFile(filePath, maxBytes = MAX_SOURCE_BYTES) {
     const st = fs.lstatSync(filePath);
     if (!st.isFile() || st.size > maxBytes) return false;
     const realParent = fs.realpathSync.native(path.dirname(filePath));
-    const rel = path.relative(realRootDir, realParent);
-    return !rel.startsWith('..') && !path.isAbsolute(rel);
+    return !isOutsideRoot(realParent);
   } catch {
     return false;
   }
@@ -86,7 +155,7 @@ function walkTree(dir, depth = 0, state = { dirs: [], files: [], fileCount: 0, t
   }
   let entries = [];
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => posixCmp(a.name, b.name));
   } catch {
     return state;
   }
@@ -242,38 +311,51 @@ function classifyDirs(dirs) {
 function loadCodemapOptions() {
   const defaults = { maxBytes: DEFAULT_CODEMAP_MAX_BYTES, legacyPaths: [], excludeGlobs: [] };
   const cfgPath = path.join(rootDir, '.agents', 'harness.json');
+  const st = fs.lstatSync(cfgPath, { throwIfNoEntry: false });
+  if (!st) return defaults;
   const raw = readSafe(cfgPath, 65536);
-  if (!raw) return defaults;
-  try {
-    const parsed = JSON.parse(raw);
-    const cm = parsed?.codemap;
-    if (!cm || typeof cm !== 'object' || Array.isArray(cm)) return defaults;
-    const maxBytes = Number.isInteger(cm.maxBytes) && cm.maxBytes >= 4096 && cm.maxBytes <= 65536
-      ? cm.maxBytes
-      : DEFAULT_CODEMAP_MAX_BYTES;
-    const legacyPaths = Array.isArray(cm.legacyPaths)
-      ? cm.legacyPaths.filter((p) => typeof p === 'string' && p.trim() && !p.includes('..') && !p.includes('\0')).slice(0, 64)
-      : [];
-    const excludeGlobs = Array.isArray(cm.excludeGlobs)
-      ? cm.excludeGlobs.filter((g) => typeof g === 'string' && g.trim() && !g.includes('\0')).slice(0, 64)
-      : [];
-    return { maxBytes, legacyPaths, excludeGlobs };
-  } catch {
-    return defaults;
+  if (raw === null) {
+    throw new Error('Unable to read .agents/harness.json (unsafe path or exceeds 64 KiB).');
   }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in .agents/harness.json: ${err.message}`);
+  }
+  const cm = parsed?.codemap;
+  if (cm === undefined) return defaults;
+  if (!cm || typeof cm !== 'object' || Array.isArray(cm)) {
+    throw new Error('.agents/harness.json codemap must be an object.');
+  }
+  const maxBytes = Number.isInteger(cm.maxBytes) && cm.maxBytes >= 4096 && cm.maxBytes <= 65536
+    ? cm.maxBytes
+    : DEFAULT_CODEMAP_MAX_BYTES;
+  const legacyPaths = Array.isArray(cm.legacyPaths)
+    ? cm.legacyPaths.filter((p) => typeof p === 'string' && p.trim() && !p.includes('..') && !p.includes('\0')).slice(0, 64)
+    : [];
+  const excludeGlobs = Array.isArray(cm.excludeGlobs)
+    ? cm.excludeGlobs.filter((g) => typeof g === 'string' && g.trim() && !g.includes('\0')).slice(0, 64)
+    : [];
+  return { maxBytes, legacyPaths, excludeGlobs };
 }
 
 function hashFileList(relPaths) {
   const hash = crypto.createHash('sha256');
-  const sorted = [...new Set(relPaths)].sort();
+  const sorted = [...new Set(relPaths)].sort(posixCmp);
   for (const rel of sorted) {
-    const abs = path.resolve(rootDir, rel);
-    if (!isContainedRegularFile(abs, MAX_MANIFEST_BYTES)) {
+    const abs = path.resolve(realRootDir, rel);
+    if (!isContainedRegularFile(abs, MAX_HASH_BYTES)) {
       hash.update(`${rel}:MISSING\0`);
       continue;
     }
     hash.update(`${rel}:`);
-    hash.update(fs.readFileSync(abs));
+    const buf = fs.readFileSync(abs);
+    if (!buf.includes(0)) {
+      hash.update(Buffer.from(buf.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
+    } else {
+      hash.update(buf);
+    }
     hash.update('\0');
   }
   return hash.digest('hex').slice(0, 16);
@@ -292,21 +374,31 @@ function getIndexedAtCommit() {
   }
 }
 
+function isExcludedTestOrFixture(rel) {
+  const lower = rel.toLowerCase();
+  const segs = lower.split('/');
+  return segs.some((s) => s === '.agents' || s === 'tests' || s === '__tests__' || s === 'test' || s === 'fixtures');
+}
+
 function extractSymbolsAndContracts(files, codemapOpts) {
   const exportsList = [];
   const routes = [];
   const models = [];
   const envKeys = new Set();
-  const excludedDirs = new Set(['.agents', 'tests', '__tests__', 'test']);
+  const excludeMatchers = (codemapOpts.excludeGlobs || []).map(compileGlob);
+  const filteredFiles = excludeMatchers.length
+    ? files.filter((f) => !excludeMatchers.some((re) => re.test(f)))
+    : files;
   const legacyHintDirs = new Set(codemapOpts.legacyPaths.map((p) => p.replace(/\\/g, '/').replace(/\/$/, '')));
   const legacyDetected = new Set(legacyHintDirs);
 
-  const sourceFiles = files
-    .filter((f) => SOURCE_EXT_RE.test(f) && !excludedDirs.has(f.split('/')[0]) && !/\.d\.ts$/i.test(f))
+  const sourceFiles = filteredFiles
+    .filter((f) => SOURCE_EXT_RE.test(f) && !isExcludedTestOrFixture(f) && !/\.d\.ts$/i.test(f))
+    .sort(posixCmp)
     .slice(0, MAX_SOURCE_FILES_SCANNED);
 
-  for (const rel of files) {
-    if (/(?:^|\/)(?:legacy|deprecated|old)(?:\/|$)/i.test(rel) && !rel.startsWith('.agents/')) {
+  for (const rel of filteredFiles) {
+    if (/(?:^|\/)(?:legacy|deprecated|old)(?:\/|$)/i.test(rel) && !isExcludedTestOrFixture(rel)) {
       const top = rel.split('/').slice(0, 2).join('/');
       legacyDetected.add(top);
     }
@@ -327,6 +419,13 @@ function extractSymbolsAndContracts(files, codemapOpts) {
     };
     if (/\.[cm]?[jt]sx?$/.test(ext)) {
       for (const m of content.matchAll(/^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm)) {
+        pushExport(m[1]);
+      }
+      const cjsObj = content.match(/^\s*module\.exports\s*=\s*\{([^}]{1,1000})\}/m);
+      if (cjsObj) {
+        for (const k of cjsObj[1].matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?::|,|$)/g)) pushExport(k[1]);
+      }
+      for (const m of content.matchAll(/^\s*(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=/gm)) {
         pushExport(m[1]);
       }
     } else if (ext === '.dart') {
@@ -384,8 +483,11 @@ function extractSymbolsAndContracts(files, codemapOpts) {
     for (const m of content.matchAll(/(?:os\.environ|Platform\.environment)\s*\[\s*['"]([A-Z][A-Z0-9_]{2,63})['"]/g)) envKeys.add(m[1]);
   }
 
-  // Also scan SQL / Prisma schema files for tables/models
-  const schemaFiles = files.filter((f) => SCHEMA_FILE_RE.test(f)).slice(0, MAX_SCHEMA_FILES);
+  // Also scan SQL / Prisma schema files for tables/models (excluding tests/fixtures/.agents)
+  const schemaFiles = filteredFiles
+    .filter((f) => SCHEMA_FILE_RE.test(f) && !isExcludedTestOrFixture(f))
+    .sort(posixCmp)
+    .slice(0, MAX_SCHEMA_FILES);
   for (const rel of schemaFiles) {
     const content = readSafe(path.join(rootDir, rel), MAX_SOURCE_BYTES);
     if (!content) continue;
@@ -450,37 +552,43 @@ function buildCodemap(allWorkspaces, files, fileCount, codemapOpts) {
     ...section('Exported Symbols (Sample)', extracted.exportsList),
   ];
 
+  const filteredFileCount = (codemapOpts.excludeGlobs || []).length
+    ? files.filter((f) => !codemapOpts.excludeGlobs.map(compileGlob).some((re) => re.test(f))).length
+    : fileCount;
   const fullText = [...headerLines, ...bodyLines].join('\n');
   let markdown = fullText;
   if (Buffer.byteLength(markdown, 'utf8') > codemapOpts.maxBytes) {
     const marker = '\n<!-- truncated -->\n';
     const budget = Math.max(0, codemapOpts.maxBytes - Buffer.byteLength(marker, 'utf8'));
-    let acc = '';
-    for (const line of fullText.split('\n')) {
-      const candidate = acc ? `${acc}\n${line}` : line;
+    const mustKeep = headerLines.slice(0, 2).join('\n');
+    let acc = mustKeep;
+    const restLines = [...headerLines.slice(2), ...bodyLines];
+    for (const line of restLines) {
+      const candidate = `${acc}\n${line}`;
       if (Buffer.byteLength(candidate, 'utf8') > budget) break;
       acc = candidate;
     }
     markdown = `${acc}${marker}`;
   }
 
-  return { markdown, indexedAtCommit, manifestHash, schemaHash, fileCount, manifestPaths: uniqueManifests, schemaFiles: extracted.schemaFiles };
+  return { markdown, indexedAtCommit, manifestHash, schemaHash, fileCount: filteredFileCount, manifestPaths: uniqueManifests, schemaFiles: extracted.schemaFiles };
 }
 
 function assertSafeCodemapTarget() {
-  const codemapAbs = path.resolve(rootDir, CODEMAP_REL);
-  const rel = path.relative(realRootDir, path.dirname(codemapAbs));
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  const codemapAbs = path.resolve(realRootDir, CODEMAP_REL);
+  if (isOutsideRoot(path.dirname(codemapAbs))) {
     throw new Error('Unsafe CODEMAP.md target path (escapes rootDir).');
   }
-  let cur = rootDir;
+  let cur = realRootDir;
   for (const seg of ['.agents', 'memory']) {
     cur = path.join(cur, seg);
-    if (fs.existsSync(cur) && fs.lstatSync(cur).isSymbolicLink()) {
+    const st = fs.lstatSync(cur, { throwIfNoEntry: false });
+    if (st && st.isSymbolicLink()) {
       throw new Error(`Unsafe symlink detected in CODEMAP path: ${cur}`);
     }
   }
-  if (fs.existsSync(codemapAbs) && fs.lstatSync(codemapAbs).isSymbolicLink()) {
+  const fileSt = fs.lstatSync(codemapAbs, { throwIfNoEntry: false });
+  if (fileSt && fileSt.isSymbolicLink()) {
     throw new Error('Unsafe symlink detected at .agents/memory/CODEMAP.md');
   }
   return codemapAbs;
@@ -491,11 +599,10 @@ function writeCodemapAtomic(markdown) {
   fs.mkdirSync(path.dirname(codemapAbs), { recursive: true });
   // Re-verify real path containment after mkdirSync
   const realParent = fs.realpathSync.native(path.dirname(codemapAbs));
-  const relCheck = path.relative(realRootDir, realParent);
-  if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+  if (isOutsideRoot(realParent)) {
     throw new Error('Unsafe CODEMAP.md parent directory (escapes rootDir).');
   }
-  const tmp = `${codemapAbs}.${process.pid}.tmp`;
+  const tmp = `${codemapAbs}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
   const fd = fs.openSync(tmp, 'wx', 0o600);
   try {
     try {
@@ -512,6 +619,8 @@ function writeCodemapAtomic(markdown) {
 
 const uniq = (arr) => [...new Set(arr)];
 const tree = walkTree(rootDir);
+tree.dirs.sort(posixCmp);
+tree.files.sort(posixCmp);
 const rootManifests = detectManifests(rootDir);
 const rootInfo = extractCommandsAndStacks(rootManifests, rootDir);
 
@@ -532,7 +641,17 @@ for (const relDir of tree.dirs) {
 }
 
 if (emitCodemap || writeCodemap || checkStale) {
-  const codemapOpts = loadCodemapOptions();
+  let codemapOpts;
+  try {
+    codemapOpts = loadCodemapOptions();
+  } catch (err) {
+    if (checkStale && asJson) {
+      console.log(JSON.stringify({ fresh: false, error: err.message }));
+    } else {
+      console.error(`FAIL: ${err.message}`);
+    }
+    process.exit(1);
+  }
   const codemap = buildCodemap(workspaces, tree.files, tree.fileCount, codemapOpts);
   if (checkStale) {
     const remediation = 'node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap';
@@ -540,19 +659,31 @@ if (emitCodemap || writeCodemap || checkStale) {
     try {
       codemapAbs = assertSafeCodemapTarget();
     } catch (err) {
-      console.error(`FAIL: ${err.message}`);
+      if (asJson) {
+        console.log(JSON.stringify({ fresh: false, error: err.message }));
+      } else {
+        console.error(`FAIL: ${err.message}`);
+      }
       process.exit(1);
     }
     if (!fs.existsSync(codemapAbs)) {
-      console.error(`STALE: Missing ${CODEMAP_REL}. Run: ${remediation}`);
+      if (asJson) {
+        console.log(JSON.stringify({ fresh: false, reason: 'missing', manifestHash: codemap.manifestHash, schemaHash: codemap.schemaHash, remediation }));
+      } else {
+        console.error(`STALE: Missing ${CODEMAP_REL}. Run: ${remediation}`);
+      }
       process.exit(2);
     }
-    const existingHeader = readSafe(codemapAbs, 131072)?.slice(0, 4096) || '';
+    const existingHeader = readSafe(codemapAbs, 131072)?.slice(0, 8192) || '';
     const meta = /<!--\s*aac-codemap:([^>]*)-->/.exec(existingHeader)?.[1] || '';
     const prevManifest = /\bmanifestHash=([a-f0-9]{16})\b/.exec(meta)?.[1] || '';
     const prevSchema = /\bschemaHash=([a-f0-9]{16})\b/.exec(meta)?.[1] || '';
     if (!meta || prevManifest !== codemap.manifestHash || prevSchema !== codemap.schemaHash) {
-      console.error(`STALE: ${CODEMAP_REL} drift detected (manifest ${prevManifest || 'none'} -> ${codemap.manifestHash}, schema ${prevSchema || 'none'} -> ${codemap.schemaHash}). Run: ${remediation}`);
+      if (asJson) {
+        console.log(JSON.stringify({ fresh: false, reason: 'drift', prevManifest: prevManifest || null, manifestHash: codemap.manifestHash, prevSchema: prevSchema || null, schemaHash: codemap.schemaHash, remediation }));
+      } else {
+        console.error(`STALE: ${CODEMAP_REL} drift detected (manifest ${prevManifest || 'none'} -> ${codemap.manifestHash}, schema ${prevSchema || 'none'} -> ${codemap.schemaHash}). Run: ${remediation}`);
+      }
       process.exit(2);
     }
     if (asJson) {

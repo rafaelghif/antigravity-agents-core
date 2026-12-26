@@ -25,31 +25,58 @@ Checks added/modified lines for:
 }
 
 let rootDir = process.cwd();
-const rootIdx = args.indexOf('--root');
-if (rootIdx !== -1 && args[rootIdx + 1]) rootDir = path.resolve(args[rootIdx + 1]);
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === '--root') {
+    const val = args[i + 1];
+    if (!val || val.startsWith('-')) {
+      console.error('FAIL: --root requires a directory path.');
+      process.exit(1);
+    }
+    rootDir = path.resolve(val);
+    i++;
+  } else if (a.startsWith('--root=')) {
+    const val = a.slice('--root='.length);
+    if (!val) {
+      console.error('FAIL: --root requires a non-empty directory path.');
+      process.exit(1);
+    }
+    rootDir = path.resolve(val);
+  } else {
+    console.error(`FAIL: Unknown flag: ${a}`);
+    process.exit(1);
+  }
+}
 
 function parseAddedLinesFromDiff(diffText) {
   const added = [];
   let lineNo = 0;
+  let remOld = 0;
+  let remNew = 0;
   let inHunk = false;
   for (const line of diffText.split('\n')) {
-    const hunkMatch = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (hunkMatch) {
-      lineNo = Number(hunkMatch[1]);
-      inHunk = true;
-      continue;
-    }
-    if (!inHunk) continue;
-    if (line.startsWith('+++') || line.startsWith('diff --git ')) {
-      inHunk = false;
+    if (!inHunk) {
+      const hunkMatch = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+      if (hunkMatch) {
+        remOld = hunkMatch[2] === undefined ? 1 : Number(hunkMatch[2]);
+        lineNo = Number(hunkMatch[3]);
+        remNew = hunkMatch[4] === undefined ? 1 : Number(hunkMatch[4]);
+        inHunk = remOld > 0 || remNew > 0;
+      }
       continue;
     }
     if (line.startsWith('+')) {
       added.push({ ln: lineNo, text: line.slice(1) });
       lineNo++;
+      if (remNew > 0) remNew--;
+    } else if (line.startsWith('-')) {
+      if (remOld > 0) remOld--;
     } else if (line.startsWith(' ')) {
       lineNo++;
+      if (remOld > 0) remOld--;
+      if (remNew > 0) remNew--;
     }
+    if (remOld === 0 && remNew === 0) inHunk = false;
   }
   return added;
 }
@@ -86,12 +113,18 @@ try {
 }
 
 const findings = [];
+const warnings = [];
 let findingCount = 0;
+let warningCount = 0;
 let scanned = 0;
 let remaining = 48 * 1024 * 1024;
 const addFinding = (finding) => {
   findingCount++;
   if (findings.length < maxFindings) findings.push(finding);
+};
+const addWarning = (warning) => {
+  warningCount++;
+  if (warnings.length < maxFindings) warnings.push(warning);
 };
 
 function scanLines(rel, label, linesToScan) {
@@ -99,18 +132,38 @@ function scanLines(rel, label, linesToScan) {
   const secretExempt = policy.isSecretExempt(rel) || configExempt;
   const exemptFromSynthetic = policy.isSyntheticExempt(rel) || configExempt;
   const testOnly = policy.isTestOnly(rel);
+  const joinedText = linesToScan.map((l) => l.text).join('\n');
   for (const { ln, text } of linesToScan) {
     if (!secretExempt) {
       for (const ruleId of policy.matchSecretRules(text)) {
         addFinding(`${label}:${ln} [SECRET:${ruleId}] Credential/key literal detected (<REDACTED>).`);
       }
     }
-    if (!exemptFromSynthetic) {
-      if (policy.hasSyntheticDataViolation(text)) addFinding(`${label}:${ln} [FAKE/STUB] Mock/dummy/TODO pattern in production file.`);
-      if (policy.hardcodedUrlRe.test(text)) addFinding(`${label}:${ln} [CONFIG] Hardcoded localhost URL in production code—externalize to config.`);
+    if (!exemptFromSynthetic && policy.hasSyntheticDataViolation(text)) {
+      addFinding(`${label}:${ln} [FAKE/STUB] Mock/dummy/TODO pattern in production file.`);
     }
     if (testOnly && !configExempt && policy.tamperingRe.test(text)) {
       addFinding(`${label}:${ln} [TEST-TAMPER] Test skip or tautological assertion detected.`);
+    }
+  }
+  if (!configExempt && joinedText) {
+    const sqlRes = policy.evaluateSqlMigration?.(joinedText, rel, loadedHarnessConfig);
+    if (sqlRes) {
+      const msg = `${label} [SQL:${sqlRes.rule}] ${sqlRes.reason}`;
+      if (sqlRes.decision === 'force_ask') addFinding(msg);
+      else addWarning(msg);
+    }
+    const consoleRes = policy.evaluateProdConsole?.(joinedText, rel, loadedHarnessConfig);
+    if (consoleRes) {
+      const msg = `${label} [CONSOLE:${consoleRes.rule}] ${consoleRes.reason}`;
+      if (consoleRes.decision === 'force_ask') addFinding(msg);
+      else addWarning(msg);
+    }
+    const urlRes = policy.evaluateLocalhostUrl?.(joinedText, rel, loadedHarnessConfig);
+    if (urlRes) {
+      const msg = `${label} [CONFIG:${urlRes.rule}] ${urlRes.reason}`;
+      if (urlRes.decision === 'force_ask') addFinding(msg);
+      else addWarning(msg);
     }
   }
 }
@@ -164,6 +217,10 @@ for (const { xy, rel } of entries) {
   }
 }
 
+if (warningCount) {
+  console.error(`WARN (${warningCount} advisory finding(s)):`);
+  for (const w of warnings) console.error(`- ${w}`);
+}
 if (findingCount) {
   console.error(`FAIL (${findingCount} finding(s)):`);
   for (const f of findings) console.error(`- ${f}`);

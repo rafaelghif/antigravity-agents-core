@@ -70,7 +70,13 @@ function fingerprint() {
     const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
     try {
       const content = Buffer.alloc(info.size + 1);
-      if (fs.readSync(fd, content) !== info.size) throw new Error('Untracked file changed');
+      let total = 0;
+      while (total < content.length) {
+        const n = fs.readSync(fd, content, total, content.length - total, null);
+        if (n === 0) break;
+        total += n;
+      }
+      if (total !== info.size) throw new Error('Untracked file changed');
       remaining -= info.size;
       add(`file:${info.mode & 0o111}`);
       add(content.subarray(0, info.size));
@@ -81,7 +87,7 @@ function fingerprint() {
   return `v1:${hash.digest('hex')}`;
 }
 
-if (expected === '--help' && !extra.length) {
+if ((expected === '--help' || expected === '-h') && !extra.length) {
   console.log(usage);
 } else if (extra.length || (expected !== undefined && !/^v1:[a-f0-9]{64}$/.test(expected))) {
   console.error(usage);

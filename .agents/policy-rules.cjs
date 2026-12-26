@@ -1,5 +1,7 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const readBounded = require('./bounded-file.cjs');
 
 let harnessConfig = null;
 try {
@@ -12,27 +14,31 @@ const secretRules = [
   ['aws-key', /(?:A3T[A-Z0-9]|AKIA|ASIA)[A-Z0-9]{16}/],
   ['github-token', /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}/],
   ['github-pat', /github_pat_[A-Za-z0-9_]{22,255}/],
+  ['gitlab-pat', /glpat-[A-Za-z0-9_-]{20,}/],
   ['slack-token', /xox[baprs]-[0-9a-zA-Z-]{10,48}|xoxe-(?:[0-9]+-)?[0-9a-zA-Z-]{10,128}/],
   ['slack-webhook', /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]{20,}/],
   ['discord-webhook', /https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{40,}/],
   ['sendgrid-key', /\bSG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{30,}/],
   ['twilio-sid', /\bAC[a-f0-9]{32}\b/],
   ['gcp-key', /AIza[0-9A-Za-z\-_]{35}/],
-  ['stripe-key', /sk_(?:live|test)_[0-9a-zA-Z]{16,}/],
-  ['openai-key', /sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/],
+  ['stripe-key', /(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{16,}/],
+  ['openai-key', /sk-(?:(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{48})/],
   ['anthropic-key', /sk-ant-(?:api\d+|oat\d+|admin\d+)?-[A-Za-z0-9_-]{20,}/],
+  ['replicate-token', /\br8_[A-Za-z0-9]{32,}\b/],
   ['npm-token', /\bnpm_[A-Za-z0-9]{36,}/],
   ['pypi-token', /\bpypi-[A-Za-z0-9_-]{50,}/],
   ['hf-token', /\bhf_[A-Za-z0-9]{30,}/],
-  ['db-uri-password', /(?:postgres|postgresql|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps):\/\/[^:\s/${}<>]+:[^@\s/${}<>]{4,}@[^\s/]+/i],
+  ['age-secret-key', /\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b/],
+  ['auth-header', /\bAuthorization["']?\s*[:=]\s*["']?(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/i],
+  ['db-uri-password', /(?:postgres|postgresql|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|sqlserver):\/\/[^:\s/${}<>]{1,64}:[^/\s${}<>]{1,128}@[^\s/]{1,128}/i],
   ['jwt-literal', /(?:^|[\s=:'"`])eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
   ['private-key', /-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|PGP|ENCRYPTED) )?PRIVATE KEY-----/],
 ];
 
-// Only markdown and *.example files are exempt from secret scanning.
-// Active config files (package.json, hooks.json, harness.json) are ALWAYS secret-scanned.
-const isSecretExempt = (file) => /\.md$|\.example(?:\.[^.]+)?$/i.test(file);
-const isDocOrExample = (file) => /\.md$|\.example(?:\.[^.]+)?$|(?:^|[\\/])(?:hooks|package|harness)\.json$/i.test(file);
+// Only markdown and non-executable example/template config files are exempt from secret scanning.
+// Active config files (package.json, hooks.json, harness.json) and code (*.example.ts) are ALWAYS secret-scanned.
+const isSecretExempt = (file) => /\.md$|(?:^|[\\/])\.env\.example$|\.example(?:\.(?:json|ya?ml|toml|ini|conf|cfg|txt|env))?$/i.test(file);
+const isDocOrExample = (file) => isSecretExempt(file) || /(?:^|[\\/])(?:hooks|package|harness)\.json$/i.test(file);
 const isTestFile = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift|cs|php))|(?:^|[\\/])(?:test|tests|__tests__|integration_test|fixtures?|mocks?)[\\/]/i.test(file) && !/\.(?:md|json)$/i.test(file);
 const isTestOnly = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift|cs|php))|(?:^|[\\/])(?:test|tests|__tests__|integration_test)[\\/]/i.test(file);
 const isSyntheticExempt = (file) => isTestFile(file) || isDocOrExample(file);
@@ -78,10 +84,10 @@ const tamperingRe = new RegExp([
 ].join('|'), 'i');
 
 const diffTamperingRe = new RegExp(`(?:^|\\n)\\+[^\\n]*${tamperingRe.source}`, 'i');
-const hardcodedUrlRe = /https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i;
-const prodConsoleRe = /(?<![\w.$])(?:console\.log|print|debugPrint)\s*\(/;
+const hardcodedUrlRe = /(?:https?|wss?):\/\/(?:localhost|0\.0\.0\.0|\[::1\]|127\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d))(?::\d+)?(?![\w.-])/i;
+const prodConsoleRe = /(?<![\w.$])(?:(?:globalThis|window)\.)?(?:console(?:\?\.\s*log|\s*\.\s*log|\s*\[\s*['"]log['"]\s*\])|print|debugPrint|fmt\.Println|System\.out\.println|println!|Console\.WriteLine)\s*\(/;
 const sourceCodeExtRe = /\.(?:[cm]?js|[jt]sx?|py|dart|kt|java|go|rb|php|rs|swift|cs)$/i;
-const cliOrScriptPathRe = /(?:^|[\\/])(?:bin|scripts|tools|cli)[\\/]/i;
+const cliOrScriptPathRe = /^(?:bin|scripts|tools|cli)\//i;
 const configFileRe = /(?:^|[\\/])(?:\.env[^\\/]*|[^\\/]*\.config\.[^\\/]+)$/i;
 const sqlMigrationFileRe = /\.sql$|(?:^|[\\/])migrations?[\\/]/i;
 
@@ -92,22 +98,41 @@ function isSqlMigrationFile(file) {
 }
 
 function isProdSensorExempt(file) {
-  const f = String(file || '');
+  const f = String(file || '').replace(/\\/g, '/').replace(/^\.\//, '');
   if (!f || isTestFile(f) || isDocOrExample(f)) return true;
   if (cliOrScriptPathRe.test(f) || configFileRe.test(f)) return true;
   return false;
 }
 
-function stripSqlComments(text) {
+function stripSqlCommentsAndLiterals(text) {
   return String(text || '')
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/--[^\r\n]*/g, '');
+    .replace(/--[^\r\n]*/g, '')
+    .replace(/'(?:''|[^'])*'/g, "''");
 }
 
 function stripCommentLines(text) {
-  return String(text || '')
+  const noBlocks = String(text || '').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  return noBlocks
     .split(/\r?\n/)
-    .filter((line) => !/^\s*(?:\/\/|#|\/\*|\*|<!--)/.test(line))
+    .map((line) => {
+      const trimmed = line.trimStart();
+      if (/^(?:\/\/|#|<!--|\*)/.test(trimmed)) return '';
+      // Strip trailing inline // comment outside quotes (best-effort linear scan).
+      let quote = null;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (quote) {
+          if (ch === '\\') { i++; continue; }
+          if (ch === quote) quote = null;
+        } else if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch;
+        } else if (ch === '/' && line[i + 1] === '/') {
+          return line.slice(0, i);
+        }
+      }
+      return line;
+    })
     .join('\n');
 }
 
@@ -115,19 +140,24 @@ function evaluateSqlMigration(text, file, cfg) {
   if (!isSqlMigrationFile(file)) return null;
   const mode = cfg?.enforcement?.sqlGuard || 'warn';
   if (mode === 'off' || cfg?.sqlGuard?.allowDestructive === true) return null;
-  const cleaned = stripSqlComments(text);
+  const cleaned = stripSqlCommentsAndLiterals(text);
   const findings = new Set();
   for (const rawStmt of cleaned.split(';')) {
     const stmt = rawStmt.trim();
     if (!stmt) continue;
     if (/\bDROP\s+TABLE\b/i.test(stmt)) findings.add('DROP TABLE');
+    if (/\bDROP\s+SCHEMA\b/i.test(stmt) && /\bCASCADE\b/i.test(stmt)) findings.add('DROP SCHEMA CASCADE');
     if (/\bDROP\s+COLUMN\b/i.test(stmt)) findings.add('DROP COLUMN');
+    if (/\bDROP\s+INDEX\b/i.test(stmt) && !/\bCONCURRENTLY\b/i.test(stmt)) {
+      findings.add('DROP INDEX without CONCURRENTLY (Postgres)');
+    }
     if (/\bTRUNCATE\b/i.test(stmt)) findings.add('TRUNCATE');
-    if (/\bALTER\s+TABLE\b/i.test(stmt) && /\bALTER\s+COLUMN\b/i.test(stmt) && /\bTYPE\b/i.test(stmt)) {
+    if (/\bDELETE\s+FROM\b/i.test(stmt) && !/\bWHERE\b/i.test(stmt)) findings.add('DELETE FROM without WHERE');
+    if (/\bALTER\s+TABLE\b/i.test(stmt) && /\bALTER\s+(?:COLUMN\s+)?\S+\s+(?:SET\s+DATA\s+)?TYPE\b/i.test(stmt)) {
       findings.add('ALTER COLUMN ... TYPE');
     }
     if (/\bCREATE\s+(?:UNIQUE\s+)?INDEX\b/i.test(stmt) && !/\bCONCURRENTLY\b/i.test(stmt)) {
-      findings.add('CREATE INDEX without CONCURRENTLY');
+      findings.add('CREATE INDEX without CONCURRENTLY (Postgres)');
     }
   }
   if (findings.size === 0) return null;
@@ -201,13 +231,30 @@ function redactText(text) {
   return out;
 }
 
+function isContainedScratchDir(rootDir) {
+  const realRoot = fs.realpathSync.native(rootDir);
+  const scratchDir = path.join(realRoot, '.scratch');
+  const st = fs.lstatSync(scratchDir, { throwIfNoEntry: false });
+  if (st && st.isSymbolicLink()) return null;
+  fs.mkdirSync(scratchDir, { recursive: true });
+  const realScratch = fs.realpathSync.native(scratchDir);
+  const rel = path.relative(realRoot, realScratch);
+  if (path.isAbsolute(rel) || rel === '..' || rel.startsWith(`..${path.sep}`)) return null;
+  return realScratch;
+}
+
 function appendAuditLog(rootDir, entry) {
   if (!/^(1|true)$/i.test(String(process.env.AAC_HOOK_AUDIT_LOG || ''))) return;
   try {
     if (!rootDir || typeof rootDir !== 'string' || !path.isAbsolute(rootDir)) return;
-    const scratchDir = path.join(rootDir, '.scratch');
-    fs.mkdirSync(scratchDir, { recursive: true });
+    const scratchDir = isContainedScratchDir(rootDir);
+    if (!scratchDir) return;
     const logPath = path.join(scratchDir, 'hook-audit.jsonl');
+    const existing = fs.lstatSync(logPath, { throwIfNoEntry: false });
+    if (existing && (existing.isSymbolicLink() || !existing.isFile())) return;
+    if (existing && existing.size > 512 * 1024) {
+      fs.renameSync(logPath, `${logPath}.1`);
+    }
     const safe = {
       ts: new Date().toISOString(),
       hook: String(entry.hook || 'unknown').slice(0, 64),
@@ -216,7 +263,9 @@ function appendAuditLog(rootDir, entry) {
       ...(Number.isFinite(entry.durationMs) ? { durationMs: Math.max(0, Math.round(entry.durationMs)) } : {}),
       ...(entry.conversationId ? { conversationId: String(entry.conversationId).slice(0, 80) } : {}),
     };
-    const fd = fs.openSync(logPath, 'a', 0o600);
+    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND
+      | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+    const fd = fs.openSync(logPath, flags, 0o600);
     try {
       fs.writeFileSync(fd, JSON.stringify(safe) + '\n');
     } finally {
@@ -235,13 +284,16 @@ function resolveGuardTarget(payload) {
 function extractWriteBody(payload) {
   const args = payload?.toolCall?.args || payload?.tool_input || {};
   const editsText = Array.isArray(args.Edits) ? args.Edits.map((e) => (e && e.Replacement) || '').join('\n') : '';
+  const chunksText = Array.isArray(args.ReplacementChunks)
+    ? args.ReplacementChunks.map((c) => (c && typeof c === 'object' ? (c.ReplacementContent || '') : '')).join('\n')
+    : '';
   return [
     args.CodeContent,
     args.ReplacementContent,
     args.Content,
     args.Replacement,
     editsText,
-    args.ReplacementChunks ? JSON.stringify(args.ReplacementChunks) : '',
+    chunksText,
   ].filter(Boolean).join('\n');
 }
 
@@ -266,7 +318,6 @@ function isConfigExempt(file, rootDir, config) {
 
 function evaluateWriteGuard(payload) {
   const file = resolveGuardTarget(payload);
-  if (/\.md$/i.test(file)) return { decision: 'allow' };
   const rootDir = resolveRootForFile(payload, file);
   let cfg = null;
   let configExempt = false;
@@ -282,6 +333,7 @@ function evaluateWriteGuard(payload) {
       };
     }
   }
+  if (/\.md$/i.test(file)) return { decision: 'allow' };
   const secretExempt = isSecretExempt(file) || configExempt;
   const docOrExample = isDocOrExample(file) || configExempt;
   const exemptFromSynthetic = isSyntheticExempt(file) || configExempt;
@@ -313,11 +365,12 @@ function evaluateWriteGuard(payload) {
   }
 
   if (!configExempt) {
-    const sqlFinding = evaluateSqlMigration(body, file, cfg);
+    const relForSensor = (rootDir && path.isAbsolute(file)) ? path.relative(rootDir, file).replace(/\\/g, '/') : file;
+    const sqlFinding = evaluateSqlMigration(body, relForSensor, cfg);
     if (sqlFinding) return sqlFinding;
-    const consoleFinding = evaluateProdConsole(body, file, cfg);
+    const consoleFinding = evaluateProdConsole(body, relForSensor, cfg);
     if (consoleFinding) return consoleFinding;
-    const urlFinding = evaluateLocalhostUrl(body, file, cfg);
+    const urlFinding = evaluateLocalhostUrl(body, relForSensor, cfg);
     if (urlFinding) return urlFinding;
   }
   return { decision: 'allow' };
@@ -338,9 +391,11 @@ function normTicketNum(raw) {
 }
 
 function readSmallRegularFile(filePath, maxBytes) {
-  const st = fs.lstatSync(filePath, { throwIfNoEntry: false });
-  if (!st || !st.isFile() || st.size > maxBytes) return null;
-  return fs.readFileSync(filePath, 'utf8');
+  try {
+    return readBounded(filePath, maxBytes).toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 function isExternalBlockerActive(value) {
@@ -352,30 +407,36 @@ function parseSprintBoardRows(markdown) {
   const rows = new Map();
   if (!markdown) return rows;
   const lines = markdown.split(/\r?\n/);
+  let ticketCol = -1;
+  let statusCol = -1;
   let blockedCol = -1;
+  const cleanCell = (c) => String(c || '').replace(/[*`]/g, '').trim().toLowerCase();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (/^##\s+(?:\d+\.\s+)?Traceability\b/i.test(line)) break;
     if (!line.trimStart().startsWith('|')) continue;
     if (/^\s*\|[\s:|\-]+\|$/.test(lines[i + 1] || '')) {
-      const headers = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().toLowerCase());
+      const headers = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cleanCell);
+      ticketCol = headers.indexOf('ticket');
+      statusCol = headers.indexOf('status');
       blockedCol = headers.findIndex((h) => h === 'blocked by');
       continue;
     }
-    const idMatch = /\[`?#(\d+)`?\]|`#(\d+)`/.exec(line);
-    const statusMatch = /`(blocked|ready|in-progress|in-review|done)`/i.exec(line);
-    if (!idMatch || !statusMatch) continue;
-    const num = normTicketNum(idMatch[1] || idMatch[2]);
+    if (ticketCol === -1 || statusCol === -1) continue;
+    const cols = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
+    const idMatch = /#(\d+)/.exec(cols[ticketCol] || '');
+    const statusVal = cleanCell(cols[statusCol]);
+    if (!idMatch || !SPRINT_ALLOWED_STATUSES.has(statusVal)) continue;
+    const num = normTicketNum(idMatch[1]);
     if (!num || rows.has(num)) continue;
     let blockedBy = [];
     if (blockedCol >= 0) {
-      const cols = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
       const cell = cols[blockedCol] || '';
       if (!/^`?none`?$/i.test(cell)) {
         blockedBy = [...cell.matchAll(/#(\d+)/g)].map((m) => normTicketNum(m[1])).filter(Boolean);
       }
     }
-    rows.set(num, { status: statusMatch[1].toLowerCase(), blockedBy });
+    rows.set(num, { status: statusVal, blockedBy });
   }
   return rows;
 }
@@ -578,6 +639,7 @@ module.exports = {
   evaluateLocalhostUrl,
   remediationForGate,
   redactText,
+  isContainedScratchDir,
   appendAuditLog,
   evaluateWriteGuard,
   inspectSprintState,

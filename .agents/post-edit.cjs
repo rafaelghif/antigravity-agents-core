@@ -123,7 +123,7 @@ function checkPythonSyntax(target) {
   const pyScript = 'import ast,sys; ast.parse(open(sys.argv[1],"rb").read(), sys.argv[1])';
   const candidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
   for (const bin of candidates) {
-    const res = runSyntaxCheck(bin, ['-B', '-c', pyScript, target]);
+    const res = runSyntaxCheck(bin, ['-I', '-B', '-c', pyScript, target]);
     if (res.error || res.signal === 'SIGKILL') continue;
     // Windows Microsoft Store alias exits 9009 with no Python AST message.
     if (res.status === 9009) continue;
@@ -227,7 +227,7 @@ function sensorNotices(rootDir, target, ext, cfg) {
     if (!st.isFile() || st.size > MAX_SENSOR_FILE_BYTES) return notices;
     const text = fs.readFileSync(target, 'utf8');
     for (const check of [evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl]) {
-      const finding = check(text, target, cfg);
+      const finding = check(text, rel, cfg);
       if (finding && finding.mode === 'warn') notices.push(finding.reason);
     }
   } catch {

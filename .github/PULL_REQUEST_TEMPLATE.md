@@ -9,6 +9,7 @@
 ## Checklist
 
 - [ ] `npm test` passes locally (`exit 0`)
+- [ ] `npm run eval:smoke` passes locally (`exit 0`)
 - [ ] `npm run pack:check` passes if files/exports changed
 - [ ] Added or updated tests in `tests/aac.test.mjs` for behavior changes
 - [ ] Zero new runtime npm dependencies and zero secrets in code/logs

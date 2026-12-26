@@ -1,27 +1,31 @@
 {
   "name": "@rafaelghif/aac-core",
   "version": "7.0.0",
-  "description": "Research, ticket delivery, verified handoffs, and local quality gates for Google Antigravity",
+  "description": "Zero-dependency AI agent harness for Google Antigravity — rules, workflow skills, lifecycle hooks, CODEMAP indexing, and quality gates.",
   "publishConfig": {
     "access": "public"
   },
   "keywords": [
-    "aac",
     "aac-core",
-    "antigravity",
-    "google-antigravity",
-    "antigravity-skills",
-    "antigravity-rules",
-    "gemini",
-    "ai-coding-agent",
     "agent-harness",
-    "context-engineering",
-    "lifecycle-hooks",
-    "tdd",
-    "code-review",
+    "agentic-workflows",
     "agents-md",
+    "ai-coding-agent",
+    "antigravity",
+    "antigravity-rules",
+    "antigravity-skills",
+    "cli",
+    "code-review",
+    "context-engineering",
+    "developer-tools",
+    "gemini",
+    "google-antigravity",
+    "lifecycle-hooks",
     "multi-language",
-    "developer-tools"
+    "quality-gates",
+    "software-engineering",
+    "subagents",
+    "tdd"
   ],
   "author": "Muhammad Rafael Ghifari <business.rafaelghifari@gmail.com>",
   "license": "MIT",
@@ -35,6 +39,10 @@
   },
   "type": "module",
   "main": "bin/cli.mjs",
+  "exports": {
+    ".": "./bin/cli.mjs",
+    "./package.json": "./package.json"
+  },
   "bin": {
     "aac-core": "bin/cli.mjs",
     "aac": "bin/cli.mjs"
@@ -59,6 +67,7 @@
     "README.md",
     "LICENSE",
     "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
     "CHANGELOG.md"
   ],
   "engines": {

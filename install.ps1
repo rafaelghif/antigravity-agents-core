@@ -1,4 +1,4 @@
-﻿# AAC (Antigravity Agent Core V6) — installer for Windows PowerShell.
+﻿# AAC (Antigravity Agent Core) — installer for Windows PowerShell.
 #
 # Requires Node.js >= 22: bin\cli.mjs is the only component that writes managed files, and
 # .agents\hooks.json runs `node -e` guards at runtime. Without Node the hooks cannot execute,
@@ -12,7 +12,9 @@
 # Optional one-liner (same pinned tag; never a mutable branch):
 #   irm https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.0.0/install.ps1 | iex
 #
-# Pin a different ref explicitly: $env:AAC_REF="main"
+# Pin a different tag or commit SHA explicitly: $env:AAC_REF="<commit-sha>"
+# Prefer `npx @rafaelghif/aac-core@7.0.0 init` for npm registry integrity.
+# Optional checksum gate: $env:AAC_SHA256="<expected-hex>"
 
 param(
     [string]$TargetDir = (Get-Location).Path,
@@ -34,8 +36,8 @@ $tempZip = Join-Path ([System.IO.Path]::GetTempPath()) "aac-$runId.zip"
 $tempExtract = Join-Path ([System.IO.Path]::GetTempPath()) "aac-$runId-extract"
 
 try {
-    if ($ref -notmatch '^[A-Za-z0-9._/-]+$' -or $ref.Contains("..")) {
-        throw "Invalid AAC_REF '$ref' (allowed: letters, digits, dot, underscore, dash, slash)."
+    if ($ref -notmatch '\A[A-Za-z0-9._/-]+\z' -or $ref.Contains("..") -or $ref.StartsWith("-") -or $ref.StartsWith("/")) {
+        throw "Invalid AAC_REF '$ref' (allowed: letters, digits, dot, underscore, dash, slash; must not start with '-' or '/')."
     }
 
     if ($WithSidecar -and [string]::IsNullOrWhiteSpace($ProjectId)) {
@@ -62,8 +64,38 @@ try {
         Write-Host "Downloading AAC $ref..." -ForegroundColor Cyan
         $archiveUrl = "https://github.com/$repo/archive/$ref.zip"
         try {
-            Invoke-WebRequest -Uri $archiveUrl -OutFile $tempZip -UseBasicParsing
-            Expand-Archive -Path $tempZip -DestinationPath $tempExtract -Force
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri $archiveUrl -OutFile $tempZip -UseBasicParsing -TimeoutSec 60
+            if (-not [string]::IsNullOrWhiteSpace($env:AAC_SHA256)) {
+                $actualHash = (Get-FileHash -Path $tempZip -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actualHash -ne $env:AAC_SHA256.Trim().ToLowerInvariant()) {
+                    throw "SHA-256 checksum mismatch (expected $($env:AAC_SHA256), got $actualHash)."
+                }
+            }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            New-Item -ItemType Directory -Path $tempExtract -Force | Out-Null
+            $destFull = [System.IO.Path]::GetFullPath($tempExtract)
+            if (-not $destFull.EndsWith([System.IO.Path]::DirectorySeparatorChar)) {
+                $destFull += [System.IO.Path]::DirectorySeparatorChar
+            }
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($tempZip)
+            try {
+                foreach ($entry in $zip.Entries) {
+                    $targetPath = [System.IO.Path]::GetFullPath((Join-Path $destFull $entry.FullName))
+                    if (-not $targetPath.StartsWith($destFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        throw "Unsafe archive entry path: $($entry.FullName)"
+                    }
+                    if ([string]::IsNullOrEmpty($entry.Name)) {
+                        New-Item -ItemType Directory -Path $targetPath -Force | Out-Null
+                    } else {
+                        $parentDir = [System.IO.Path]::GetDirectoryName($targetPath)
+                        if (-not (Test-Path $parentDir)) { New-Item -ItemType Directory -Path $parentDir -Force | Out-Null }
+                        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $targetPath, $true)
+                    }
+                }
+            } finally {
+                $zip.Dispose()
+            }
         } catch {
             throw "Download or extraction failed for $archiveUrl. Check the ref (AAC_REF=$ref) and your network, or clone the repo and run '.\install.ps1' from it. $($_.Exception.Message)"
         }

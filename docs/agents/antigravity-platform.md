@@ -147,7 +147,7 @@ Native hooks exchange camel-case JSON on stdin/stdout and compare active tool na
    - Use `@` mentions for files and rule references.
    - Keep the active ticket, exact file ranges and relevant decisions in view. Use short tool results and save full logs outside the model context. Keep global rules and workspace instructions focused, and disable unused MCP servers if `/context` shows their definitions consuming significant space. [Context usage](https://antigravity.google/docs/cli/commands/context/), [Customization discovery](https://antigravity.google/docs/customization-discovery/)
 4. **One main agent per ticket queue**.
-   - Use `/implement` sequentially in the same conversation while contracts remain relevant. Apply the review lenses to the local diff and finish verification before selecting the next ticket. On upgrade, AAC prunes its unmodified legacy parallel-execution skill. Existing sprint boards still validate. [Custom subagents](https://antigravity.google/docs/subagents/)
+   - Use `/implement` sequentially in the same conversation while contracts remain relevant. Apply the review lenses to the local diff and finish verification before selecting the next ticket. AAC ships its legacy `/wave-execute` compatibility skill hidden from the `/` menu via `disable-slash-command: true`. Existing sprint boards still validate. [Custom subagents](https://antigravity.google/docs/subagents/)
 
 ---
 

@@ -2,7 +2,7 @@
   "display_name": "Engineering Repo Health Monitor",
   "description": "Periodic scheduled check for working-tree drift, stale .scratch/handoff.md items, and test health.",
   "builtin": "schedule",
-  "restart_policy": "always",
+  "restart_policy": "on-failure",
   "args": [
     "0 9,13,17 * * 1-5",
     "agentapi",

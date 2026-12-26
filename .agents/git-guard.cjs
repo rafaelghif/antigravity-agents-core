@@ -3,6 +3,65 @@ const { appendAuditLog } = require('./policy-rules.cjs');
 
 const PROTECTED_BRANCH_RE = /^(?:refs\/heads\/)?(?:main|master|production|staging|release\/[^\s]+)$/i;
 const PROTECTED_BRANCH_TOKEN_RE = /\b(?:refs\/heads\/)?(?:main|master|production|staging|release\/[^\s]+)\b/i;
+const MAX_STDIN_BYTES = 262144;
+const MAX_RECURSION_DEPTH = 6;
+
+function extractSubstitutions(raw) {
+  const found = [];
+  const input = String(raw || '');
+  // Extract $(...) allowing nested parens, skipping single-quoted literals.
+  let inSingle = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '\\' && !inSingle && i + 1 < input.length) {
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = !inSingle;
+      continue;
+    }
+    if (inSingle) continue;
+    if (ch === '$' && input[i + 1] === '(') {
+      let depth = 1;
+      let j = i + 2;
+      while (j < input.length && depth > 0) {
+        if (input[j] === '\\' && j + 1 < input.length) { j += 2; continue; }
+        if (input[j] === '(') depth++;
+        else if (input[j] === ')') depth--;
+        j++;
+      }
+      if (depth === 0) found.push(input.slice(i + 2, j - 1));
+    } else if (ch === '`') {
+      const end = input.indexOf('`', i + 1);
+      if (end > i + 1) {
+        found.push(input.slice(i + 1, end));
+        i = end;
+      }
+    }
+  }
+  return found;
+}
+
+function stripOuterGroup(seg) {
+  let s = seg.trim();
+  let prev;
+  do {
+    prev = s;
+    if (s.length >= 2 && s[0] === '(' && s[s.length - 1] === ')') {
+      s = s.slice(1, -1).trim();
+    } else if (s.length >= 2 && s[0] === '{' && s[s.length - 1] === '}') {
+      s = s.slice(1, -1).replace(/;$/, '').trim();
+    } else if (/^\{\s+/.test(s)) {
+      s = s.replace(/^\{\s+/, '').trim();
+    } else if (/^\(\s*/.test(s) && !s.includes(')')) {
+      s = s.slice(1).trim();
+    } else if (/\s+\}$/.test(s)) {
+      s = s.replace(/\s+\}$/, '').trim();
+    }
+  } while (s !== prev);
+  return s;
+}
 
 function splitShellSegments(raw) {
   const segments = [];
@@ -28,7 +87,7 @@ function splitShellSegments(raw) {
     }
     if (ch === ';' || ch === '\n' || ch === '|' || ch === '&') {
       const trimmed = buf.trim();
-      if (trimmed) segments.push(trimmed);
+      if (trimmed) segments.push(stripOuterGroup(trimmed));
       buf = '';
       if ((ch === '|' || ch === '&') && input[i + 1] === ch) i++;
       continue;
@@ -36,19 +95,45 @@ function splitShellSegments(raw) {
     buf += ch;
   }
   const tail = buf.trim();
-  if (tail) segments.push(tail);
-  return segments;
+  if (tail) segments.push(stripOuterGroup(tail));
+  return segments.filter(Boolean);
 }
 
 function tokenizeSimple(segment) {
   const tokens = [];
-  const re = /"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g;
+  // Handles concatenated quotes like refs/heads/"main" or --"hard" as a single normalized token.
+  const re = /(?:[^\s"']+|"(?:\\.|[^"\\])*"|'[^']*')+/g;
   let match;
   while ((match = re.exec(segment)) !== null) {
-    const isDouble = match[1] !== undefined;
-    const isSingle = match[2] !== undefined;
-    const rawVal = isDouble ? match[1].replace(/\\(["\\$`])/g, '$1') : isSingle ? match[2] : match[3];
-    tokens.push({ quoted: isDouble || isSingle, value: rawVal });
+    const rawTok = match[0];
+    let val = '';
+    let quoted = false;
+    for (let i = 0; i < rawTok.length; i++) {
+      const ch = rawTok[i];
+      if (ch === '"') {
+        quoted = true;
+        i++;
+        while (i < rawTok.length && rawTok[i] !== '"') {
+          if (rawTok[i] === '\\' && i + 1 < rawTok.length && /["\\$`]/.test(rawTok[i + 1])) {
+            val += rawTok[i + 1];
+            i += 2;
+          } else {
+            val += rawTok[i];
+            i++;
+          }
+        }
+      } else if (ch === "'") {
+        quoted = true;
+        i++;
+        while (i < rawTok.length && rawTok[i] !== "'") {
+          val += rawTok[i];
+          i++;
+        }
+      } else {
+        val += ch;
+      }
+    }
+    tokens.push({ quoted, value: val });
   }
   return tokens;
 }
@@ -56,10 +141,43 @@ function tokenizeSimple(segment) {
 function findGitInvocation(tokens) {
   for (let i = 0; i < tokens.length; i++) {
     const val = tokens[i].value;
-    if (/^(?:env|sudo|command|nohup|time|xargs)$/i.test(val) && !tokens[i].quoted) continue;
-    if (/^-[A-Za-z0-9]+$/.test(val) && i > 0 && /^(?:xargs|env)$/i.test(tokens[i - 1].value) && !tokens[i].quoted) continue;
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(val) && !tokens[i].quoted) continue;
-    if (/^(?:.*[/\\])?git(?:\.exe)?$/i.test(val) && !tokens[i].quoted) return i;
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(val)) continue;
+    if (val === 'env') {
+      i++;
+      while (i < tokens.length) {
+        if (tokens[i].value === '--') { i++; break; }
+        if (/^(?:-C|-u|-S|--chdir|--unset)$/.test(tokens[i].value)) { i += 2; continue; }
+        if (tokens[i].value.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i].value)) { i++; continue; }
+        break;
+      }
+      i--;
+      continue;
+    }
+    if (val === 'sudo') {
+      i++;
+      while (i < tokens.length) {
+        if (tokens[i].value === '--') { i++; break; }
+        if (/^(?:-u|-g|-C|-h|-p|-r|-t|-U)$/.test(tokens[i].value)) { i += 2; continue; }
+        if (tokens[i].value.startsWith('-')) { i++; continue; }
+        break;
+      }
+      i--;
+      continue;
+    }
+    if (val === 'timeout') {
+      i++;
+      while (i < tokens.length && tokens[i].value.startsWith('-')) {
+        i += /^(?:-k|-s|--kill-after|--signal)$/.test(tokens[i].value) ? 2 : 1;
+      }
+      // skip duration token
+      continue;
+    }
+    if (/^(?:command|nohup|time|xargs|busybox|nice|stdbuf|setsid|exec)$/i.test(val)) {
+      if (val === 'nice' && tokens[i + 1]?.value === '-n') i += 2;
+      continue;
+    }
+    if (/^-[A-Za-z0-9-]+$/.test(val) && i > 0) continue;
+    if (/^(?:.*[/\\])?git(?:\.exe)?$/i.test(val)) return i;
     break;
   }
   return -1;
@@ -67,9 +185,20 @@ function findGitInvocation(tokens) {
 
 function parseGitSubcommand(tokens, gitIndex) {
   let i = gitIndex + 1;
+  const configOverrides = [];
   while (i < tokens.length) {
     const t = tokens[i].value;
-    if (t === '-C' || t === '-c' || t === '--git-dir' || t === '--work-tree' || t === '--namespace' || t === '--exec-path') {
+    if (t === '-c' && tokens[i + 1]) {
+      configOverrides.push(tokens[i + 1].value);
+      i += 2;
+      continue;
+    }
+    if (t.startsWith('-c') && t.length > 2) {
+      configOverrides.push(t.slice(2));
+      i += 1;
+      continue;
+    }
+    if (t === '-C' || t === '--git-dir' || t === '--work-tree' || t === '--namespace' || t === '--exec-path') {
       i += 2;
       continue;
     }
@@ -77,49 +206,74 @@ function parseGitSubcommand(tokens, gitIndex) {
       i += 1;
       continue;
     }
-    return { subcommand: t.toLowerCase(), args: tokens.slice(i + 1) };
+    return { subcommand: t.toLowerCase(), args: tokens.slice(i + 1), configOverrides };
   }
-  return null;
+  return configOverrides.length ? { subcommand: '', args: [], configOverrides } : null;
 }
 
-function inspectWrapper(tokens, mode) {
-  if (!tokens.length) return null;
+function inspectWrapper(tokens, mode, depth) {
+  if (!tokens.length || depth >= MAX_RECURSION_DEPTH) return null;
   const first = tokens[0].value;
-  // POSIX shells: bash/sh/zsh/dash with -c, -lc, -ec, -euo ... -c, etc.
+  // POSIX shells: bash/sh/zsh/dash with -c, -lc, -ec, optionally followed by --
   if (/^(?:.*[/\\])?(?:bash|sh|zsh|dash)(?:\.exe)?$/i.test(first)) {
-    const cIdx = tokens.findIndex((t, idx) => idx > 0 && !t.quoted && /^-[a-z]*c[a-z]*$/i.test(t.value));
-    if (cIdx !== -1 && tokens[cIdx + 1]) {
-      return inspectCommand(tokens[cIdx + 1].value, mode);
+    const cIdx = tokens.findIndex((t, idx) => idx > 0 && /^-[a-z]*c[a-z]*$/i.test(t.value));
+    if (cIdx !== -1) {
+      let cmdIdx = cIdx + 1;
+      if (tokens[cmdIdx]?.value === '--') cmdIdx++;
+      if (tokens[cmdIdx]) return inspectCommand(tokens[cmdIdx].value, mode, depth + 1);
     }
   }
-  // PowerShell / pwsh -Command / -c
+  // PowerShell / pwsh -Command / -c / -EncodedCommand
   if (/^(?:.*[/\\])?(?:powershell|pwsh)(?:\.exe)?$/i.test(first)) {
-    const cIdx = tokens.findIndex((t, idx) => idx > 0 && !t.quoted && /^(?:-c|-command)$/i.test(t.value));
+    if (tokens.some((t, idx) => idx > 0 && /^(?:-enc|-encodedcommand|-e)$/i.test(t.value))) {
+      return {
+        rule: 'git-encoded-powershell',
+        reason: 'Blocked by git-destructive-guard: encoded PowerShell command cannot be safely inspected and requires confirmation.',
+      };
+    }
+    const cIdx = tokens.findIndex((t, idx) => idx > 0 && /^(?:-c|-command)$/i.test(t.value));
     if (cIdx !== -1 && tokens[cIdx + 1]) {
-      const rest = tokens.slice(cIdx + 1).map((t) => t.value).join(' ');
-      return inspectCommand(rest, mode);
+      return inspectCommand(tokens.slice(cIdx + 1).map((t) => t.value).join(' '), mode, depth + 1);
     }
   }
-  // Windows cmd /c
+  // Windows cmd /c or /c"..."
   if (/^(?:.*[/\\])?cmd(?:\.exe)?$/i.test(first)) {
-    const cIdx = tokens.findIndex((t, idx) => idx > 0 && !t.quoted && /^\/[ck]$/i.test(t.value));
+    const inlineIdx = tokens.findIndex((t, idx) => idx > 0 && /^\/[ck].+/i.test(t.value));
+    if (inlineIdx !== -1) {
+      const rest = [tokens[inlineIdx].value.slice(2), ...tokens.slice(inlineIdx + 1).map((t) => t.value)].join(' ');
+      return inspectCommand(rest, mode, depth + 1);
+    }
+    const cIdx = tokens.findIndex((t, idx) => idx > 0 && /^\/[ck]$/i.test(t.value));
     if (cIdx !== -1 && tokens[cIdx + 1]) {
-      const rest = tokens.slice(cIdx + 1).map((t) => t.value).join(' ');
-      return inspectCommand(rest, mode);
+      return inspectCommand(tokens.slice(cIdx + 1).map((t) => t.value).join(' '), mode, depth + 1);
+    }
+  }
+  // Interpreters invoking git inline (node -e, python -c, perl -e, ruby -e)
+  if (/^(?:.*[/\\])?(?:node|python3?|perl|ruby)(?:\.exe)?$/i.test(first)) {
+    const flagRe = /^(?:node|perl|ruby)/i.test(path.basename(first)) ? /^(?:-e|--eval)$/ : /^-c$/;
+    const cIdx = tokens.findIndex((t, idx) => idx > 0 && flagRe.test(t.value));
+    if (cIdx !== -1 && tokens[cIdx + 1]) {
+      const code = tokens.slice(cIdx + 1).map((t) => t.value).join(' ');
+      if (/\bgit\b/i.test(code) && /\b(?:push|reset|clean|branch|restore|checkout|switch|stash|update-ref|hooksPath)\b/i.test(code)) {
+        return {
+          rule: 'git-interpreter-exec',
+          reason: 'Blocked by git-destructive-guard: inline interpreter code appears to invoke a sensitive git command and requires confirmation.',
+        };
+      }
     }
   }
   // eval "..."
-  if (first === 'eval' && !tokens[0].quoted && tokens.length > 1) {
-    return inspectCommand(tokens.slice(1).map((t) => t.value).join(' '), mode);
+  if (first === 'eval' && tokens.length > 1) {
+    return inspectCommand(tokens.slice(1).map((t) => t.value).join(' '), mode, depth + 1);
   }
   return null;
 }
 
-function inspectSegment(seg, mode) {
+function inspectSegment(seg, mode, depth) {
   const tokens = tokenizeSimple(seg);
   if (!tokens.length) return null;
 
-  const wrapperHit = inspectWrapper(tokens, mode);
+  const wrapperHit = inspectWrapper(tokens, mode, depth);
   if (wrapperHit) return wrapperHit;
 
   const gitIdx = findGitInvocation(tokens);
@@ -127,14 +281,23 @@ function inspectSegment(seg, mode) {
   const parsed = parseGitSubcommand(tokens, gitIdx);
   if (!parsed) return null;
 
-  const { subcommand, args } = parsed;
-  const rawArgs = args.map((a) => a.value);
-  const unquotedArgs = args.filter((a) => !a.quoted).map((a) => a.value);
+  const { subcommand, args, configOverrides } = parsed;
+  if (configOverrides.some((ov) => /^(?:alias\.|core\.hookspath)/i.test(ov.trim()))) {
+    return {
+      rule: 'git-config-override',
+      reason: 'Blocked by git-destructive-guard: overriding git aliases or core.hooksPath via -c requires explicit confirmation.',
+    };
+  }
+
+  // Normalized values (quotes already stripped by tokenizeSimple)
+  const normArgs = args.map((a) => a.value);
 
   if (subcommand === 'push') {
-    const hasProtectedRef = rawArgs.some((arg) => {
-      const refTarget = arg.includes(':') ? arg.split(':').pop() : arg;
-      return PROTECTED_BRANCH_RE.test(refTarget) || (arg.includes(':') && PROTECTED_BRANCH_TOKEN_RE.test(refTarget));
+    const hasProtectedRef = normArgs.some((arg) => {
+      if (arg.startsWith('-')) return false;
+      const stripped = arg.replace(/^\+/, '');
+      const refTarget = stripped.includes(':') ? stripped.split(':').pop().replace(/^\+/, '') : stripped;
+      return PROTECTED_BRANCH_RE.test(refTarget) || (stripped.includes(':') && PROTECTED_BRANCH_TOKEN_RE.test(refTarget));
     });
     if (hasProtectedRef) {
       return {
@@ -144,19 +307,25 @@ function inspectSegment(seg, mode) {
     }
     if (mode === 'legacy') return null;
 
-    if (rawArgs.some((arg) => /^:refs\/tags\//i.test(arg))) {
+    if (normArgs.some((arg) => /^:refs\/tags\//i.test(arg) || /^:[^:\s]+/.test(arg))) {
       return {
-        rule: 'git-delete-remote-tag',
-        reason: 'Blocked by git-destructive-guard (strict mode): deleting a remote tag requires confirmation.',
+        rule: 'git-delete-remote-ref',
+        reason: 'Blocked by git-destructive-guard (strict mode): deleting a remote branch/tag ref requires confirmation.',
       };
     }
-    if (unquotedArgs.some((a) => a === '--all' || a === '--mirror')) {
+    if (normArgs.some((a) => a === '--delete' || a === '-d')) {
+      return {
+        rule: 'git-delete-remote-ref',
+        reason: 'Blocked by git-destructive-guard (strict mode): git push --delete requires confirmation.',
+      };
+    }
+    if (normArgs.some((a) => a === '--all' || a === '--mirror' || a === '--prune')) {
       return {
         rule: 'git-bulk-push',
-        reason: 'Blocked by git-destructive-guard (strict mode): git push --all/--mirror can update protected branches and requires confirmation.',
+        reason: 'Blocked by git-destructive-guard (strict mode): git push --all/--mirror/--prune can delete or overwrite protected refs and requires confirmation.',
       };
     }
-    if (unquotedArgs.some((a) => a === '--force' || a === '-f')) {
+    if (normArgs.some((a) => a === '--force' || a.startsWith('--force=') || /^-[a-z]*f[a-z]*$/i.test(a) && !/^--force-with-lease/i.test(a))) {
       return {
         rule: 'git-force-push',
         reason: 'Blocked by git-destructive-guard (strict mode): raw --force/-f push requires confirmation (prefer --force-with-lease on feature branches).',
@@ -167,7 +336,7 @@ function inspectSegment(seg, mode) {
 
   if (mode === 'legacy') return null;
 
-  if (subcommand === 'reset' && unquotedArgs.some((a) => a === '--hard' || a === '--merge')) {
+  if (subcommand === 'reset' && normArgs.some((a) => a === '--hard' || a === '--merge')) {
     return {
       rule: 'git-reset-hard',
       reason: 'Blocked by git-destructive-guard (strict mode): git reset --hard/--merge discards uncommitted work and requires confirmation.',
@@ -175,8 +344,8 @@ function inspectSegment(seg, mode) {
   }
 
   if (subcommand === 'clean') {
-    const hasForce = unquotedArgs.some((a) => a === '--force' || /^-[a-z]*f[a-z]*$/i.test(a));
-    const hasDir = unquotedArgs.some((a) => /^-[a-z]*d[a-z]*$/i.test(a));
+    const hasForce = normArgs.some((a) => a === '--force' || /^-[a-z]*f[a-z]*$/i.test(a));
+    const hasDir = normArgs.some((a) => /^-[a-z]*d[a-z]*$/i.test(a));
     if (hasForce && hasDir) {
       return {
         rule: 'git-clean-fd',
@@ -186,10 +355,9 @@ function inspectSegment(seg, mode) {
   }
 
   if (subcommand === 'branch') {
-    const hasForceDelete = unquotedArgs.includes('-D')
-      || unquotedArgs.some((a) => /^-[a-z]*d[a-z]*f[a-z]*$/i.test(a) || /^-[a-z]*f[a-z]*d[a-z]*$/i.test(a))
-      || (unquotedArgs.includes('--delete') && unquotedArgs.includes('--force'));
-    if (hasForceDelete && rawArgs.some((a) => PROTECTED_BRANCH_RE.test(a))) {
+    const hasDelete = normArgs.some((a) => a === '-d' || a === '-D' || a === '--delete' || /^-[a-z]*d[a-z]*$/i.test(a));
+    const hasForce = normArgs.some((a) => a === '-D' || a === '-f' || a === '--force' || /^-[a-z]*f[a-z]*$/i.test(a));
+    if (hasDelete && hasForce && normArgs.some((a) => PROTECTED_BRANCH_RE.test(a))) {
       return {
         rule: 'git-branch-delete-protected',
         reason: 'Blocked by git-destructive-guard (strict mode): force-deleting a protected branch requires explicit confirmation.',
@@ -197,7 +365,7 @@ function inspectSegment(seg, mode) {
     }
   }
 
-  if (subcommand === 'restore' && unquotedArgs.some((a) => a === '.' || a === ':/')) {
+  if (subcommand === 'restore' && normArgs.some((a) => a === '.' || a === ':/')) {
     return {
       rule: 'git-restore-all',
       reason: 'Blocked by git-destructive-guard (strict mode): git restore . discards uncommitted working-tree changes and requires confirmation.',
@@ -205,10 +373,10 @@ function inspectSegment(seg, mode) {
   }
 
   if (subcommand === 'checkout') {
-    const hasForce = unquotedArgs.some((a) => a === '--force' || a === '-f');
-    const dashDash = unquotedArgs.indexOf('--');
-    const discardsAll = (dashDash !== -1 && unquotedArgs.slice(dashDash + 1).some((a) => a === '.' || a === ':/'))
-      || unquotedArgs.some((a) => a === '.' || a === ':/');
+    const hasForce = normArgs.some((a) => a === '--force' || a === '-f');
+    const dashDash = normArgs.indexOf('--');
+    const discardsAll = (dashDash !== -1 && normArgs.slice(dashDash + 1).some((a) => a === '.' || a === ':/'))
+      || normArgs.some((a) => a === '.' || a === ':/');
     if (hasForce || discardsAll) {
       return {
         rule: 'git-checkout-discard',
@@ -217,26 +385,50 @@ function inspectSegment(seg, mode) {
     }
   }
 
-  if (subcommand === 'switch' && unquotedArgs.includes('--discard-changes')) {
+  if (subcommand === 'switch') {
+    const hasDiscard = normArgs.includes('--discard-changes');
+    const forceProtected = normArgs.some((a) => a === '-C' || a === '--force-create')
+      && normArgs.some((a) => PROTECTED_BRANCH_RE.test(a));
+    if (hasDiscard || forceProtected) {
+      return {
+        rule: 'git-switch-discard',
+        reason: 'Blocked by git-destructive-guard (strict mode): git switch --discard-changes / -C <protected> discards uncommitted work or moves protected refs and requires confirmation.',
+      };
+    }
+  }
+
+  if (subcommand === 'stash' && (normArgs[0] === 'clear' || normArgs[0] === 'drop')) {
     return {
-      rule: 'git-switch-discard',
-      reason: 'Blocked by git-destructive-guard (strict mode): git switch --discard-changes discards uncommitted work and requires confirmation.',
+      rule: 'git-stash-discard',
+      reason: 'Blocked by git-destructive-guard (strict mode): git stash clear/drop deletes stashed work and requires confirmation.',
     };
   }
 
-  if (subcommand === 'stash' && unquotedArgs[0] === 'clear') {
+  if (subcommand === 'update-ref' && normArgs.includes('-d') && normArgs.some((a) => PROTECTED_BRANCH_RE.test(a))) {
     return {
-      rule: 'git-stash-clear',
-      reason: 'Blocked by git-destructive-guard (strict mode): git stash clear permanently deletes all stashed work and requires confirmation.',
+      rule: 'git-update-ref-delete',
+      reason: 'Blocked by git-destructive-guard (strict mode): deleting a protected ref with git update-ref -d requires explicit confirmation.',
+    };
+  }
+
+  if (subcommand === 'config' && normArgs.some((a) => /^core\.hookspath$/i.test(a))) {
+    return {
+      rule: 'git-hooks-path-config',
+      reason: 'Blocked by git-destructive-guard (strict mode): modifying core.hooksPath requires explicit confirmation.',
     };
   }
 
   return null;
 }
 
-function inspectCommand(raw, mode) {
+function inspectCommand(raw, mode, depth = 0) {
+  if (depth >= MAX_RECURSION_DEPTH) return null;
+  for (const sub of extractSubstitutions(raw)) {
+    const hit = inspectCommand(sub, mode, depth + 1);
+    if (hit) return hit;
+  }
   for (const seg of splitShellSegments(raw)) {
-    const hit = inspectSegment(seg, mode);
+    const hit = inspectSegment(seg, mode, depth);
     if (hit) return hit;
   }
   return null;
@@ -244,7 +436,11 @@ function inspectCommand(raw, mode) {
 
 function checkGitGuard(payload) {
   const start = Date.now();
-  const raw = String(payload?.toolCall?.args?.CommandLine || payload?.tool_input?.CommandLine || '').trim();
+  const rawInput = payload?.toolCall?.args?.CommandLine ?? payload?.tool_input?.CommandLine;
+  if (typeof rawInput !== 'string' || !rawInput.trim()) {
+    return { decision: 'force_ask', reason: 'Guard fail-closed: missing or non-string CommandLine.' };
+  }
+  const raw = rawInput.trim();
   const mode = String(process.env.AAC_GIT_GUARD_MODE || 'strict').trim().toLowerCase();
   const hit = inspectCommand(raw, mode);
   const out = hit ? { decision: 'force_ask', reason: hit.reason } : { decision: 'allow' };
@@ -262,10 +458,18 @@ function checkGitGuard(payload) {
 }
 
 if (require.main === module) {
-  let s = '';
-  process.stdin.on('data', (d) => { s += d; }).on('end', () => {
+  let parts = [];
+  let size = 0;
+  process.stdin.on('data', (d) => {
+    size += d.length;
+    if (size <= MAX_STDIN_BYTES) parts.push(d);
+  }).on('end', () => {
     try {
-      const payload = JSON.parse(s || '{}');
+      if (size > MAX_STDIN_BYTES) {
+        process.stdout.write(JSON.stringify({ decision: 'force_ask', reason: 'Guard fail-closed: payload exceeded limit.' }) + '\n');
+        return;
+      }
+      const payload = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
       process.stdout.write(JSON.stringify(checkGitGuard(payload)) + '\n');
     } catch {
       process.stdout.write(JSON.stringify({ decision: 'force_ask', reason: 'Guard fail-closed on unparseable payload.' }) + '\n');

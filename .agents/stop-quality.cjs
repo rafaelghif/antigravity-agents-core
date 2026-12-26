@@ -1,10 +1,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
-const { createHash } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const readBounded = require('./bounded-file.cjs');
-const { isTestFile, diffTamperingRe, redactText, appendAuditLog, inspectSprintState, remediationForGate } = require('./policy-rules.cjs');
+const { isTestFile, diffTamperingRe, redactText, appendAuditLog, inspectSprintState, remediationForGate, isContainedScratchDir } = require('./policy-rules.cjs');
 
 let harnessConfig = null;
 try {
@@ -243,9 +243,16 @@ function workspaceGates(root, { dir, manifest }, { lint, typecheck, build, cfg }
   return gates;
 }
 
-function writeAtomic(filePath, content) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const temp = `${filePath}.${process.pid}.tmp`;
+function writeAtomic(filePath, content, rootForScratch) {
+  if (rootForScratch) {
+    const safeScratch = isContainedScratchDir(rootForScratch);
+    if (!safeScratch) throw new Error('Unsafe .scratch directory');
+    const realFileParent = fs.realpathSync.native(path.dirname(filePath));
+    if (realFileParent !== safeScratch) throw new Error('Unsafe .scratch target');
+  } else {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  }
+  const temp = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
   const fd = fs.openSync(temp, 'wx', 0o600);
   try {
     try {
@@ -262,8 +269,8 @@ function writeAtomic(filePath, content) {
 function writeFailureTail(scope, gate, command, args, tailText) {
   try {
     const logPath = path.join(scope, '.scratch', 'last-gate.log');
-    const header = `gate=${gate}\ncommand=${command} ${args.join(' ')}\nts=${new Date().toISOString()}\n---\n`;
-    writeAtomic(logPath, header + redactText(tailText) + '\n');
+    const header = `gate=${gate}\ncommand=${redactText(`${command} ${args.join(' ')}`)}\nts=${new Date().toISOString()}\n---\n`;
+    writeAtomic(logPath, header + redactText(tailText) + '\n', scope);
     return true;
   } catch {
     return false;
@@ -277,9 +284,15 @@ function hookStatePath(scope) {
 function readHookState(scope) {
   try {
     const parsed = JSON.parse(readBounded(hookStatePath(scope), maxHookStateBytes).toString('utf8'));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return Object.create(null);
+    const safe = Object.create(null);
+    for (const [k, v] of Object.entries(parsed)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      safe[k] = v;
+    }
+    return safe;
   } catch {
-    return {};
+    return Object.create(null);
   }
 }
 
@@ -287,7 +300,7 @@ function writeHookState(scope, state) {
   try {
     const entries = Object.entries(state).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
     const bounded = Object.fromEntries(entries.slice(0, maxHookStateEntries));
-    writeAtomic(hookStatePath(scope), JSON.stringify(bounded));
+    writeAtomic(hookStatePath(scope), JSON.stringify(bounded), scope);
   } catch {
     // State tracking is best-effort and must not crash Stop verification.
   }
@@ -348,16 +361,23 @@ function runGate(command, args, cwd, env, timeout, signal) {
   return new Promise((resolve) => {
     if (signal?.aborted) return resolve({ error: 'was canceled', tail: '' });
     const useShell = needsWindowsShell(command);
-    const spawnCmd = useShell ? quoteWinArg(command) : command;
-    const spawnArgs = useShell ? args.map(quoteWinArg) : args;
-    const child = spawn(spawnCmd, spawnArgs, {
-      cwd,
-      env,
-      shell: useShell,
-      detached: !windows,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = useShell
+      ? spawn([quoteWinArg(command), ...args.map(quoteWinArg)].join(' '), [], {
+        cwd,
+        env,
+        shell: true,
+        detached: !windows,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      : spawn(command, args, {
+        cwd,
+        env,
+        shell: false,
+        detached: !windows,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
     let tail = Buffer.alloc(0);
     const pushTail = (chunk) => {
       if (!chunk || chunk.length === 0) return;
@@ -432,6 +452,11 @@ module.exports = async function checkStop(payload) {
   const env = { ...process.env, AAC_QUALITY_GATE_RUNNING: '1' };
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_TEST_WORKER_ID;
+  for (const key of Object.keys(env)) {
+    if (/^(?:NPM_TOKEN|GH_TOKEN|GITHUB_TOKEN|GITHUB_PERSONAL_ACCESS_TOKEN|GH_PAT|OPENAI_API_KEY|ANTHROPIC_API_KEY|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN)$/i.test(key)) {
+      delete env[key];
+    }
+  }
 
   const finishWithAudit = (scope, result, rule) => {
     appendAuditLog(scope, {
@@ -513,9 +538,30 @@ module.exports = async function checkStop(payload) {
     const plan = buildPlan(root, scope, git, options);
     if (!plan) continue;
     if (plan.tampered) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
-    if (cfg?.enforcement?.staleIndex === 'strict' && sessionStart) {
-      const driftHints = sessionStart.checkIndexDrift(scope);
-      const staleHint = driftHints.find((h) => /Stale CODEMAP\.md|Missing CONTEXT\.md|Unindexed CONTEXT\.md/i.test(h));
+    if (cfg?.enforcement?.staleIndex === 'strict') {
+      const scanScript = path.join(root, '.agents', 'skills', 'index-project', 'scripts', 'scan-repo.mjs');
+      let staleHint = '';
+      if (fs.existsSync(scanScript)) {
+        try {
+          execFileSync(process.execPath, [scanScript, '--root', root, '--check-stale'], {
+            cwd: root,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            timeout: Math.min(left(), 5000),
+            killSignal: 'SIGKILL',
+          });
+        } catch (err) {
+          if (err.status === 2) {
+            staleHint = String(err.stderr || err.stdout || '').trim() || 'Stale CODEMAP.md: run scan-repo.mjs --write-codemap.';
+          }
+        }
+      } else if (sessionStart) {
+        const driftHints = sessionStart.checkIndexDrift(root);
+        staleHint = driftHints.find((h) => /Stale CODEMAP\.md|Missing CONTEXT\.md|Unindexed CONTEXT\.md/i.test(h)) || '';
+      }
+      if (!staleHint && sessionStart) {
+        const ctxHint = sessionStart.checkIndexDrift(root).find((h) => /Missing CONTEXT\.md|Unindexed CONTEXT\.md/i.test(h));
+        if (ctxHint) staleHint = ctxHint;
+      }
       if (staleHint) {
         return handleFailureWithBreaker(scope, 'stale-index', 'scan-repo.mjs', ['--check-stale'], staleHint, '', maxRetries, plan.fingerprint);
       }

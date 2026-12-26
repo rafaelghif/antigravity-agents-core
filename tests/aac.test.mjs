@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cliPath = path.join(repoRoot, 'bin', 'cli.mjs');
@@ -358,10 +361,15 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   const changelogBody = fs.readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
   const workflowBody = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'publish-package.yml'), 'utf8');
 
+  const contributingBody = fs.readFileSync(path.join(repoRoot, 'CONTRIBUTING.md'), 'utf8');
+  const bugTemplateBody = fs.readFileSync(path.join(repoRoot, '.github', 'ISSUE_TEMPLATE', 'bug_report.yml'), 'utf8');
+
   assert.match(sh, new RegExp(`AAC_REF="\\$\\{AAC_REF:-v${pkg.version}\\}"`), `install.sh default ref must match package.json v${pkg.version}`);
   assert.match(ps1, new RegExp(`\\$ref = if \\(\\[string\\]::IsNullOrWhiteSpace\\(\\$env:AAC_REF\\)\\) \\{ "v${pkg.version}" \\}`), `install.ps1 default ref must match package.json v${pkg.version}`);
   assert.match(cliBody, new RegExp(`const VERSION = '${pkg.version}';`), `bin/cli.mjs VERSION must match package.json ${pkg.version}`);
-  assert.match(securityBody, new RegExp(`pinned to the \`v${pkg.version}\` ref`), `SECURITY.md must document pinned downloads matching package.json v${pkg.version}`);
+  assert.match(securityBody, new RegExp(`pinned (?:to the |tag )\`v${pkg.version}\``), `SECURITY.md must document pinned downloads matching package.json v${pkg.version}`);
+  assert.match(contributingBody, new RegExp(`\\(\`${pkg.version}\` across`), `CONTRIBUTING.md lockstep version must match ${pkg.version}`);
+  assert.match(bugTemplateBody, new RegExp(`@rafaelghif/aac-core@${pkg.version}\\b`), `bug_report.yml must reference ${pkg.version}`);
   assert.match(readmeBody, new RegExp(`version-${pkg.version}-blue`), `README.md badge must match package.json ${pkg.version}`);
   assert.match(readmeBody, new RegExp(`v${pkg.version}/install\\.sh`), `README.md install.sh URL must match v${pkg.version}`);
   assert.match(readmeBody, new RegExp(`v${pkg.version}/install\\.ps1`), `README.md install.ps1 URL must match v${pkg.version}`);
@@ -370,8 +378,8 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   assert.ok(readmeNpx.every(([, version]) => version === `@${pkg.version}`), 'Every README npx command must pin the current package version');
   assert.match(changelogBody, new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\]`), `CHANGELOG.md must include [${pkg.version}]`);
   assert.ok(Array.isArray(pkg.files) && pkg.files.includes('!.agents/memory/**'), 'package.json files must exclude .agents/memory/** from published tarballs');
-  assert.equal((workflowBody.match(/Release tag \$\{GITHUB_REF_NAME\} does not match v\$\{CURRENT_VER\}/g) || []).length, 2, 'Both publish-npm and publish-gpr CI jobs must enforce release tag version matching');
-  assert.equal((workflowBody.match(/startsWith\(github\.ref, 'refs\/tags\/'\)/g) || []).length, 2, 'Manual publish attempts must be scoped to tags in both registries');
+  assert.equal((workflowBody.match(/Release tag \$\{GITHUB_REF_NAME\} does not match v\$\{CURRENT_VER\}/g) || []).length, 1, 'pack-artifact CI job must enforce release tag version matching once before publishing');
+  assert.equal((workflowBody.match(/startsWith\(github\.ref, 'refs\/tags\/'\)/g) || []).length, 3, 'Pack and both publish CI jobs must be scoped to tags');
 
   // `bash` on Windows is the WSL relay, which cannot run a Windows-path script; syntax-check on POSIX only.
   if (process.platform !== 'win32' && canRun('bash', ['-c', 'exit 0'])) {
@@ -960,7 +968,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const agentsPath = path.join(repoRoot, 'AGENTS.md');
   const agentsSize = fs.statSync(agentsPath).size;
   assert.ok(agentsSize < 24000, `AGENTS.md (${agentsSize} bytes) exceeds Antigravity 24,000-byte cap and would be truncated`);
-  assert.ok(agentsSize < 3500, `AGENTS.md (${agentsSize} bytes) exceeds the 3.5 KB always-on budget`);
+  assert.ok(agentsSize < 2500, `AGENTS.md (${agentsSize} bytes) exceeds the 2.5 KB always-on budget`);
   const agentsContent = fs.readFileSync(agentsPath, 'utf8');
   for (const file of ruleFiles) {
     assert.ok(agentsContent.includes(file), `AGENTS.md rule index is missing ${file} (silent progressive-disclosure drift)`);
@@ -1143,7 +1151,8 @@ test('P1-7: Managed markdown links resolve (no stale catalog references)', () =>
   const markdownFiles = [
     ...walk(path.join(repoRoot, '.agents')),
     ...walk(path.join(repoRoot, 'docs')),
-    ...['README.md', 'AGENTS.md', 'CONTEXT.md', 'SECURITY.md'].map((f) => path.join(repoRoot, f)),
+    ...walk(path.join(repoRoot, '.github')),
+    ...['README.md', 'AGENTS.md', 'CONTEXT.md', 'SECURITY.md', 'CONTRIBUTING.md'].map((f) => path.join(repoRoot, f)),
   ].filter((f) => f.endsWith('.md'));
 
   const broken = [];
@@ -1663,9 +1672,15 @@ test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session 
       'export const badUrl = "http://localhost:8080";',
       '',
     ].join('\n'));
+    // Default warn-first mode emits advisory for new line without blocking; strict mode fails (exit 1)
+    const warnHunk = spawnSync(process.execPath, [auditScript, '--root', tmpHunk], { encoding: 'utf8' });
+    assert.equal(warnHunk.status, 0, warnHunk.stderr);
+    assert.match(warnHunk.stderr, /legacy\.ts \[CONFIG:localhost-url\]/);
+    fs.mkdirSync(path.join(tmpHunk, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmpHunk, '.agents/harness.json'), JSON.stringify({ version: 2, enforcement: { localhostUrl: 'strict' } }));
     const badHunk = spawnSync(process.execPath, [auditScript, '--root', tmpHunk], { encoding: 'utf8' });
     assert.notEqual(badHunk.status, 0);
-    assert.match(badHunk.stderr, /legacy\.ts:4 \[CONFIG\]/);
+    assert.match(badHunk.stderr, /legacy\.ts \[CONFIG:localhost-url\]/);
   } finally {
     fs.rmSync(tmpHunk, { recursive: true, force: true });
   }
@@ -3152,13 +3167,18 @@ test('v7 warn/strict sensors (#33): SQL guard, prod console, localhost URL, stal
       assert.equal(urlWarn.decision, 'ask');
       assert.match(urlWarn.reason, /typed env\\/config/i);
 
-      for (const exemptFile of ['tests/a.test.js', 'bin/cli.mjs', 'scripts/dev.mjs', 'src/env.example.js']) {
+      for (const exemptFile of ['tests/a.test.js', 'bin/cli.mjs', 'scripts/dev.mjs', '.env.example', 'src/env.example.json']) {
         const res = pr.evaluateWriteGuard({
           workspacePaths: [tmp],
           toolCall: { args: { TargetFile: path.join(tmp, exemptFile), CodeContent: 'console.log("' + localUrl + '");' } },
         });
         assert.equal(res.decision, 'allow', 'Must exempt ' + exemptFile);
       }
+      // Executable code files named *.example.js are NOT exempt
+      assert.equal(pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'src/env.example.js'), CodeContent: 'console.log("' + localUrl + '");' } },
+      }).decision, 'ask');
 
       // Strict mode & off mode & sqlGuard.allowDestructive
       fs.mkdirSync(path.join(tmp, '.agents'), { recursive: true });
@@ -3465,14 +3485,22 @@ test('v7 aac doctor (#36): clean/warn/strict/JSON, broken links, malformed confi
     assert.equal(JSON.parse(brokenRes.stdout).checks.find((c) => c.id === 'markdown-links')?.status, 'fail');
     fs.writeFileSync(path.join(repo, 'docs/PRD.md'), '# PRD\nSee [Architecture](ARCHITECTURE.md).\n');
 
-    // Symlink escape in docs/ -> fail (SEC-001)
+    // Symlink escape in docs/ -> fail (SEC-001), skip cleanly on unprivileged Windows
     const outsideSecret = path.join(outside, 'secret.md');
     fs.writeFileSync(outsideSecret, '# outside\n');
-    fs.symlinkSync(outsideSecret, path.join(repo, 'docs/escape.md'));
-    const symRes = runDoc(repo, ['--json']);
-    assert.equal(symRes.status, 1);
-    assert.equal(JSON.parse(symRes.stdout).checks.find((c) => c.id === 'markdown-links')?.status, 'fail');
-    fs.unlinkSync(path.join(repo, 'docs/escape.md'));
+    let symlinkCreated = false;
+    try {
+      fs.symlinkSync(outsideSecret, path.join(repo, 'docs/escape.md'));
+      symlinkCreated = true;
+    } catch (err) {
+      if (err?.code !== 'EPERM' && err?.code !== 'EACCES') throw err;
+    }
+    if (symlinkCreated) {
+      const symRes = runDoc(repo, ['--json']);
+      assert.equal(symRes.status, 1);
+      assert.equal(JSON.parse(symRes.stdout).checks.find((c) => c.id === 'markdown-links')?.status, 'fail');
+      fs.unlinkSync(path.join(repo, 'docs/escape.md'));
+    }
 
     // Malformed harness.json -> fail cleanly with remediation
     fs.writeFileSync(path.join(repo, '.agents/harness.json'), '{bad json');
@@ -3512,14 +3540,21 @@ test('v7 aac doctor (#36): clean/warn/strict/JSON, broken links, malformed confi
     const failInit = runDoc(repo, ['--run-init', '--json']);
     assert.equal(failInit.status, 1);
     assert.equal(failInit.stdout.includes(fakeToken), false);
-    assert.match(failInit.stdout, /<REDACTED>/);
+    assert.match(failInit.stdout, /<REDACTED(?::[a-z-]+)?>/);
 
-    // Manifest hash mismatch -> fail (exit 1)
+    // User-modified managed file -> warn (exit 0, exit 1 under --strict) consistent with upgrade preservation
     fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# Modified\n');
     fs.unlinkSync(path.join(repo, '.agents/harness.json'));
-    const badManifest = runDoc(repo, ['--json']);
-    assert.equal(badManifest.status, 1);
-    assert.equal(JSON.parse(badManifest.stdout).checks.find((c) => c.id === 'manifest')?.status, 'fail');
+    const modManifest = runDoc(repo, ['--json']);
+    assert.equal(modManifest.status, 0);
+    assert.equal(JSON.parse(modManifest.stdout).checks.find((c) => c.id === 'manifest')?.status, 'warn');
+    assert.equal(runDoc(repo, ['--strict', '--json']).status, 1);
+
+    // Missing managed file -> fail (exit 1)
+    fs.unlinkSync(path.join(repo, 'AGENTS.md'));
+    const missManifest = runDoc(repo, ['--json']);
+    assert.equal(missManifest.status, 1);
+    assert.equal(JSON.parse(missManifest.stdout).checks.find((c) => c.id === 'manifest')?.status, 'fail');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
@@ -3547,4 +3582,224 @@ test('v7 evals and docs parity (#37): eval:smoke script, tarball exclusion, and 
     assert.match(content, /harness-presets/, `${doc} must document harness-presets`);
     assert.match(content, /eval:smoke/, `${doc} must document eval:smoke`);
   }
+});
+
+test('v7 deep pre-release audit regressions: git-guard, policy-rules, cli, scan-repo, audit-diff, validate-board', () => {
+  const gitGuard = require(path.join(repoRoot, '.agents/git-guard.cjs'));
+  const policy = require(path.join(repoRoot, '.agents/policy-rules.cjs'));
+  const postCmd = require(path.join(repoRoot, '.agents/post-command.cjs'));
+  const cliPath = path.join(repoRoot, 'bin/cli.mjs');
+  const scanScript = path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs');
+  const auditScript = path.join(repoRoot, '.agents/skills/implement/scripts/audit-diff.mjs');
+  const validateScript = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+
+  // 1. git-guard.cjs bypass matrix
+  const blockedCmds = [
+    'git reset "--hard"',
+    '"git" push --force origin feature',
+    'git -c alias.p=push p origin main',
+    'git -c core.hooksPath=/dev/null push origin feature',
+    'echo $(git push origin main)',
+    'echo `git push origin main`',
+    '(git push origin main)',
+    '{ git push origin main; }',
+    'bash -c -- "git push --force origin feature"',
+    'cmd /c"git push origin main"',
+    'powershell -EncodedCommand Z2l0IHB1c2g=',
+    'node -e "cp.execSync(\'git push origin main\')"',
+    'git push origin +main',
+    'git push origin refs/heads/"main"',
+    'git push -uf origin feature',
+    'git push --force=true origin feature',
+    'git push --delete origin v1.0.0',
+    'git push origin :v1.0.0',
+    'git push --prune origin',
+    'git switch -C main',
+    'git branch -d -f main',
+    'git stash drop',
+    'git update-ref -d refs/heads/main',
+    'git config --global core.hooksPath /tmp/hooks',
+  ];
+  for (const cmd of blockedCmds) {
+    const res = gitGuard({ toolCall: { args: { CommandLine: cmd } } });
+    assert.equal(res.decision, 'force_ask', `Expected force_ask for: ${cmd}`);
+  }
+  assert.equal(gitGuard({ toolCall: { args: {} } }).decision, 'force_ask', 'Missing CommandLine must fail closed');
+  assert.equal(gitGuard({ toolCall: { args: { CommandLine: 'git push --force-with-lease origin feature' } } }).decision, 'allow');
+  assert.equal(gitGuard({ toolCall: { args: { CommandLine: 'git push origin feature/login' } } }).decision, 'allow');
+
+  // 2. policy-rules.cjs secret & ReplacementChunks sqlGuard & localhostUrl & prodConsole
+  assert.equal(policy.isSecretExempt('src/foo.example.ts'), false, 'Code files named *.example.ts must be secret-scanned');
+  assert.equal(policy.isSecretExempt('.env.example'), true);
+  assert.ok(policy.matchSecretRules('sk_live_1234567890abcdefgh').includes('stripe-key'));
+  assert.ok(policy.matchSecretRules('glpat-1234567890abcdefghij').includes('gitlab-pat'));
+  assert.ok(policy.matchSecretRules('sk-' + 'a'.repeat(48)).includes('openai-key'));
+  assert.ok(policy.matchSecretRules('Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghij').includes('auth-header'));
+  assert.ok(policy.matchSecretRules('sqlserver://sa:p@ss@db.internal/app').includes('db-uri-password'));
+  assert.equal(policy.hardcodedUrlRe.test('https://localhost.example.com/api'), false);
+  assert.equal(policy.hardcodedUrlRe.test('ws://[::1]:3000/socket'), true);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-audit-reg-'));
+  try {
+    // ReplacementChunks newline bypass fixed
+    const chunkRes = policy.evaluateWriteGuard({
+      workspacePaths: [tmp],
+      toolCall: {
+        args: {
+          TargetFile: path.join(tmp, 'db/migrations/001.sql'),
+          ReplacementChunks: [{ ReplacementContent: '-- note\nDROP TABLE users;\n' }],
+        },
+      },
+    });
+    assert.equal(chunkRes.rule, 'sql-guard', 'ReplacementChunks must not bypass sqlGuard via JSON.stringify');
+
+    // SQL literal string must not trigger DROP TABLE
+    assert.equal(policy.evaluateSqlMigration("INSERT INTO audit_log VALUES ('DROP TABLE attempted');", 'db/002.sql', {}), null);
+    // Optional COLUMN keyword in ALTER TABLE ... TYPE
+    assert.ok(policy.evaluateSqlMigration('ALTER TABLE users ALTER age TYPE bigint;', 'db/003.sql', {}));
+
+    // Malformed harness.json fails closed even on .md edits
+    fs.mkdirSync(path.join(tmp, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.agents/harness.json'), '{bad');
+    assert.equal(policy.evaluateWriteGuard({
+      workspacePaths: [tmp],
+      toolCall: { args: { TargetFile: path.join(tmp, 'README.md'), Content: 'hi' } },
+    }).decision, 'force_ask');
+
+    // post-command OSC ANSI strip + oversized hook guard
+    assert.equal(postCmd.stripAnsiAndCr('\x1b]0;title\x07hello'), 'hello');
+    const hookCfg = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/hooks.json'), 'utf8'));
+    const pcCmd = hookCfg['post-command-output-filter'].PostToolUse[0].hooks[0].command;
+    const bigPayload = JSON.stringify({ result: 'x'.repeat(4200000) });
+    const bigRun = spawnSync(pcCmd, { shell: true, input: bigPayload, encoding: 'utf8' });
+    assert.equal(bigRun.status, 0);
+    assert.match(JSON.parse(bigRun.stdout).overwriteResult || '', /exceeded 4 MB/i);
+
+    // bin/cli.mjs flag validation: --target --dry-run must NOT create ./--dry-run
+    const badFlag = spawnSync(process.execPath, [cliPath, 'init', '--target', '--dry-run'], { cwd: tmp, encoding: 'utf8' });
+    assert.equal(badFlag.status, 1);
+    assert.equal(fs.existsSync(path.join(tmp, '--dry-run')), false);
+
+    // CRLF .gitignore idempotency
+    const crlfRepo = path.join(tmp, 'crlf');
+    fs.mkdirSync(crlfRepo, { recursive: true });
+    fs.writeFileSync(path.join(crlfRepo, '.gitignore'), 'node_modules/\r\n.scratch/*\r\n');
+    assert.equal(spawnSync(process.execPath, [cliPath, 'init', '--target', crlfRepo], { encoding: 'utf8' }).status, 0);
+    const gi = fs.readFileSync(path.join(crlfRepo, '.gitignore'), 'utf8');
+    assert.equal((gi.match(/\.scratch\/\*/g) || []).length, 1);
+
+    // scan-repo.mjs: excludeGlobs, CRLF hash determinism, CommonJS exports, strict JSON stale output, tight truncation keeps header
+    const srRepo = path.join(tmp, 'sr');
+    fs.mkdirSync(path.join(srRepo, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(srRepo, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(srRepo, '.agents/harness.json'), JSON.stringify({
+      version: 2,
+      codemap: { maxBytes: 4096, excludeGlobs: ['**/*.g.dart'] },
+    }));
+    fs.writeFileSync(path.join(srRepo, 'package.json'), '{\n  "name": "sr"\n}\n');
+    fs.writeFileSync(path.join(srRepo, 'src/gen.g.dart'), 'class GeneratedNoise {}\n');
+    fs.writeFileSync(path.join(srRepo, 'src/util.cjs'), 'function myHelper() {}\nmodule.exports = { myHelper };\n');
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root', srRepo, '--write-codemap'], { encoding: 'utf8' }).status, 0);
+    const cm = fs.readFileSync(path.join(srRepo, '.agents/memory/CODEMAP.md'), 'utf8');
+    assert.match(cm, /<!-- aac-codemap:/);
+    assert.equal(cm.includes('GeneratedNoise'), false, 'excludeGlobs must filter **/*.g.dart');
+    assert.match(cm, /myHelper/, 'CommonJS module.exports symbols should be extracted');
+    // Switch package.json to CRLF -> must STILL be FRESH
+    fs.writeFileSync(path.join(srRepo, 'package.json'), '{\r\n  "name": "sr"\r\n}\r\n');
+    const crlfFresh = spawnSync(process.execPath, [scanScript, '--root', srRepo, '--check-stale', '--json'], { encoding: 'utf8' });
+    assert.equal(crlfFresh.status, 0, crlfFresh.stderr + crlfFresh.stdout);
+    // Missing --root value -> exit 1
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root'], { encoding: 'utf8' }).status, 1);
+
+    // audit-diff.mjs: +++ line inside hunk must not bypass secret scanning
+    const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.test' };
+    const adRepo = path.join(tmp, 'ad');
+    fs.mkdirSync(adRepo, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: adRepo, env: gitEnv });
+    fs.writeFileSync(path.join(adRepo, 'app.js'), 'let counter = 0;\n');
+    execFileSync('git', ['add', '.'], { cwd: adRepo, env: gitEnv });
+    execFileSync('git', ['commit', '-qm', 'init'], { cwd: adRepo, env: gitEnv });
+    const fakeStripe = 'sk_live_' + '1234567890abcdefghij';
+    fs.writeFileSync(path.join(adRepo, 'app.js'), `let counter = 0;\n++counter;\nconst k = "${fakeStripe}";\n`);
+    const adRes = spawnSync(process.execPath, [auditScript, '--root', adRepo], { encoding: 'utf8' });
+    assert.equal(adRes.status, 1, '+++ line in hunk must not bypass audit-diff.mjs secret check');
+    assert.match(adRes.stderr, /stripe-key/);
+    assert.equal(adRes.stderr.includes(fakeStripe), false);
+
+    // validate-board.mjs: #01 vs #1 collision & SPRINT.md title with `ready`
+    const vbDir = path.join(tmp, 'vb');
+    fs.mkdirSync(vbDir, { recursive: true });
+    fs.writeFileSync(path.join(vbDir, 'STATE.json'), JSON.stringify({
+      version: 2,
+      boardStatus: 'BLOCKED',
+      decisions: [],
+      tickets: [
+        { id: '#01', title: 'First', status: 'blocked', wave: 'Wave 1', blockedBy: [], acceptance: [{ id: 'AC-1', ears: 'WHEN x, THE y SHALL z.', passes: false }] },
+        { id: '#1', title: 'Dup', status: 'ready', wave: 'Wave 1', blockedBy: [], acceptance: [{ id: 'AC-1', ears: 'WHEN x, THE y SHALL z.', passes: false }] },
+      ],
+    }));
+    const dupRes = spawnSync(process.execPath, [validateScript, path.join(vbDir, 'STATE.json')], { encoding: 'utf8' });
+    assert.equal(dupRes.status, 1);
+    assert.match(dupRes.stderr, /Duplicate ticket ID/);
+
+    fs.writeFileSync(path.join(vbDir, 'STATE.json'), JSON.stringify({
+      version: 2,
+      boardStatus: 'BLOCKED',
+      decisions: [],
+      tickets: [
+        { id: '#01', title: 'Mark `ready` tickets', status: 'blocked', wave: 'Wave 1', blockedBy: [], acceptance: [{ id: 'AC-1', ears: 'WHEN x, THE y SHALL z.', passes: false }] },
+      ],
+    }));
+    fs.writeFileSync(path.join(vbDir, 'SPRINT.md'), '# Board\n- **Board Status**: `BLOCKED`\n\n| Wave | Ticket | Title | Status | Blocked By |\n| :--- | :--- | :--- | :---: | :--- |\n| `Wave 1` | [`#01`](tickets/01.md) | Mark `ready` tickets | `blocked` | `None` |\n');
+    const titleRes = spawnSync(process.execPath, [validateScript, path.join(vbDir, 'STATE.json')], { encoding: 'utf8' });
+    assert.equal(titleRes.status, 0, titleRes.stderr);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Open-source & SEO metadata consistency: package.json, LICENSE, CODE_OF_CONDUCT, and README parity', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+  const license = fs.readFileSync(path.join(repoRoot, 'LICENSE'), 'utf8');
+  const cocPath = path.join(repoRoot, 'CODE_OF_CONDUCT.md');
+
+  // Canonical description & keyword hygiene (mirrors GitHub repo metadata limits)
+  assert.ok(typeof pkg.description === 'string' && pkg.description.length >= 40 && pkg.description.length <= 220);
+  assert.ok(readme.includes(pkg.description), 'README.md intro must match package.json canonical description');
+  assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.length >= 10 && pkg.keywords.length <= 20);
+  assert.equal(new Set(pkg.keywords).size, pkg.keywords.length, 'package.json keywords must be unique');
+  for (const kw of pkg.keywords) {
+    assert.match(kw, /^[a-z0-9][a-z0-9-]*$/, `Keyword '${kw}' must be lowercase kebab-case (valid GitHub topic + npm keyword)`);
+  }
+
+  // Entry points & package metadata
+  assert.equal(pkg.main, 'bin/cli.mjs');
+  assert.equal(pkg.exports?.['.'], './bin/cli.mjs');
+  assert.equal(pkg.exports?.['./package.json'], './package.json');
+  assert.equal(pkg.bin?.aac, 'bin/cli.mjs');
+  assert.equal(pkg.bin?.['aac-core'], 'bin/cli.mjs');
+  assert.equal(pkg.publishConfig?.access, 'public');
+  assert.equal(pkg.engines?.node, '>=22.0.0');
+  assert.equal(pkg.homepage, 'https://github.com/rafaelghif/antigravity-agents-core');
+  assert.equal(pkg.repository?.url, 'git+https://github.com/rafaelghif/antigravity-agents-core.git');
+  assert.equal(pkg.bugs?.url, 'https://github.com/rafaelghif/antigravity-agents-core/issues');
+
+  // License & warranty disclaimer parity
+  assert.equal(pkg.license, 'MIT');
+  assert.match(license, /^MIT License\b/);
+  assert.match(license, /WITHOUT WARRANTY OF ANY KIND/i);
+  assert.match(readme, /MIT License/);
+  assert.match(readme, /AS IS/);
+
+  // Open-source community files & README references
+  assert.equal(fs.existsSync(cocPath), true, 'CODE_OF_CONDUCT.md must exist');
+  assert.ok(pkg.files.includes('CODE_OF_CONDUCT.md'), 'CODE_OF_CONDUCT.md must be included in npm package files');
+  assert.match(readme, /\(CODE_OF_CONDUCT\.md\)/);
+  assert.match(readme, /\(CONTRIBUTING\.md\)/);
+  assert.match(readme, /\(SECURITY\.md\)/);
+  assert.match(readme, /img\.shields\.io\/npm\/v\/@rafaelghif\/aac-core/);
+  assert.match(readme, /img\.shields\.io\/npm\/dm\/@rafaelghif\/aac-core/);
+  assert.match(readme, /img\.shields\.io\/github\/stars\/rafaelghif\/antigravity-agents-core/);
+  assert.match(readme, /img\.shields\.io\/github\/actions\/workflow\/status\/rafaelghif\/antigravity-agents-core\/publish-package\.yml/);
 });

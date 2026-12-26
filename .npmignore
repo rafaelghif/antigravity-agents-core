@@ -2,6 +2,12 @@
 .agents/mcp.env
 .agents/**/mcp.env
 .agents/**/mcp_config.json
+.agents/.aac-manifest.json
+*.aac-new
+*.bak
+.DS_Store
+review.md
+*.tgz
 .scratch/
 *.log
 *.tmp

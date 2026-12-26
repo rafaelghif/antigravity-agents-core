@@ -15,8 +15,8 @@
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `Wave 1` | [`#01`](tickets/01-<slug>.md) | <Outcome Title> | `ready` | `None` | — |
-| `Wave 2` | [`#02`](tickets/02-<slug>.md) | <Outcome Title> | `blocked` | `#01` | — |
+| `Wave 1` | `#01` (`tickets/01-<slug>.md`) | <Outcome Title> | `ready` | `None` | — |
+| `Wave 2` | `#02` (`tickets/02-<slug>.md`) | <Outcome Title> | `blocked` | `#01` | — |
 
 ## 3. Traceability Matrix
 

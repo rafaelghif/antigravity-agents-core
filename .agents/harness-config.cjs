@@ -19,9 +19,10 @@ const ALLOWED_CODEMAP_KEYS = new Set(['maxBytes', 'legacyPaths', 'excludeGlobs']
 const ALLOWED_SQL_GUARD_KEYS = new Set(['allowDestructive']);
 const ALLOWED_TICKET_SCOPE_KEYS = new Set(['maxTouchpoints']);
 const ALLOWED_INIT_COMMAND_KEYS = new Set(['command', 'timeoutMs']);
+const ALLOWED_GATE_ITEM_KEYS = new Set(['gate', 'command']);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const EXT_RE = /^\.[a-z0-9]{1,12}$/i;
-const SHELL_META_RE = /[;&|`$<>%\r\n]/;
+const SHELL_META_RE = /[;&|`$<>%\r\n^"!()]/;
 const MAX_CODEMAP_LIST = 64;
 
 function defaultHarnessConfig() {
@@ -133,6 +134,11 @@ function validateHarnessConfig(raw) {
       out.gates[manifest] = list.map((item, idx) => {
         if (!isPlainObject(item)) throw new Error(`Invalid harness.json: gates.${manifest}[${idx}] must be an object.`);
         assertNoForbiddenKeys(item, `gates.${manifest}[${idx}]`);
+        for (const key of Object.keys(item)) {
+          if (!ALLOWED_GATE_ITEM_KEYS.has(key)) {
+            throw new Error(`Invalid harness.json: unknown key 'gates.${manifest}[${idx}].${key}'.`);
+          }
+        }
         if (typeof item.gate !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(item.gate)) {
           throw new Error(`Invalid harness.json: gates.${manifest}[${idx}].gate must be a short alphanumeric id.`);
         }
@@ -306,12 +312,31 @@ function loadHarnessConfig(rootDir) {
 function isExemptFromConfig(filePath, rootDir, config) {
   const cfg = config || loadHarnessConfig(rootDir);
   if (!cfg.exemptFiles.length || !filePath) return false;
+  const fold = (p) => (process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p);
   let rel = String(filePath).replace(/\\/g, '/').replace(/^\.\//, '');
   if (rootDir && path.isAbsolute(filePath)) {
-    rel = path.relative(rootDir, filePath).replace(/\\/g, '/');
+    try {
+      const realRoot = fs.realpathSync.native(rootDir);
+      const absTarget = fs.existsSync(filePath) ? fs.realpathSync.native(filePath) : path.resolve(filePath);
+      rel = path.relative(realRoot, absTarget).replace(/\\/g, '/');
+    } catch {
+      rel = path.relative(rootDir, filePath).replace(/\\/g, '/');
+    }
+  } else if (rootDir) {
+    const joined = path.resolve(rootDir, rel);
+    if (fs.existsSync(joined)) {
+      try {
+        const realRoot = fs.realpathSync.native(rootDir);
+        const realTarget = fs.realpathSync.native(joined);
+        rel = path.relative(realRoot, realTarget).replace(/\\/g, '/');
+      } catch {
+        // Keep lexical rel fallback.
+      }
+    }
   }
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
-  return cfg.exemptFiles.includes(rel);
+  if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return false;
+  const targetNorm = fold(rel);
+  return cfg.exemptFiles.some((e) => fold(e) === targetNorm);
 }
 
 module.exports = {
