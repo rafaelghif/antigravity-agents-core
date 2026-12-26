@@ -344,7 +344,7 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 
 ## Verification & Releasing
 
-CI runs on **Node.js 22** (Linux, macOS, Windows) and **Node.js 24** (Linux):
+CI runs on **Node.js 26** Active LTS (Linux, macOS, Windows) plus **Node.js 24 & 22** Maintenance LTS (Linux):
 
 ```bash
 npm test            # CLI, hooks, doctor, frontmatter, budget, scripts, links, regressions

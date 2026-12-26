@@ -17,7 +17,7 @@ npm run eval:smoke  # Zero-network smoke eval suite (5 scenarios)
 npm run pack:check  # Dry-run npm tarball inspection
 ```
 
-CI runs the same checks on **Node 22** (Linux, macOS, Windows) and **Node 24** (Linux) for every pull request.
+CI runs the same checks on **Node 26** Active LTS (Linux, macOS, Windows) plus **Node 24 & 22** Maintenance LTS (Linux) for every pull request.
 
 ## Pull Request Scope
 

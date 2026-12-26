@@ -25,10 +25,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [22]
+        node: [26]
         include:
           - os: ubuntu-latest
             node: 24
+          - os: ubuntu-latest
+            node: 22
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,8 +53,8 @@ jobs:
       - name: Verify Package Contents
         run: npm run pack:check
 
-      - name: Verify Repo Health & Sprint Integrity (Ubuntu Node 24)
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+      - name: Verify Repo Health & Sprint Integrity (Ubuntu Node 26)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 26
         run: |
           node bin/cli.mjs doctor --target . --strict --json
           node .agents/skills/index-project/scripts/scan-repo.mjs --check-stale
@@ -88,10 +90,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           check-latest: true
           package-manager-cache: false
 
@@ -138,10 +140,10 @@ jobs:
           name: release-tarball
           path: dist-release
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           check-latest: true
           package-manager-cache: false
           registry-url: 'https://registry.npmjs.org'
@@ -180,10 +182,10 @@ jobs:
           name: release-tarball
           path: dist-release
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           check-latest: true
           package-manager-cache: false
           registry-url: 'https://npm.pkg.github.com'
