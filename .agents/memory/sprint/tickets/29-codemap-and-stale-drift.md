@@ -1,7 +1,7 @@
 # Ticket #29: Zero-LLM `CODEMAP.md` Generator & Missing/Stale Index Drift Detection
 
 - **Wave**: `Wave 1` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#32, #33, #35, #36`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -26,10 +26,10 @@
 - **Happy Path Flow**: Developer opens a brownfield repo → `SessionStart` flags missing/stale `CONTEXT.md` or `CODEMAP.md` → runs `scan-repo.mjs --write-codemap` → `.agents/memory/CODEMAP.md` written atomically with hash header → `scan-repo.mjs --check-stale` exits `0`.
 - **Edge & Failure Flows**: Missing `CONTEXT.md` warns (no longer silent); symlinked source or target escaping `rootDir` is skipped/rejected (`SEC-001`); repos exceeding `maxBytes` truncate lower-priority entries cleanly and emit `<!-- truncated -->`; non-git directory uses `indexedAtCommit: "none"`; `--check-stale` exits `2` with exact remediation command when missing or drifted, exit `1` on invalid `--root`.
 - **Execution Checklist**:
-  - [ ] Step 1: Extend `.agents/skills/index-project/scripts/scan-repo.mjs` with deterministic `computeDriftHashes`, lightweight polyglot extractors (symbols/routes/DB/env/`legacyPaths`), bounded `--codemap` renderer, atomic `--write-codemap`, and `--check-stale`.
-  - [ ] Step 2: Update `.agents/session-start.cjs` to detect missing `CONTEXT.md`, unindexed placeholder, and fast `CODEMAP.md` `manifestHash` mismatch (`< 50` ms, bounded reads, zero tree walk).
-  - [ ] Step 3: Update `.agents/skills/index-project/SKILL.md` with mid-project `--check-stale` / `--write-codemap` workflow and `CODEMAP.md` caveats (verify dynamic re-exports via `rg -n`).
-  - [ ] Step 4: Add public-seam tests in `tests/aac.test.mjs` covering `--write-codemap`, `--check-stale` (`0`/`2`/`1`), `maxBytes` truncation, symlink escape rejection, missing vs unindexed vs stale `SessionStart`, and `< 50` ms probe timing; run Verification Command + `audit-diff.mjs` + `/code-review`.
+  - [x] Step 1: Extend `.agents/skills/index-project/scripts/scan-repo.mjs` with deterministic `computeDriftHashes`, lightweight polyglot extractors (symbols/routes/DB/env/`legacyPaths`), bounded `--codemap` renderer, atomic `--write-codemap`, and `--check-stale`.
+  - [x] Step 2: Update `.agents/session-start.cjs` to detect missing `CONTEXT.md`, unindexed placeholder, and fast `CODEMAP.md` `manifestHash` mismatch (`< 50` ms, bounded reads, zero tree walk).
+  - [x] Step 3: Update `.agents/skills/index-project/SKILL.md` with mid-project `--check-stale` / `--write-codemap` workflow and `CODEMAP.md` caveats (verify dynamic re-exports via `rg -n`).
+  - [x] Step 4: Add public-seam tests in `tests/aac.test.mjs` covering `--write-codemap`, `--check-stale` (`0`/`2`/`1`), `maxBytes` truncation, symlink escape rejection, missing vs unindexed vs stale `SessionStart`, and `< 50` ms probe timing; run Verification Command + `audit-diff.mjs` + `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -64,12 +64,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT add runtime npm deps, external parsers, or edit `CONTEXT.md` automatically inside `--write-codemap`. Do NOT modify `harness-config.cjs` or `post-edit.cjs`.
 - **Verification Command**: `npm test`
-- [ ] `AC-01`: **WHEN** `scan-repo.mjs --write-codemap` runs on a fixture repo, **THE** script **SHALL** atomically write `.agents/memory/CODEMAP.md` containing `indexedAtCommit`, `manifestHash`, `schemaHash`, `fileCount`, exports/routes/DB/env sections, and byte length `<= codemap.maxBytes` (`REQ-001`, `DEC-005`, `INV-012`).
-- [ ] `AC-02`: **WHEN** a manifest or schema file changes after `--write-codemap`, **THE** `scan-repo.mjs --check-stale` command **SHALL** exit `2` with the `--write-codemap` remediation command, and exit `0` immediately after regenerating (`REQ-001`, `ERR-001`).
-- [ ] `AC-03` (**Edge / Security**): **IF** `CONTEXT.md` is missing, contains template placeholders, or `CODEMAP.md` `manifestHash` mismatches, **THE** `session-start.cjs` hook **SHALL** emit a non-empty `[AAC SessionStart]` warning within `50` ms, while skipping symlink escapes in `scan-repo.mjs` (`REQ-001`, `NFR-003`, `SEC-001`).
+- [x] `AC-01`: **WHEN** `scan-repo.mjs --write-codemap` runs on a fixture repo, **THE** script **SHALL** atomically write `.agents/memory/CODEMAP.md` containing `indexedAtCommit`, `manifestHash`, `schemaHash`, `fileCount`, exports/routes/DB/env sections, and byte length `<= codemap.maxBytes` (`REQ-001`, `DEC-005`, `INV-012`).
+- [x] `AC-02`: **WHEN** a manifest or schema file changes after `--write-codemap`, **THE** `scan-repo.mjs --check-stale` command **SHALL** exit `2` with the `--write-codemap` remediation command, and exit `0` immediately after regenerating (`REQ-001`, `ERR-001`).
+- [x] `AC-03` (**Edge / Security**): **IF** `CONTEXT.md` is missing, contains template placeholders, or `CODEMAP.md` `manifestHash` mismatches, **THE** `session-start.cjs` hook **SHALL** emit a non-empty `[AAC SessionStart]` warning within `50` ms, while skipping symlink escapes in `scan-repo.mjs` (`REQ-001`, `NFR-003`, `SEC-001`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: `scan-repo.mjs --codemap / --write-codemap / --check-stale` (exit `0`/`2`/`1`), `.agents/memory/CODEMAP.md` header format (`indexedAtCommit`, `manifestHash`, `schemaHash`, `fileCount`), and `session-start.cjs` `checkIndexDrift`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `Tier 1 APPROVE` | **Commit SHA**: `pending (uncommitted)`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs` -> `exit 0` (`26/26 pass`, `98` tarball files, zero violations)
+- **Downstream Contracts**: `scan-repo.mjs --codemap / --write-codemap / --check-stale` (exit `0`/`2`/`1`), `.agents/memory/CODEMAP.md` header (`aac-codemap` + `aac-manifests`), and `session-start.cjs` `checkIndexDrift` / `computeManifestHash`.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

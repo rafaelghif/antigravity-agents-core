@@ -1,7 +1,7 @@
 # Ticket #33: Warn-First / Strict Enterprise Sensors & Remediation Hints
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#29, #30` | **Unblocks**: `#35, #37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`

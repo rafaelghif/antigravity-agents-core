@@ -1,7 +1,7 @@
 # Ticket #34: Ticketing v2 (Typed Slices, Contract/ADR Refs, `--check-scope` & `initCommand`)
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#30` | **Unblocks**: `#35, #37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`

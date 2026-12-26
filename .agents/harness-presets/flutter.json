@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "exemptFiles": [],
+  "gates": {
+    "pubspec.yaml": [
+      { "gate": "typecheck", "command": ["flutter", "analyze"] },
+      { "gate": "test", "command": ["flutter", "test"] }
+    ]
+  },
+  "arch": [],
+  "stop": { "maxRetries": 3, "verifyMarkdown": false },
+  "enforcement": {
+    "staleIndex": "warn",
+    "scopeDrift": "warn",
+    "sqlGuard": "off",
+    "prodConsole": "warn",
+    "localhostUrl": "warn"
+  },
+  "codemap": { "maxBytes": 18000, "legacyPaths": [], "excludeGlobs": ["**/*.g.dart", "**/*.freezed.dart"] },
+  "sqlGuard": { "allowDestructive": false },
+  "ticketScope": { "maxTouchpoints": 8 },
+  "initCommand": null
+}

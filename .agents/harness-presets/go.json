@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "exemptFiles": [],
+  "gates": {
+    "go.mod": [
+      { "gate": "typecheck", "command": ["go", "vet", "./..."] },
+      { "gate": "test", "command": ["go", "test", "./..."] }
+    ]
+  },
+  "arch": [],
+  "stop": { "maxRetries": 3, "verifyMarkdown": false },
+  "enforcement": {
+    "staleIndex": "warn",
+    "scopeDrift": "warn",
+    "sqlGuard": "warn",
+    "prodConsole": "warn",
+    "localhostUrl": "warn"
+  },
+  "codemap": { "maxBytes": 18000, "legacyPaths": [], "excludeGlobs": [] },
+  "sqlGuard": { "allowDestructive": false },
+  "ticketScope": { "maxTouchpoints": 8 },
+  "initCommand": null
+}

@@ -11,70 +11,109 @@
       "id": "DEC-001",
       "statement": "Store living application artifacts in docs/ (docs/PRD.md, docs/ARCHITECTURE.md, docs/SCHEMA.md, docs/openapi.yaml) and keep agent workspace/index artifacts in .agents/memory/ (CODEMAP.md, discovery/, specs/, sprint/, adr/, LESSONS.md).",
       "rejected": "Placing all artifacts in .agents/memory/project/ or making paths configurable by default.",
-      "appliesTo": ["#29", "#31", "#32", "#35"],
+      "appliesTo": [
+        "#29",
+        "#31",
+        "#32",
+        "#35"
+      ],
       "locked": true
     },
     {
       "id": "DEC-002",
       "statement": "New v7.0 sensors (staleIndex, scopeDrift, sqlGuard, prodConsole, localhostUrl) default to warn/ask mode with opt-in strict mode via .agents/harness.json and CI. Existing secret, test-tampering, and git-destructive guards remain strict.",
       "rejected": "Hard-blocking all new sensors immediately on legacy repos or blocking only SQL and secrets.",
-      "appliesTo": ["#30", "#33", "#34", "#35"],
+      "appliesTo": [
+        "#30",
+        "#33",
+        "#34",
+        "#35"
+      ],
       "locked": true
     },
     {
       "id": "DEC-003",
       "statement": "Deliver full v7.0 scope across P0 (CODEMAP + stale-index + greenfield lifecycle), P1 (Ticketing v2 + harness.json v2 + 6 presets + SQL/code/remediation sensors), and P2 (aac doctor + mini eval suite + slim AGENTS.md map + 7.0.0 release).",
       "rejected": "P0+P1 only or P0 only.",
-      "appliesTo": ["#29", "#30", "#31", "#32", "#33", "#34", "#35", "#36", "#37", "#38"],
+      "appliesTo": [
+        "#29",
+        "#30",
+        "#31",
+        "#32",
+        "#33",
+        "#34",
+        "#35",
+        "#36",
+        "#37",
+        "#38"
+      ],
       "locked": true
     },
     {
       "id": "DEC-004",
       "statement": "Add one lightweight router skill .agents/skills/project-init/ (Greenfield vs Brownfield vs Bugfix + non-destructive docs/ templates + optional init check) and slim AGENTS.md to a pure map under 2,500 UTF-8 bytes.",
       "rejected": "Splitting into 3 separate skills (prd, architecture, schema) or adding zero new skills.",
-      "appliesTo": ["#31", "#32", "#35"],
+      "appliesTo": [
+        "#31",
+        "#32",
+        "#35"
+      ],
       "locked": true
     },
     {
       "id": "DEC-005",
       "statement": "Implement zero-LLM deterministic CODEMAP.md and drift hash engine directly inside scan-repo.mjs (--codemap, --write-codemap, --check-stale) with indexedAtCommit, manifestHash, schemaHash, fileCount, bounded to codemap.maxBytes (default 18000 bytes).",
       "rejected": "External AST binary, tree-sitter, or vector DB/embeddings indexer.",
-      "appliesTo": ["#29", "#35"],
+      "appliesTo": [
+        "#29",
+        "#35"
+      ],
       "locked": true
     },
     {
       "id": "DEC-006",
       "statement": "Extend harness-config.cjs backward-compatibly (accept version 1 or 2) with enforcement, codemap, sqlGuard, ticketScope, and initCommand plus 6 enterprise stack presets under .agents/harness-presets/ managed by bin/cli.mjs.",
       "rejected": "Breaking version 2 only schema rejecting existing v1 configs.",
-      "appliesTo": ["#30"],
+      "appliesTo": [
+        "#30"
+      ],
       "locked": true
     },
     {
       "id": "DEC-007",
       "statement": "Upgrade Ticketing v2 backward-compatibly with optional type, sliceType, contractRefs, migrationRef, adrRefs, top-level initCommand, --check-scope, and maxTouchpoints ceiling warning (default 8) while keeping legacy v1 STATE.json boards valid.",
       "rejected": "Breaking mandatory ticket schema change.",
-      "appliesTo": ["#34", "#35"],
+      "appliesTo": [
+        "#34",
+        "#35"
+      ],
       "locked": true
     },
     {
       "id": "DEC-008",
       "statement": "Add aac doctor [--target <dir>] [--strict] [--json] [--run-init] inside bin/cli.mjs as a read-only doc-gardening and health audit that never executes initCommand without explicit --run-init.",
       "rejected": "Separate standalone CLI binary or implicit command execution during doctor.",
-      "appliesTo": ["#36"],
+      "appliesTo": [
+        "#36"
+      ],
       "locked": true
     },
     {
       "id": "DEC-009",
       "statement": "Add a deterministic zero-network mini eval suite under tests/evals/ (npm run eval:smoke) excluded from the published npm tarball.",
       "rejected": "Paid LLM-in-the-loop evals or shipping eval fixtures in npm tarball.",
-      "appliesTo": ["#37"],
+      "appliesTo": [
+        "#37"
+      ],
       "locked": true
     },
     {
       "id": "DEC-010",
       "statement": "Execute atomic major release lockstep bump 6.8.0 -> 7.0.0 in #38 with CHANGELOG.md migration guide; never commit, tag, push, or publish without explicit user authorization.",
       "rejected": "Minor bump 6.9.0 or unrequested commit/tag/push.",
-      "appliesTo": ["#38"],
+      "appliesTo": [
+        "#38"
+      ],
       "locked": true
     }
   ],
@@ -84,11 +123,17 @@
       "wave": "Wave 1",
       "title": "Zero-LLM CODEMAP.md Generator & Missing/Stale Index Drift Detection",
       "file": "tickets/29-codemap-and-stale-drift.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["harness-config.cjs (owned by #30)", "post-edit.cjs / stop-quality.cjs (owned by #33)", "Third-party npm dependencies"],
-      "doNotInvent": ["Do NOT add runtime npm deps or auto-edit CONTEXT.md during --write-codemap"],
+      "outOfScope": [
+        "harness-config.cjs (owned by #30)",
+        "post-edit.cjs / stop-quality.cjs (owned by #33)",
+        "Third-party npm dependencies"
+      ],
+      "doNotInvent": [
+        "Do NOT add runtime npm deps or auto-edit CONTEXT.md during --write-codemap"
+      ],
       "touchpoints": [
         "MODIFY .agents/skills/index-project/scripts/scan-repo.mjs",
         "MODIFY .agents/session-start.cjs",
@@ -96,18 +141,62 @@
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Extend scan-repo.mjs with drift hashes, polyglot extractors, bounded --codemap, atomic --write-codemap, and --check-stale", "done": false },
-        { "text": "Step 2: Update session-start.cjs to detect missing/unindexed CONTEXT.md and stale CODEMAP.md manifestHash in < 50 ms", "done": false },
-        { "text": "Step 3: Update index-project/SKILL.md with --check-stale and --write-codemap workflow", "done": false },
-        { "text": "Step 4: Add public-seam tests in tests/aac.test.mjs, run npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Extend scan-repo.mjs with drift hashes, polyglot extractors, bounded --codemap, atomic --write-codemap, and --check-stale",
+          "done": true
+        },
+        {
+          "text": "Step 2: Update session-start.cjs to detect missing/unindexed CONTEXT.md and stale CODEMAP.md manifestHash in < 50 ms",
+          "done": true
+        },
+        {
+          "text": "Step 3: Update index-project/SKILL.md with --check-stale and --write-codemap workflow",
+          "done": true
+        },
+        {
+          "text": "Step 4: Add public-seam tests in tests/aac.test.mjs, run npm test, audit-diff.mjs, and /code-review",
+          "done": true
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN scan-repo.mjs --write-codemap runs on a fixture repo, THE script SHALL atomically write .agents/memory/CODEMAP.md containing indexedAtCommit, manifestHash, schemaHash, fileCount, exports/routes/DB/env sections, and byte length <= codemap.maxBytes.", "decRefs": ["DEC-005"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN a manifest or schema file changes after --write-codemap, THE scan-repo.mjs --check-stale command SHALL exit 2 with the --write-codemap remediation command, and exit 0 immediately after regenerating.", "decRefs": ["DEC-005"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "IF CONTEXT.md is missing, contains template placeholders, or CODEMAP.md manifestHash mismatches, THE session-start.cjs hook SHALL emit a non-empty [AAC SessionStart] warning within 50 ms, while skipping symlink escapes in scan-repo.mjs.", "decRefs": ["DEC-001", "DEC-005"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN scan-repo.mjs --write-codemap runs on a fixture repo, THE script SHALL atomically write .agents/memory/CODEMAP.md containing indexedAtCommit, manifestHash, schemaHash, fileCount, exports/routes/DB/env sections, and byte length <= codemap.maxBytes.",
+          "decRefs": [
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-939 -> exit 0, 26/26 pass; v7 codemap/drift #29 passed incl. 4096 B truncation)",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN a manifest or schema file changes after --write-codemap, THE scan-repo.mjs --check-stale command SHALL exit 2 with the --write-codemap remediation command, and exit 0 immediately after regenerating.",
+          "decRefs": [
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-939 -> exit 0; verified exit 2 on missing/manifest/SQL drift and exit 0 after regenerate)",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "IF CONTEXT.md is missing, contains template placeholders, or CODEMAP.md manifestHash mismatches, THE session-start.cjs hook SHALL emit a non-empty [AAC SessionStart] warning within 50 ms, while skipping symlink escapes in scan-repo.mjs.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-939 -> exit 0; verified < 50 ms probes + hasProjectManifest gating + symlink rejection exit 1)",
+          "locked": true
+        }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "scan-repo.mjs --codemap / --write-codemap / --check-stale (exit 0 fresh / 2 stale or missing / 1 error)",
+        ".agents/memory/CODEMAP.md header (aac-codemap + aac-manifests)",
+        "session-start.cjs exports { buildSessionStart, checkIndexDrift, computeManifestHash }"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -115,11 +204,18 @@
       "wave": "Wave 1",
       "title": "harness.json v2 Backward-Compatible Schema & 6 Enterprise Stack Presets",
       "file": "tickets/30-harness-v2-and-presets.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["policy-rules.cjs / post-edit.cjs / stop-quality.cjs (owned by #33)", "aac doctor (owned by #36)", "Repo .agents/harness.json"],
-      "doNotInvent": ["Do NOT weaken FORBIDDEN_KEYS, MAX_CONFIG_BYTES, or Windows metacharacter checks", "Do NOT invent unverified third-party CLI tool names as required defaults"],
+      "outOfScope": [
+        "policy-rules.cjs / post-edit.cjs / stop-quality.cjs (owned by #33)",
+        "aac doctor (owned by #36)",
+        "Repo .agents/harness.json"
+      ],
+      "doNotInvent": [
+        "Do NOT weaken FORBIDDEN_KEYS, MAX_CONFIG_BYTES, or Windows metacharacter checks",
+        "Do NOT invent unverified third-party CLI tool names as required defaults"
+      ],
       "touchpoints": [
         "MODIFY .agents/harness-config.cjs",
         "MODIFY .agents/harness.example.json",
@@ -133,18 +229,62 @@
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Extend harness-config.cjs for version 1|2 with enforcement, codemap, sqlGuard, ticketScope, and initCommand", "done": false },
-        { "text": "Step 2: Update harness.example.json and author all 6 presets under .agents/harness-presets/", "done": false },
-        { "text": "Step 3: Add .agents/harness-presets/ to bin/cli.mjs MANAGED_PREFIXES and install/upgrade loop", "done": false },
-        { "text": "Step 4: Add v7 harness v2 & presets tests, run npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Extend harness-config.cjs for version 1|2 with enforcement, codemap, sqlGuard, ticketScope, and initCommand",
+          "done": true
+        },
+        {
+          "text": "Step 2: Update harness.example.json and author all 6 presets under .agents/harness-presets/",
+          "done": true
+        },
+        {
+          "text": "Step 3: Add .agents/harness-presets/ to bin/cli.mjs MANAGED_PREFIXES and install/upgrade loop",
+          "done": true
+        },
+        {
+          "text": "Step 4: Add v7 harness v2 & presets tests, run npm test, audit-diff.mjs, and /code-review",
+          "done": true
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN validateHarnessConfig parses an existing version 1 config, THE validator SHALL succeed and populate normalized defaults (enforcement all warn, codemap.maxBytes 18000, sqlGuard.allowDestructive false, ticketScope.maxTouchpoints 8, initCommand null).", "decRefs": ["DEC-002", "DEC-006"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN every JSON file in .agents/harness-presets/ is passed through validateHarnessConfig, THE validator SHALL accept all 6 presets (node-ts, flutter, go, python-fastapi, rust, jvm) and bin/cli.mjs init/upgrade/uninstall SHALL manage .agents/harness-presets/.", "decRefs": ["DEC-006"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "IF harness.json contains __proto__, an unknown key, invalid enforcement value, or non-array initCommand, THE validator SHALL throw a fail-closed error explaining the valid contract.", "decRefs": ["DEC-006"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN validateHarnessConfig parses an existing version 1 config, THE validator SHALL succeed and populate normalized defaults (enforcement all warn, codemap.maxBytes 18000, sqlGuard.allowDestructive false, ticketScope.maxTouchpoints 8, initCommand null).",
+          "decRefs": [
+            "DEC-002",
+            "DEC-006"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-939 -> exit 0, 26/26 pass; v1 backward-compat assertions green)",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN every JSON file in .agents/harness-presets/ is passed through validateHarnessConfig, THE validator SHALL accept all 6 presets (node-ts, flutter, go, python-fastapi, rust, jvm) and bin/cli.mjs init/upgrade/uninstall SHALL manage .agents/harness-presets/.",
+          "decRefs": [
+            "DEC-006"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check (task-939 -> exit 0; all 6 presets validated, packed, and init/uninstall tested)",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "IF harness.json contains __proto__, an unknown key, invalid enforcement value, or non-array initCommand, THE validator SHALL throw a fail-closed error explaining the valid contract.",
+          "decRefs": [
+            "DEC-006"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-939 -> exit 0; 14 fail-closed security/bounds cases throw Invalid harness.json)",
+          "locked": true
+        }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "harness-config.cjs validateHarnessConfig/loadHarnessConfig v1|v2 normalized object ({ enforcement, codemap, sqlGuard, ticketScope, initCommand })",
+        ".agents/harness-presets/{node-ts,flutter,go,python-fastapi,rust,jvm}.json",
+        "bin/cli.mjs MANAGED_PREFIXES includes .agents/harness-presets/"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -152,27 +292,66 @@
       "wave": "Wave 1",
       "title": "Slim AGENTS.md to Pure Enterprise Router Map (< 2,500 B)",
       "file": "tickets/31-slim-agents-map.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": [".agents/rules/*.md", ".agents/skills/*", "Dropping any invariant checked by tests/aac.test.mjs"],
-      "doNotInvent": ["Do NOT invent slash commands other than /project-init"],
+      "outOfScope": [
+        ".agents/rules/*.md",
+        ".agents/skills/*",
+        "Dropping any invariant checked by tests/aac.test.mjs"
+      ],
+      "doNotInvent": [
+        "Do NOT invent slash commands other than /project-init"
+      ],
       "touchpoints": [
         "MODIFY AGENTS.md",
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Read all AGENTS.md assertions in tests/aac.test.mjs", "done": false },
-        { "text": "Step 2: Rewrite AGENTS.md as a < 2,500 B pure router map covering Greenfield/Brownfield/Bugfix and all 8 rules", "done": false },
-        { "text": "Step 3: Add strict < 2,500 B assertion in tests/aac.test.mjs", "done": false },
-        { "text": "Step 4: Run wc -c AGENTS.md, npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Read all AGENTS.md assertions in tests/aac.test.mjs",
+          "done": true
+        },
+        {
+          "text": "Step 2: Rewrite AGENTS.md as a < 2,500 B pure router map covering Greenfield/Brownfield/Bugfix and all 8 rules",
+          "done": true
+        },
+        {
+          "text": "Step 3: Add strict < 2,500 B assertion in tests/aac.test.mjs",
+          "done": true
+        },
+        {
+          "text": "Step 4: Run wc -c AGENTS.md, npm test, audit-diff.mjs, and /code-review",
+          "done": true
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN AGENTS.md UTF-8 byte size is measured, THE size SHALL be strictly < 2,500 bytes.", "decRefs": ["DEC-004"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN tests/aac.test.mjs inspects AGENTS.md, THE file SHALL reference all 8 .agents/rules/*.md files, Greenfield/Brownfield/Bugfix routing (including /project-init, CODEMAP.md, docs/, .agents/memory/), and pass every existing invariant check.", "decRefs": ["DEC-001", "DEC-004"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN AGENTS.md UTF-8 byte size is measured, THE size SHALL be strictly < 2,500 bytes.",
+          "decRefs": [
+            "DEC-004"
+          ],
+          "passes": true,
+          "evidence": "wc -c AGENTS.md -> 2347 bytes; npm test (task-939 -> exit 0, 26/26 pass)",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN tests/aac.test.mjs inspects AGENTS.md, THE file SHALL reference all 8 .agents/rules/*.md files, Greenfield/Brownfield/Bugfix routing (including /project-init, CODEMAP.md, docs/, .agents/memory/), and pass every existing invariant check.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-004"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-939 -> exit 0; P1-6, v6.7.2, ui-ux, and v7 agents map #31 all green)",
+          "locked": true
+        }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "AGENTS.md (2,347 B pure router map referencing /project-init, CODEMAP.md, docs/, .agents/memory/, and all 8 rules)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -180,11 +359,20 @@
       "wave": "Wave 2",
       "title": "Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates",
       "file": "tickets/32-project-init-skill.md",
-      "status": "blocked",
-      "blockedBy": ["#29", "#31"],
+      "status": "ready",
+      "blockedBy": [
+        "#29",
+        "#31"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Overwriting this repo docs/ directory", "Full README/skill-directory parity (owned by #37)"],
-      "doNotInvent": ["Do NOT split into separate prd/architecture/schema skills", "Do NOT embed real keys or non-RFC sample URLs"],
+      "outOfScope": [
+        "Overwriting this repo docs/ directory",
+        "Full README/skill-directory parity (owned by #37)"
+      ],
+      "doNotInvent": [
+        "Do NOT split into separate prd/architecture/schema skills",
+        "Do NOT embed real keys or non-RFC sample URLs"
+      ],
       "touchpoints": [
         "CREATE .agents/skills/project-init/SKILL.md",
         "CREATE .agents/skills/project-init/resources/prd-template.md",
@@ -194,15 +382,55 @@
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Create .agents/skills/project-init/SKILL.md (desc <= 180 chars, Greenfield/Brownfield/Bugfix decision tree)", "done": false },
-        { "text": "Step 2: Create prd, architecture, schema, and openapi 3.1 templates under resources/", "done": false },
-        { "text": "Step 3: Update P1-6 skill count if hardcoded to 21 and add v7 project-init test", "done": false },
-        { "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Create .agents/skills/project-init/SKILL.md (desc <= 180 chars, Greenfield/Brownfield/Bugfix decision tree)",
+          "done": false
+        },
+        {
+          "text": "Step 2: Create prd, architecture, schema, and openapi 3.1 templates under resources/",
+          "done": false
+        },
+        {
+          "text": "Step 3: Update P1-6 skill count if hardcoded to 21 and add v7 project-init test",
+          "done": false
+        },
+        {
+          "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN tests/aac.test.mjs scans .agents/skills/project-init/, THE skill SHALL have valid frontmatter (description <= 180 chars, negative triggers), valid relative links, and all 4 resource templates (prd, architecture, schema, openapi).", "decRefs": ["DEC-004"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN /project-init routes Greenfield vs Brownfield vs Bugfix, THE skill SHALL specify non-destructive docs/ placement, CODEMAP.md grounding via scan-repo.mjs --write-codemap, and Design Brief pairing with /ui-ux-design.", "decRefs": ["DEC-001", "DEC-004"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "IF templates include sample URLs or tokens, THE templates SHALL use RFC placeholders only and pass audit-diff.mjs with zero secret findings.", "decRefs": ["DEC-001"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN tests/aac.test.mjs scans .agents/skills/project-init/, THE skill SHALL have valid frontmatter (description <= 180 chars, negative triggers), valid relative links, and all 4 resource templates (prd, architecture, schema, openapi).",
+          "decRefs": [
+            "DEC-004"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN /project-init routes Greenfield vs Brownfield vs Bugfix, THE skill SHALL specify non-destructive docs/ placement, CODEMAP.md grounding via scan-repo.mjs --write-codemap, and Design Brief pairing with /ui-ux-design.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-004"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "IF templates include sample URLs or tokens, THE templates SHALL use RFC placeholders only and pass audit-diff.mjs with zero secret findings.",
+          "decRefs": [
+            "DEC-001"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,
@@ -213,11 +441,20 @@
       "wave": "Wave 2",
       "title": "Warn-First / Strict Enterprise Sensors & Remediation Hints",
       "file": "tickets/33-warn-strict-sensors.md",
-      "status": "blocked",
-      "blockedBy": ["#29", "#30"],
+      "status": "ready",
+      "blockedBy": [
+        "#29",
+        "#30"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Weakening existing secret/mock/git/test-tampering guards", "Flagging bin/ CLI stdout output"],
-      "doNotInvent": ["Do NOT flag console.log in tests, bin/, scripts/, or examples", "Do NOT echo raw secrets"],
+      "outOfScope": [
+        "Weakening existing secret/mock/git/test-tampering guards",
+        "Flagging bin/ CLI stdout output"
+      ],
+      "doNotInvent": [
+        "Do NOT flag console.log in tests, bin/, scripts/, or examples",
+        "Do NOT echo raw secrets"
+      ],
       "touchpoints": [
         "MODIFY .agents/policy-rules.cjs",
         "MODIFY .agents/post-edit.cjs",
@@ -225,15 +462,54 @@
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Extend policy-rules.cjs with evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl, and remediationForGate", "done": false },
-        { "text": "Step 2: Update post-edit.cjs with warn-mode sensor notices and < 10 ms stale-index drift notices", "done": false },
-        { "text": "Step 3: Update stop-quality.cjs with strict staleIndex enforcement and gate remediation hints", "done": false },
-        { "text": "Step 4: Add v7 warn/strict sensors tests, run npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Extend policy-rules.cjs with evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl, and remediationForGate",
+          "done": false
+        },
+        {
+          "text": "Step 2: Update post-edit.cjs with warn-mode sensor notices and < 10 ms stale-index drift notices",
+          "done": false
+        },
+        {
+          "text": "Step 3: Update stop-quality.cjs with strict staleIndex enforcement and gate remediation hints",
+          "done": false
+        },
+        {
+          "text": "Step 4: Add v7 warn/strict sensors tests, run npm test, audit-diff.mjs, and /code-review",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN a destructive SQL migration is written with default config, THE guard SHALL emit a non-blocking warning/ask with Expand-Migrate-Contract remediation guidance, and SHALL escalate to force_ask when enforcement.sqlGuard === strict (unless sqlGuard.allowDestructive === true).", "decRefs": ["DEC-002"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN console.log or a hardcoded localhost URL is written in a production source file vs a test/bin/.example file, THE sensors SHALL flag only production source (warn by default, force_ask in strict, skipped in off) with structured-logger / typed-config remediation text.", "decRefs": ["DEC-002"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "WHEN stop-quality.cjs fails a gate (test/typecheck/lint/arch-1), THE reason SHALL include a gate-specific remediation hint, enforce enforcement.staleIndex === strict as continue, and never weaken or echo raw secrets.", "decRefs": ["DEC-002"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN a destructive SQL migration is written with default config, THE guard SHALL emit a non-blocking warning/ask with Expand-Migrate-Contract remediation guidance, and SHALL escalate to force_ask when enforcement.sqlGuard === strict (unless sqlGuard.allowDestructive === true).",
+          "decRefs": [
+            "DEC-002"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN console.log or a hardcoded localhost URL is written in a production source file vs a test/bin/.example file, THE sensors SHALL flag only production source (warn by default, force_ask in strict, skipped in off) with structured-logger / typed-config remediation text.",
+          "decRefs": [
+            "DEC-002"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "WHEN stop-quality.cjs fails a gate (test/typecheck/lint/arch-1), THE reason SHALL include a gate-specific remediation hint, enforce enforcement.staleIndex === strict as continue, and never weaken or echo raw secrets.",
+          "decRefs": [
+            "DEC-002"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,
@@ -244,11 +520,19 @@
       "wave": "Wave 2",
       "title": "Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand)",
       "file": "tickets/34-ticketing-v2-and-scope.md",
-      "status": "blocked",
-      "blockedBy": ["#30"],
+      "status": "ready",
+      "blockedBy": [
+        "#30"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Breaking legacy v1 STATE.json boards", "Executing initCommand inside validate-board.mjs", "bin/cli.mjs"],
-      "doNotInvent": ["Do NOT weaken --check-locks, DAG cycle checks, or wave monotonicity"],
+      "outOfScope": [
+        "Breaking legacy v1 STATE.json boards",
+        "Executing initCommand inside validate-board.mjs",
+        "bin/cli.mjs"
+      ],
+      "doNotInvent": [
+        "Do NOT weaken --check-locks, DAG cycle checks, or wave monotonicity"
+      ],
       "touchpoints": [
         "MODIFY .agents/skills/to-tickets/scripts/validate-board.mjs",
         "MODIFY .agents/skills/to-tickets/resources/state-template.json",
@@ -257,15 +541,55 @@
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Extend validate-board.mjs with optional v2 fields, maxTouchpoints warning, enriched --brief, and --check-scope", "done": false },
-        { "text": "Step 2: Update state-template.json, ticket-template.md, and to-tickets/SKILL.md", "done": false },
-        { "text": "Step 3: Add v7 ticketing v2 & scope tests in tests/aac.test.mjs", "done": false },
-        { "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Extend validate-board.mjs with optional v2 fields, maxTouchpoints warning, enriched --brief, and --check-scope",
+          "done": false
+        },
+        {
+          "text": "Step 2: Update state-template.json, ticket-template.md, and to-tickets/SKILL.md",
+          "done": false
+        },
+        {
+          "text": "Step 3: Add v7 ticketing v2 & scope tests in tests/aac.test.mjs",
+          "done": false
+        },
+        {
+          "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN validate-board.mjs validates a legacy v1 board and a typed v2 board, THE validator SHALL pass both, reject invalid type/sliceType enums, and emit a split warning when touchpoints.length > maxTouchpoints.", "decRefs": ["DEC-007"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN --check-scope runs with edits outside the active ticket touchpoints[], THE validator SHALL warn (exit 0) in warn mode and fail (exit 1) in strict mode, listing each out-of-scope path.", "decRefs": ["DEC-002", "DEC-007"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "WHEN --brief=#<ID> renders a ticket declaring initCommand and contractRefs, THE validator SHALL display them as data without ever executing initCommand.", "decRefs": ["DEC-007"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN validate-board.mjs validates a legacy v1 board and a typed v2 board, THE validator SHALL pass both, reject invalid type/sliceType enums, and emit a split warning when touchpoints.length > maxTouchpoints.",
+          "decRefs": [
+            "DEC-007"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN --check-scope runs with edits outside the active ticket touchpoints[], THE validator SHALL warn (exit 0) in warn mode and fail (exit 1) in strict mode, listing each out-of-scope path.",
+          "decRefs": [
+            "DEC-002",
+            "DEC-007"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "WHEN --brief=#<ID> renders a ticket declaring initCommand and contractRefs, THE validator SHALL display them as data without ever executing initCommand.",
+          "decRefs": [
+            "DEC-007"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,
@@ -277,10 +601,22 @@
       "title": "Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md",
       "file": "tickets/35-align-workflow-skills.md",
       "status": "blocked",
-      "blockedBy": ["#29", "#31", "#32", "#33", "#34"],
+      "blockedBy": [
+        "#29",
+        "#31",
+        "#32",
+        "#33",
+        "#34"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Reintroducing invoke_subagent or wave-execute into implement/SKILL.md", "README/CONTEXT/skill-directory (owned by #37)"],
-      "doNotInvent": ["Do NOT reference nonexistent CLI flags or skills", "Do NOT exceed 180-char skill description ceiling"],
+      "outOfScope": [
+        "Reintroducing invoke_subagent or wave-execute into implement/SKILL.md",
+        "README/CONTEXT/skill-directory (owned by #37)"
+      ],
+      "doNotInvent": [
+        "Do NOT reference nonexistent CLI flags or skills",
+        "Do NOT exceed 180-char skill description ceiling"
+      ],
       "touchpoints": [
         "MODIFY .agents/skills/discover/SKILL.md",
         "MODIFY .agents/skills/to-spec/SKILL.md",
@@ -290,14 +626,47 @@
         "MODIFY .agents/skills/database-migration/SKILL.md"
       ],
       "steps": [
-        { "text": "Step 1: Update discover/SKILL.md and to-spec/SKILL.md to reference docs/ canonical artifacts and CODEMAP.md", "done": false },
-        { "text": "Step 2: Update implement/SKILL.md with --check-stale, optional initCommand readiness, and --check-scope", "done": false },
-        { "text": "Step 3: Update code-review/SKILL.md, review-rubric.md, and database-migration/SKILL.md for v7 sensors", "done": false },
-        { "text": "Step 4: Run npm test (P1-6, P1-7, P1-8), audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Update discover/SKILL.md and to-spec/SKILL.md to reference docs/ canonical artifacts and CODEMAP.md",
+          "done": false
+        },
+        {
+          "text": "Step 2: Update implement/SKILL.md with --check-stale, optional initCommand readiness, and --check-scope",
+          "done": false
+        },
+        {
+          "text": "Step 3: Update code-review/SKILL.md, review-rubric.md, and database-migration/SKILL.md for v7 sensors",
+          "done": false
+        },
+        {
+          "text": "Step 4: Run npm test (P1-6, P1-7, P1-8), audit-diff.mjs, and /code-review",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN discover, to-spec, implement, code-review, review-rubric.md, and database-migration are scanned, THE files SHALL reference CODEMAP.md / --check-stale, docs/ canonical artifacts, --check-scope, and sqlGuard consistently with zero broken relative links.", "decRefs": ["DEC-001", "DEC-002", "DEC-005", "DEC-007"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN tests/aac.test.mjs runs P1-6, P1-7, and P1-8, THE checks SHALL pass with implement/SKILL.md free of invoke_subagent/wave-execute and all descriptions within budget.", "decRefs": ["DEC-004"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN discover, to-spec, implement, code-review, review-rubric.md, and database-migration are scanned, THE files SHALL reference CODEMAP.md / --check-stale, docs/ canonical artifacts, --check-scope, and sqlGuard consistently with zero broken relative links.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-002",
+            "DEC-005",
+            "DEC-007"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN tests/aac.test.mjs runs P1-6, P1-7, and P1-8, THE checks SHALL pass with implement/SKILL.md free of invoke_subagent/wave-execute and all descriptions within budget.",
+          "decRefs": [
+            "DEC-004"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,
@@ -308,25 +677,74 @@
       "wave": "Wave 3",
       "title": "Add aac doctor Health & Doc-Gardening CLI Command",
       "file": "tickets/36-aac-doctor-cli.md",
-      "status": "blocked",
-      "blockedBy": ["#29", "#30"],
+      "status": "ready",
+      "blockedBy": [
+        "#29",
+        "#30"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Modifying init/upgrade/uninstall merge semantics", "Implicit execution of initCommand"],
-      "doNotInvent": ["Do NOT pass shell: true in runDoctor", "Do NOT mutate user files during doctor"],
+      "outOfScope": [
+        "Modifying init/upgrade/uninstall merge semantics",
+        "Implicit execution of initCommand"
+      ],
+      "doNotInvent": [
+        "Do NOT pass shell: true in runDoctor",
+        "Do NOT mutate user files during doctor"
+      ],
       "touchpoints": [
         "MODIFY bin/cli.mjs",
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Add doctor command flag parsing (--strict, --json, --run-init), runDoctor(), and help text in bin/cli.mjs", "done": false },
-        { "text": "Step 2: Implement read-only symlink-safe checks for manifest, CONTEXT.md, CODEMAP.md drift, harness.json, markdown links, and initCommand status", "done": false },
-        { "text": "Step 3: Add v7 aac doctor tests in tests/aac.test.mjs proving clean/warn/strict/JSON, symlink rejection, and no implicit initCommand run", "done": false },
-        { "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Add doctor command flag parsing (--strict, --json, --run-init), runDoctor(), and help text in bin/cli.mjs",
+          "done": false
+        },
+        {
+          "text": "Step 2: Implement read-only symlink-safe checks for manifest, CONTEXT.md, CODEMAP.md drift, harness.json, markdown links, and initCommand status",
+          "done": false
+        },
+        {
+          "text": "Step 3: Add v7 aac doctor tests in tests/aac.test.mjs proving clean/warn/strict/JSON, symlink rejection, and no implicit initCommand run",
+          "done": false
+        },
+        {
+          "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN bin/cli.mjs doctor --json runs on healthy vs stale/broken fixture repos, THE command SHALL emit valid JSON reporting manifest, CONTEXT.md, CODEMAP.md, harness.json, markdown links, and initCommand status with concrete remediation hints.", "decRefs": ["DEC-008"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN a repo has warnings only, THE doctor command SHALL exit 0 by default and exit 1 with --strict.", "decRefs": ["DEC-002", "DEC-008"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "IF harness.json defines an initCommand that writes a sentinel file, THE doctor command SHALL NOT create the sentinel without --run-init, and SHALL execute safely via argv array (shell: false) when --run-init is explicitly passed.", "decRefs": ["DEC-008"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN bin/cli.mjs doctor --json runs on healthy vs stale/broken fixture repos, THE command SHALL emit valid JSON reporting manifest, CONTEXT.md, CODEMAP.md, harness.json, markdown links, and initCommand status with concrete remediation hints.",
+          "decRefs": [
+            "DEC-008"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN a repo has warnings only, THE doctor command SHALL exit 0 by default and exit 1 with --strict.",
+          "decRefs": [
+            "DEC-002",
+            "DEC-008"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "IF harness.json defines an initCommand that writes a sentinel file, THE doctor command SHALL NOT create the sentinel without --run-init, and SHALL execute safely via argv array (shell: false) when --run-init is explicitly passed.",
+          "decRefs": [
+            "DEC-008"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,
@@ -338,10 +756,23 @@
       "title": "Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills)",
       "file": "tickets/37-evals-and-docs-parity.md",
       "status": "blocked",
-      "blockedBy": ["#31", "#32", "#33", "#34", "#35", "#36"],
+      "blockedBy": [
+        "#31",
+        "#32",
+        "#33",
+        "#34",
+        "#35",
+        "#36"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Version bump to 7.0.0 (owned by #38)", "External LLM API calls or runtime deps"],
-      "doNotInvent": ["Do NOT bump package.json version before #38", "Do NOT add hype or unverified metrics to README.md"],
+      "outOfScope": [
+        "Version bump to 7.0.0 (owned by #38)",
+        "External LLM API calls or runtime deps"
+      ],
+      "doNotInvent": [
+        "Do NOT bump package.json version before #38",
+        "Do NOT add hype or unverified metrics to README.md"
+      ],
       "touchpoints": [
         "CREATE tests/evals/run-evals.mjs",
         "MODIFY package.json",
@@ -351,15 +782,55 @@
         "MODIFY tests/aac.test.mjs"
       ],
       "steps": [
-        { "text": "Step 1: Create tests/evals/run-evals.mjs with 5 hermetic zero-network scenarios", "done": false },
-        { "text": "Step 2: Wire scripts.eval:smoke in package.json and verify tests/evals/ excluded from tarball", "done": false },
-        { "text": "Step 3: Update CONTEXT.md, README.md, and docs/agents/skill-directory.md (22 skills)", "done": false },
-        { "text": "Step 4: Dogfood scan-repo.mjs --write-codemap, run npm test && npm run eval:smoke && npm run pack:check, audit-diff.mjs, and /code-review", "done": false }
+        {
+          "text": "Step 1: Create tests/evals/run-evals.mjs with 5 hermetic zero-network scenarios",
+          "done": false
+        },
+        {
+          "text": "Step 2: Wire scripts.eval:smoke in package.json and verify tests/evals/ excluded from tarball",
+          "done": false
+        },
+        {
+          "text": "Step 3: Update CONTEXT.md, README.md, and docs/agents/skill-directory.md (22 skills)",
+          "done": false
+        },
+        {
+          "text": "Step 4: Dogfood scan-repo.mjs --write-codemap, run npm test && npm run eval:smoke && npm run pack:check, audit-diff.mjs, and /code-review",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN npm run eval:smoke runs, THE suite SHALL pass all 5 zero-network scenarios in < 20 s and clean up all temp directories.", "decRefs": ["DEC-009"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN npm run pack:check runs, THE tarball SHALL include .agents/skills/project-init/* and .agents/harness-presets/* while excluding tests/evals/.", "decRefs": ["DEC-009"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-03", "ears": "WHEN npm test runs, THE suite SHALL confirm 22 skills, valid relative links across README.md/CONTEXT.md/skill-directory.md, and AGENTS.md < 2,500 B.", "decRefs": ["DEC-003", "DEC-004"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN npm run eval:smoke runs, THE suite SHALL pass all 5 zero-network scenarios in < 20 s and clean up all temp directories.",
+          "decRefs": [
+            "DEC-009"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN npm run pack:check runs, THE tarball SHALL include .agents/skills/project-init/* and .agents/harness-presets/* while excluding tests/evals/.",
+          "decRefs": [
+            "DEC-009"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "WHEN npm test runs, THE suite SHALL confirm 22 skills, valid relative links across README.md/CONTEXT.md/skill-directory.md, and AGENTS.md < 2,500 B.",
+          "decRefs": [
+            "DEC-003",
+            "DEC-004"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,
@@ -371,10 +842,17 @@
       "title": "Atomic Lockstep Bump 6.8.0 -> 7.0.0, CHANGELOG Migration Guide & Tier 2 Audit",
       "file": "tickets/38-version-7-0-0-and-audit.md",
       "status": "blocked",
-      "blockedBy": ["#37"],
+      "blockedBy": [
+        "#37"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Unrequested git commit/tag/push/publish", "Editing archived sprint files or historical changelog entries"],
-      "doNotInvent": ["Do NOT commit, tag, push, or publish without explicit authorization"],
+      "outOfScope": [
+        "Unrequested git commit/tag/push/publish",
+        "Editing archived sprint files or historical changelog entries"
+      ],
+      "doNotInvent": [
+        "Do NOT commit, tag, push, or publish without explicit authorization"
+      ],
       "touchpoints": [
         "MODIFY package.json",
         "MODIFY bin/cli.mjs",
@@ -386,14 +864,45 @@
         "MODIFY SECURITY.md"
       ],
       "steps": [
-        { "text": "Step 1: Search 6.8.0 references via rg -n and bump all active anchors atomically to 7.0.0", "done": false },
-        { "text": "Step 2: Add [7.0.0] release & v1->v2 migration guide section to CHANGELOG.md", "done": false },
-        { "text": "Step 3: Run npm test && npm run eval:smoke && npm run pack:check, aac doctor --strict, and audit-diff.mjs", "done": false },
-        { "text": "Step 4: Perform Tier 2 /code-review, update STATE.json/PROGRESS.md/HANDOFF.md, and sync board to DONE", "done": false }
+        {
+          "text": "Step 1: Search 6.8.0 references via rg -n and bump all active anchors atomically to 7.0.0",
+          "done": false
+        },
+        {
+          "text": "Step 2: Add [7.0.0] release & v1->v2 migration guide section to CHANGELOG.md",
+          "done": false
+        },
+        {
+          "text": "Step 3: Run npm test && npm run eval:smoke && npm run pack:check, aac doctor --strict, and audit-diff.mjs",
+          "done": false
+        },
+        {
+          "text": "Step 4: Perform Tier 2 /code-review, update STATE.json/PROGRESS.md/HANDOFF.md, and sync board to DONE",
+          "done": false
+        }
       ],
       "acceptance": [
-        { "id": "AC-01", "ears": "WHEN all lockstep release files are inspected and npm test && npm run eval:smoke && npm run pack:check runs, THE suite SHALL exit 0 with every active version reference at 7.0.0.", "decRefs": ["DEC-010"], "passes": false, "evidence": "", "locked": true },
-        { "id": "AC-02", "ears": "WHEN node bin/cli.mjs doctor --target . --strict and audit-diff.mjs run, THE checks SHALL exit 0 with zero secret, stub, or test-tamper violations and CHANGELOG.md documenting v1->v2 migration notes.", "decRefs": ["DEC-003", "DEC-010"], "passes": false, "evidence": "", "locked": true }
+        {
+          "id": "AC-01",
+          "ears": "WHEN all lockstep release files are inspected and npm test && npm run eval:smoke && npm run pack:check runs, THE suite SHALL exit 0 with every active version reference at 7.0.0.",
+          "decRefs": [
+            "DEC-010"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN node bin/cli.mjs doctor --target . --strict and audit-diff.mjs run, THE checks SHALL exit 0 with zero secret, stub, or test-tamper violations and CHANGELOG.md documenting v1->v2 migration notes.",
+          "decRefs": [
+            "DEC-003",
+            "DEC-010"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
       ],
       "downstreamContracts": [],
       "reviewVerdict": null,

@@ -18,14 +18,14 @@
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `Wave 1` | [`#29`](tickets/29-codemap-and-stale-drift.md) | Zero-LLM CODEMAP.md Generator & Missing/Stale Index Drift Detection | `ready` | `None` | Tier 1 |
-| `Wave 1` | [`#30`](tickets/30-harness-v2-and-presets.md) | harness.json v2 Backward-Compatible Schema & 6 Enterprise Stack Presets | `ready` | `None` | Tier 2 |
-| `Wave 1` | [`#31`](tickets/31-slim-agents-map.md) | Slim AGENTS.md to Pure Enterprise Router Map (< 2,500 B) | `ready` | `None` | Tier 1 |
-| `Wave 2` | [`#32`](tickets/32-project-init-skill.md) | Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates | `blocked` | `#29, #31` | Tier 1 |
-| `Wave 2` | [`#33`](tickets/33-warn-strict-sensors.md) | Warn-First / Strict Enterprise Sensors & Remediation Hints | `blocked` | `#29, #30` | Tier 2 |
-| `Wave 2` | [`#34`](tickets/34-ticketing-v2-and-scope.md) | Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand) | `blocked` | `#30` | Tier 1 |
+| `Wave 1` | [`#29`](tickets/29-codemap-and-stale-drift.md) | Zero-LLM CODEMAP.md Generator & Missing/Stale Index Drift Detection | `done` | `None` | Tier 1 |
+| `Wave 1` | [`#30`](tickets/30-harness-v2-and-presets.md) | harness.json v2 Backward-Compatible Schema & 6 Enterprise Stack Presets | `done` | `None` | Tier 2 |
+| `Wave 1` | [`#31`](tickets/31-slim-agents-map.md) | Slim AGENTS.md to Pure Enterprise Router Map (< 2,500 B) | `done` | `None` | Tier 1 |
+| `Wave 2` | [`#32`](tickets/32-project-init-skill.md) | Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates | `ready` | `#29, #31` | Tier 1 |
+| `Wave 2` | [`#33`](tickets/33-warn-strict-sensors.md) | Warn-First / Strict Enterprise Sensors & Remediation Hints | `ready` | `#29, #30` | Tier 2 |
+| `Wave 2` | [`#34`](tickets/34-ticketing-v2-and-scope.md) | Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand) | `ready` | `#30` | Tier 1 |
 | `Wave 3` | [`#35`](tickets/35-align-workflow-skills.md) | Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md | `blocked` | `#29, #31, #32, #33, #34` | Tier 1 |
-| `Wave 3` | [`#36`](tickets/36-aac-doctor-cli.md) | Add aac doctor Health & Doc-Gardening CLI Command | `blocked` | `#29, #30` | Tier 2 |
+| `Wave 3` | [`#36`](tickets/36-aac-doctor-cli.md) | Add aac doctor Health & Doc-Gardening CLI Command | `ready` | `#29, #30` | Tier 2 |
 | `Wave 4` | [`#37`](tickets/37-evals-and-docs-parity.md) | Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills) | `blocked` | `#31, #32, #33, #34, #35, #36` | Tier 1 |
 | `Wave 5` | [`#38`](tickets/38-version-7-0-0-and-audit.md) | Atomic Lockstep Bump 6.8.0 -> 7.0.0, CHANGELOG Migration Guide & Tier 2 Audit | `blocked` | `#37` | Tier 2 |
 

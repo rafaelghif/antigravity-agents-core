@@ -57,7 +57,7 @@ function atomicWrite(filePath, content) {
   }
 }
 
-const MANAGED_PREFIXES = ['.agents/rules/', '.agents/skills/', '.agents/agents/', '.agents/sidecars/'];
+const MANAGED_PREFIXES = ['.agents/rules/', '.agents/skills/', '.agents/agents/', '.agents/sidecars/', '.agents/harness-presets/'];
 const MANAGED_FILES = new Set([
   'AGENTS.md', '.agents/mcp_config.example.json', '.agents/mcp.env.example',
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
@@ -183,7 +183,7 @@ function runInstallOrUpgrade() {
   const nextManifest = { version: VERSION, files: { ...prevManifest.files } };
 
   const managedRelPaths = [...MANAGED_FILES].filter((rel) => fs.existsSync(path.join(packageRoot, rel)));
-  for (const sub of ['rules', 'skills', 'agents', 'sidecars']) {
+  for (const sub of ['rules', 'skills', 'agents', 'sidecars', 'harness-presets']) {
     const subDir = path.join(packageRoot, '.agents', sub);
     for (const rel of listFilesRecursive(subDir)) {
       managedRelPaths.push(`.agents/${sub}/${rel}`);

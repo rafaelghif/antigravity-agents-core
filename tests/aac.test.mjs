@@ -1840,7 +1840,7 @@ test('polyglot-token-harness: harness-config, polyglot rules, post-command, post
       fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
       for (const bad of [
         '{ bad json',
-        JSON.stringify({ version: 2 }),
+        JSON.stringify({ version: 3 }),
         JSON.stringify({ version: 1, extra: true }),
         '{"version":1,"syntax":{"__proto__":["echo"]}}',
         JSON.stringify({ version: 1, exemptFiles: ['../escape.js'] }),
@@ -2833,4 +2833,229 @@ test('ui-ux-design-system (#24-#27): modular skill, rule globs, AGENTS pointer, 
     assert.match(text, /ui-ux-design/, `${doc} must document ui-ux-design`);
   }
   assert.match(read('CONTEXT.md'), /Design Brief/);
+});
+
+test('v7 codemap/drift (#29): --write-codemap, --check-stale, truncation, symlink safety, and fast SessionStart drift probe', () => {
+  const scanScript = path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs');
+  const sessionStartPath = path.join(repoRoot, '.agents/session-start.cjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-v7-codemap-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0', scripts: { test: 'node --test' } }));
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'db'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'legacy'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src/server.js'), [
+      'export async function startServer() { return process.env.API_BASE_URL; }',
+      'app.get("/v1/orders", () => {});',
+      'export const helperValue = 1;',
+    ].join('\n'));
+    fs.writeFileSync(path.join(tmp, 'db/init.sql'), 'CREATE TABLE orders (id INT PRIMARY KEY);\n');
+    fs.writeFileSync(path.join(tmp, 'legacy/old.js'), 'export const oldThing = true;\n');
+
+    // Missing CODEMAP.md -> exit 2 with remediation hint
+    const missing = spawnSync(process.execPath, [scanScript, '--root', tmp, '--check-stale'], { encoding: 'utf8' });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /--write-codemap/);
+
+    // Invalid root -> exit 1
+    const badRoot = spawnSync(process.execPath, [scanScript, '--root', path.join(tmp, 'nope'), '--check-stale'], { encoding: 'utf8' });
+    assert.equal(badRoot.status, 1);
+
+    // Generate CODEMAP.md atomically
+    const wrote = spawnSync(process.execPath, [scanScript, '--root', tmp, '--write-codemap'], { encoding: 'utf8' });
+    assert.equal(wrote.status, 0, wrote.stderr);
+    const codemapPath = path.join(tmp, '.agents/memory/CODEMAP.md');
+    const codemap = fs.readFileSync(codemapPath, 'utf8');
+    assert.match(codemap, /indexedAtCommit=/);
+    assert.match(codemap, /manifestHash=[a-f0-9]{16}/);
+    assert.match(codemap, /schemaHash=[a-f0-9]{16}/);
+    assert.match(codemap, /fileCount=/);
+    assert.match(codemap, /startServer/);
+    assert.match(codemap, /\/v1\/orders/);
+    assert.match(codemap, /orders/);
+    assert.match(codemap, /API_BASE_URL/);
+    assert.match(codemap, /legacy/);
+    assert.ok(Buffer.byteLength(codemap, 'utf8') <= 18000);
+
+    // Fresh immediately after generation -> exit 0
+    const fresh = spawnSync(process.execPath, [scanScript, '--root', tmp, '--check-stale'], { encoding: 'utf8' });
+    assert.equal(fresh.status, 0, fresh.stderr);
+
+    // SessionStart detects missing CONTEXT.md quickly (< 50 ms probe)
+    const probeMissing = spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const { performance } = require('node:perf_hooks');
+      const { buildSessionStart } = require(${JSON.stringify(sessionStartPath)});
+      const t0 = performance.now();
+      const out = buildSessionStart({ workspacePaths: [${JSON.stringify(tmp)}] });
+      const elapsed = performance.now() - t0;
+      const msg = JSON.stringify(out);
+      assert.match(msg, /Missing CONTEXT\\.md/);
+      assert.ok(elapsed < 50, 'SessionStart probe took ' + elapsed.toFixed(1) + 'ms');
+    `], { encoding: 'utf8' });
+    assert.equal(probeMissing.status, 0, probeMissing.stderr);
+
+    // Unindexed CONTEXT.md placeholder detected
+    fs.writeFileSync(path.join(tmp, 'CONTEXT.md'), '> _[To be indexed by /index-project]_\n');
+    const probeUnindexed = spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const { buildSessionStart } = require(${JSON.stringify(sessionStartPath)});
+      const out = buildSessionStart({ workspacePaths: [${JSON.stringify(tmp)}] });
+      assert.match(JSON.stringify(out), /Unindexed CONTEXT\\.md/);
+    `], { encoding: 'utf8' });
+    assert.equal(probeUnindexed.status, 0, probeUnindexed.stderr);
+
+    // Modify manifest -> stale detected by both --check-stale (exit 2) and SessionStart (< 50 ms)
+    fs.writeFileSync(path.join(tmp, 'CONTEXT.md'), '# Project Context\n\nIndexed.\n');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'demo', version: '1.1.0', scripts: { test: 'node --test' } }));
+    const stale = spawnSync(process.execPath, [scanScript, '--root', tmp, '--check-stale'], { encoding: 'utf8' });
+    assert.equal(stale.status, 2);
+    assert.match(stale.stderr, /--write-codemap/);
+
+    const probeStale = spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const { performance } = require('node:perf_hooks');
+      const { buildSessionStart } = require(${JSON.stringify(sessionStartPath)});
+      const t0 = performance.now();
+      const out = buildSessionStart({ workspacePaths: [${JSON.stringify(tmp)}] });
+      const elapsed = performance.now() - t0;
+      assert.match(JSON.stringify(out), /Stale CODEMAP\\.md/);
+      assert.ok(elapsed < 50, 'SessionStart stale probe took ' + elapsed.toFixed(1) + 'ms');
+    `], { encoding: 'utf8' });
+    assert.equal(probeStale.status, 0, probeStale.stderr);
+
+    // Regenerate after manifest edit -> fresh again; then modify SQL schema -> stale exit 2
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root', tmp, '--write-codemap'], { encoding: 'utf8' }).status, 0);
+    fs.writeFileSync(path.join(tmp, 'db/init.sql'), 'CREATE TABLE orders (id INT PRIMARY KEY, status TEXT);\n');
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root', tmp, '--check-stale'], { encoding: 'utf8' }).status, 2);
+
+    // Bounded truncation honors codemap.maxBytes
+    fs.mkdirSync(path.join(tmp, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.agents/harness.json'), JSON.stringify({ version: 2, codemap: { maxBytes: 4096 } }));
+    for (let i = 0; i < 40; i++) {
+      fs.writeFileSync(path.join(tmp, `src/mod${i}.js`), Array.from({ length: 10 }, (_, j) => `export function fn_${i}_${j}_long_symbol_name() { return process.env.ENV_KEY_${i}_${j}; }`).join('\n'));
+    }
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root', tmp, '--write-codemap'], { encoding: 'utf8' }).status, 0);
+    const truncated = fs.readFileSync(codemapPath, 'utf8');
+    assert.ok(Buffer.byteLength(truncated, 'utf8') <= 4096);
+    assert.match(truncated, /<!-- truncated -->/);
+
+    // Symlink escape on CODEMAP.md is rejected with exit 1
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-outside-'));
+    try {
+      const outsideFile = path.join(outside, 'escape.md');
+      fs.writeFileSync(outsideFile, 'nope');
+      fs.rmSync(codemapPath, { force: true });
+      try {
+        fs.symlinkSync(outsideFile, codemapPath);
+        const symRes = spawnSync(process.execPath, [scanScript, '--root', tmp, '--write-codemap'], { encoding: 'utf8' });
+        assert.equal(symRes.status, 1);
+        assert.match(symRes.stderr, /symlink/i);
+        assert.equal(fs.readFileSync(outsideFile, 'utf8'), 'nope');
+      } catch (err) {
+        if (err?.code !== 'EPERM' && err?.code !== 'EACCES') throw err;
+      }
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('v7 harness v2 & presets (#30): backward-compatible v1/v2 schema, 6 stack presets, security checks, and CLI lifecycle', () => {
+  const hcPath = path.join(repoRoot, '.agents/harness-config.cjs');
+  const presetsDir = path.join(repoRoot, '.agents/harness-presets');
+  const expectedPresets = ['flutter.json', 'go.json', 'jvm.json', 'node-ts.json', 'python-fastapi.json', 'rust.json'];
+  assert.deepEqual(fs.readdirSync(presetsDir).sort(), expectedPresets);
+
+  const check = spawnSync(process.execPath, ['-e', `
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const hc = require(${JSON.stringify(hcPath)});
+    const presetsDir = ${JSON.stringify(presetsDir)};
+
+    // v1 backward compatibility populates normalized v2 defaults
+    const v1 = hc.validateHarnessConfig({ version: 1, exemptFiles: ['tests/aac.test.mjs'] });
+    assert.equal(v1.version, 1);
+    assert.deepEqual(v1.enforcement, { staleIndex: 'warn', scopeDrift: 'warn', sqlGuard: 'warn', prodConsole: 'warn', localhostUrl: 'warn' });
+    assert.deepEqual(v1.codemap, { maxBytes: 18000, legacyPaths: [], excludeGlobs: [] });
+    assert.deepEqual(v1.sqlGuard, { allowDestructive: false });
+    assert.deepEqual(v1.ticketScope, { maxTouchpoints: 8 });
+    assert.equal(v1.initCommand, null);
+
+    // v2 valid config & all 6 presets + example pass validation
+    const v2 = hc.validateHarnessConfig({
+      version: 2,
+      enforcement: { sqlGuard: 'strict', prodConsole: 'off' },
+      codemap: { maxBytes: 12000, legacyPaths: ['legacy/'], excludeGlobs: ['**/*.gen.ts'] },
+      sqlGuard: { allowDestructive: true },
+      ticketScope: { maxTouchpoints: 10 },
+      initCommand: { command: ['npm', 'run', 'check:env'], timeoutMs: 10000 },
+    });
+    assert.equal(v2.version, 2);
+    assert.equal(v2.enforcement.sqlGuard, 'strict');
+    assert.equal(v2.enforcement.prodConsole, 'off');
+    assert.equal(v2.enforcement.staleIndex, 'warn');
+    assert.equal(v2.codemap.maxBytes, 12000);
+    assert.equal(v2.sqlGuard.allowDestructive, true);
+    assert.equal(v2.ticketScope.maxTouchpoints, 10);
+    assert.deepEqual(v2.initCommand, { command: ['npm', 'run', 'check:env'], timeoutMs: 10000 });
+
+    const example = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(repoRoot, '.agents/harness.example.json'))}, 'utf8'));
+    assert.equal(hc.validateHarnessConfig(example).version, 2);
+
+    for (const file of fs.readdirSync(presetsDir)) {
+      const parsed = JSON.parse(fs.readFileSync(path.join(presetsDir, file), 'utf8'));
+      const validated = hc.validateHarnessConfig(parsed);
+      assert.equal(validated.version, 2, file + ' must be version 2');
+    }
+
+    // Fail-closed security & bounds checks
+    for (const bad of [
+      { version: 3 },
+      { version: 2, enforcement: { sqlGuard: 'block' } },
+      { version: 2, enforcement: { unknownSensor: 'warn' } },
+      JSON.parse('{"version":2,"enforcement":{"__proto__":"strict"}}'),
+      { version: 2, codemap: { maxBytes: 1024 } },
+      { version: 2, codemap: { maxBytes: 100000 } },
+      { version: 2, codemap: { legacyPaths: ['../escape'] } },
+      { version: 2, sqlGuard: { allowDestructive: 'yes' } },
+      { version: 2, ticketScope: { maxTouchpoints: 0 } },
+      { version: 2, ticketScope: { maxTouchpoints: 33 } },
+      { version: 2, initCommand: 'npm run init' },
+      { version: 2, initCommand: { command: [] } },
+      { version: 2, initCommand: { command: ['echo'], timeoutMs: 500 } },
+      { version: 2, initCommand: { command: ['echo'], extra: true } },
+    ]) {
+      assert.throws(() => hc.validateHarnessConfig(bad), /Invalid harness\\.json/);
+    }
+  `], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+
+  // CLI init/upgrade/uninstall manages .agents/harness-presets/
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-v7-presets-cli-'));
+  try {
+    const cli = path.join(repoRoot, 'bin/cli.mjs');
+    assert.equal(spawnSync(process.execPath, [cli, 'init', '--target', target], { encoding: 'utf8' }).status, 0);
+    for (const preset of expectedPresets) {
+      assert.equal(fs.existsSync(path.join(target, '.agents/harness-presets', preset)), true, `init must install ${preset}`);
+    }
+    assert.equal(spawnSync(process.execPath, [cli, 'uninstall', '--target', target], { encoding: 'utf8' }).status, 0);
+    for (const preset of expectedPresets) {
+      assert.equal(fs.existsSync(path.join(target, '.agents/harness-presets', preset)), false, `uninstall must remove ${preset}`);
+    }
+  } finally {
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('v7 agents map (#31): AGENTS.md stays strictly < 2,500 B pure router map', () => {
+  const agents = fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8');
+  const bytes = Buffer.byteLength(agents, 'utf8');
+  assert.ok(bytes < 2500, `AGENTS.md (${bytes} bytes) must stay strictly < 2,500 UTF-8 bytes`);
+  for (const term of ['Greenfield', 'Brownfield', 'Bugfix', '/project-init', 'CODEMAP.md', 'docs/', '.agents/memory/']) {
+    assert.ok(agents.includes(term), `AGENTS.md missing router anchor: ${term}`);
+  }
 });

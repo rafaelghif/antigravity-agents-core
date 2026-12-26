@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -5,6 +6,7 @@ const MAX_STDIN_BYTES = 262144;
 const MAX_STATE_BYTES = 65536;
 const MAX_BOARD_BYTES = 131072;
 const HEADER_PROBE_BYTES = 4096;
+const MAX_MANIFEST_BYTES = 1048576;
 const STATUS_RANK = { 'in-review': 0, 'in-progress': 1, ready: 2, blocked: 3 };
 
 function readHeader(filePath) {
@@ -86,6 +88,92 @@ function reciteState(root) {
   return '';
 }
 
+function computeManifestHash(root, relPaths) {
+  const hash = crypto.createHash('sha256');
+  const sorted = [...new Set(relPaths)].sort();
+  let realRoot;
+  try {
+    realRoot = fs.realpathSync.native(root);
+  } catch {
+    return null;
+  }
+  for (const rel of sorted) {
+    if (typeof rel !== 'string' || !rel || rel.includes('\0')) return null;
+    const normalized = rel.replace(/\\/g, '/');
+    if (path.isAbsolute(normalized) || normalized.split('/').some((seg) => seg === '..' || seg === '.')) return null;
+    const abs = path.resolve(root, normalized);
+    try {
+      const st = fs.lstatSync(abs);
+      if (!st.isFile() || st.size > MAX_MANIFEST_BYTES) {
+        hash.update(`${normalized}:MISSING\0`);
+        continue;
+      }
+      const realParent = fs.realpathSync.native(path.dirname(abs));
+      const relCheck = path.relative(realRoot, realParent);
+      if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) return null;
+      hash.update(`${normalized}:`);
+      hash.update(fs.readFileSync(abs));
+      hash.update('\0');
+    } catch {
+      hash.update(`${normalized}:MISSING\0`);
+    }
+  }
+  return hash.digest('hex').slice(0, 16);
+}
+
+const ROOT_MANIFESTS = [
+  'package.json', 'pubspec.yaml', 'go.mod', 'go.work', 'Cargo.toml',
+  'pyproject.toml', 'requirements.txt', 'Gemfile', 'composer.json',
+  'pom.xml', 'build.gradle', 'build.gradle.kts', 'Package.swift', 'mix.exs',
+];
+
+function hasProjectManifest(root) {
+  if (ROOT_MANIFESTS.some((name) => fs.existsSync(path.join(root, name)))) return true;
+  try {
+    return fs.readdirSync(root).some((name) => /\.(?:csproj|sln)$/i.test(name));
+  } catch {
+    return false;
+  }
+}
+
+function checkIndexDrift(root) {
+  const hints = [];
+  const contextPath = path.join(root, 'CONTEXT.md');
+  if (!fs.existsSync(contextPath)) {
+    if (hasProjectManifest(root)) {
+      hints.push('Missing CONTEXT.md: run /index-project before code changes.');
+    }
+  } else if (/_\[(?:To be indexed|exact )/i.test(readHeader(contextPath))) {
+    hints.push('Unindexed CONTEXT.md: run /index-project before code changes.');
+  }
+
+  const codemapPath = path.join(root, '.agents', 'memory', 'CODEMAP.md');
+  if (fs.existsSync(codemapPath)) {
+    const header = readHeader(codemapPath);
+    const metaMatch = /<!--\s*aac-codemap:([^>]*)-->/.exec(header);
+    const manifestsMatch = /<!--\s*aac-manifests:([^>]*)-->/.exec(header);
+    if (!metaMatch) {
+      hints.push('Stale CODEMAP.md: run node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap.');
+    } else {
+      const recordedHash = /\bmanifestHash=([a-f0-9]{16})\b/.exec(metaMatch[1])?.[1] || '';
+      if (recordedHash && manifestsMatch) {
+        try {
+          const list = JSON.parse(manifestsMatch[1].trim());
+          if (Array.isArray(list) && list.length <= 128) {
+            const currentHash = computeManifestHash(root, list);
+            if (currentHash && currentHash !== recordedHash) {
+              hints.push('Stale CODEMAP.md: run node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap.');
+            }
+          }
+        } catch {
+          hints.push('Stale CODEMAP.md: run node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap.');
+        }
+      }
+    }
+  }
+  return hints;
+}
+
 function buildSessionStart(event) {
   const safeEvent = event && typeof event === 'object' ? event : {};
   const steps = [];
@@ -123,9 +211,7 @@ function buildSessionStart(event) {
 
       if (stateLine) hints.push(stateLine);
       if (pointers.length) hints.push(`Resume only matching work: ${pointers.join(', ')}.`);
-      if (/_\[(?:To be indexed|exact )/i.test(readHeader(path.join(root, 'CONTEXT.md')))) {
-        hints.push('Unindexed CONTEXT.md: run /index-project before code changes.');
-      }
+      hints.push(...checkIndexDrift(root));
       if (!exists('.agents/memory/LESSONS.md') && exists('docs/learnings/LESSONS.md')) {
         hints.push('Legacy lessons: docs/learnings/LESSONS.md.');
       }
@@ -158,5 +244,5 @@ if (require.main === module) {
     }
   });
 } else {
-  module.exports = { buildSessionStart };
+  module.exports = { buildSessionStart, checkIndexDrift, computeManifestHash };
 }

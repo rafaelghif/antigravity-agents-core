@@ -8,11 +8,21 @@ const MAX_EXEMPT_FILES = 128;
 const MAX_SYNTAX_RULES = 32;
 const MAX_ARCH_COMMANDS = 8;
 const MAX_ARGS = 16;
-const ALLOWED_TOP_KEYS = new Set(['version', 'exemptFiles', 'syntax', 'gates', 'arch', 'stop']);
+const ALLOWED_TOP_KEYS = new Set([
+  'version', 'exemptFiles', 'syntax', 'gates', 'arch', 'stop',
+  'enforcement', 'codemap', 'sqlGuard', 'ticketScope', 'initCommand',
+]);
 const ALLOWED_STOP_KEYS = new Set(['maxRetries', 'verifyMarkdown']);
+const ALLOWED_ENFORCEMENT_KEYS = new Set(['staleIndex', 'scopeDrift', 'sqlGuard', 'prodConsole', 'localhostUrl']);
+const ALLOWED_ENFORCEMENT_MODES = new Set(['warn', 'strict', 'off']);
+const ALLOWED_CODEMAP_KEYS = new Set(['maxBytes', 'legacyPaths', 'excludeGlobs']);
+const ALLOWED_SQL_GUARD_KEYS = new Set(['allowDestructive']);
+const ALLOWED_TICKET_SCOPE_KEYS = new Set(['maxTouchpoints']);
+const ALLOWED_INIT_COMMAND_KEYS = new Set(['command', 'timeoutMs']);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const EXT_RE = /^\.[a-z0-9]{1,12}$/i;
 const SHELL_META_RE = /[;&|`$<>%\r\n]/;
+const MAX_CODEMAP_LIST = 64;
 
 function defaultHarnessConfig() {
   return {
@@ -22,6 +32,17 @@ function defaultHarnessConfig() {
     gates: null,
     arch: [],
     stop: { maxRetries: null, verifyMarkdown: false },
+    enforcement: {
+      staleIndex: 'warn',
+      scopeDrift: 'warn',
+      sqlGuard: 'warn',
+      prodConsole: 'warn',
+      localhostUrl: 'warn',
+    },
+    codemap: { maxBytes: 18000, legacyPaths: [], excludeGlobs: [] },
+    sqlGuard: { allowDestructive: false },
+    ticketScope: { maxTouchpoints: 8 },
+    initCommand: null,
   };
 }
 
@@ -71,9 +92,12 @@ function validateHarnessConfig(raw) {
   for (const key of Object.keys(raw)) {
     if (!ALLOWED_TOP_KEYS.has(key)) throw new Error(`Invalid harness.json: unknown key '${key}'.`);
   }
-  if (raw.version !== 1) throw new Error('Invalid harness.json: version must be 1.');
+  if (raw.version !== 1 && raw.version !== 2) {
+    throw new Error('Invalid harness.json: version must be 1 or 2. Set "version": 2 for new configs (v1 remains supported).');
+  }
 
   const out = defaultHarnessConfig();
+  out.version = raw.version;
 
   if (raw.exemptFiles !== undefined) {
     if (!Array.isArray(raw.exemptFiles) || raw.exemptFiles.length > MAX_EXEMPT_FILES) {
@@ -145,6 +169,119 @@ function validateHarnessConfig(raw) {
       }
       out.stop.verifyMarkdown = raw.stop.verifyMarkdown;
     }
+  }
+
+  if (raw.enforcement !== undefined) {
+    if (!isPlainObject(raw.enforcement)) {
+      throw new Error('Invalid harness.json: enforcement must be an object mapping sensor names to "warn" | "strict" | "off".');
+    }
+    assertNoForbiddenKeys(raw.enforcement, 'enforcement');
+    for (const [key, mode] of Object.entries(raw.enforcement)) {
+      if (!ALLOWED_ENFORCEMENT_KEYS.has(key)) {
+        throw new Error(`Invalid harness.json: unknown key 'enforcement.${key}'. Allowed: ${[...ALLOWED_ENFORCEMENT_KEYS].join(', ')}.`);
+      }
+      if (!ALLOWED_ENFORCEMENT_MODES.has(mode)) {
+        throw new Error(`Invalid harness.json: enforcement.${key} must be "warn", "strict", or "off".`);
+      }
+      out.enforcement[key] = mode;
+    }
+  }
+
+  if (raw.codemap !== undefined) {
+    if (!isPlainObject(raw.codemap)) {
+      throw new Error('Invalid harness.json: codemap must be an object ({ maxBytes, legacyPaths, excludeGlobs }).');
+    }
+    assertNoForbiddenKeys(raw.codemap, 'codemap');
+    for (const key of Object.keys(raw.codemap)) {
+      if (!ALLOWED_CODEMAP_KEYS.has(key)) {
+        throw new Error(`Invalid harness.json: unknown key 'codemap.${key}'. Allowed: ${[...ALLOWED_CODEMAP_KEYS].join(', ')}.`);
+      }
+    }
+    if (raw.codemap.maxBytes !== undefined) {
+      if (!Number.isInteger(raw.codemap.maxBytes) || raw.codemap.maxBytes < 4096 || raw.codemap.maxBytes > 65536) {
+        throw new Error('Invalid harness.json: codemap.maxBytes must be an integer between 4096 and 65536.');
+      }
+      out.codemap.maxBytes = raw.codemap.maxBytes;
+    }
+    if (raw.codemap.legacyPaths !== undefined) {
+      if (!Array.isArray(raw.codemap.legacyPaths) || raw.codemap.legacyPaths.length > MAX_CODEMAP_LIST) {
+        throw new Error(`Invalid harness.json: codemap.legacyPaths must be an array of at most ${MAX_CODEMAP_LIST} relative paths.`);
+      }
+      out.codemap.legacyPaths = raw.codemap.legacyPaths.map((entry) => {
+        if (typeof entry !== 'string') {
+          throw new Error('Invalid harness.json: codemap.legacyPaths entries must be non-empty relative paths.');
+        }
+        return normalizeRelPath(entry.trim().replace(/[\\/]+$/, ''));
+      });
+    }
+    if (raw.codemap.excludeGlobs !== undefined) {
+      if (!Array.isArray(raw.codemap.excludeGlobs) || raw.codemap.excludeGlobs.length > MAX_CODEMAP_LIST) {
+        throw new Error(`Invalid harness.json: codemap.excludeGlobs must be an array of at most ${MAX_CODEMAP_LIST} strings.`);
+      }
+      out.codemap.excludeGlobs = raw.codemap.excludeGlobs.map((item) => {
+        if (typeof item !== 'string' || !item.trim() || item.includes('\0')) {
+          throw new Error('Invalid harness.json: codemap.excludeGlobs entries must be non-empty strings.');
+        }
+        return item.trim();
+      });
+    }
+  }
+
+  if (raw.sqlGuard !== undefined) {
+    if (!isPlainObject(raw.sqlGuard)) {
+      throw new Error('Invalid harness.json: sqlGuard must be an object ({ allowDestructive }).');
+    }
+    assertNoForbiddenKeys(raw.sqlGuard, 'sqlGuard');
+    for (const key of Object.keys(raw.sqlGuard)) {
+      if (!ALLOWED_SQL_GUARD_KEYS.has(key)) {
+        throw new Error(`Invalid harness.json: unknown key 'sqlGuard.${key}'. Allowed: allowDestructive.`);
+      }
+    }
+    if (raw.sqlGuard.allowDestructive !== undefined) {
+      if (typeof raw.sqlGuard.allowDestructive !== 'boolean') {
+        throw new Error('Invalid harness.json: sqlGuard.allowDestructive must be a boolean.');
+      }
+      out.sqlGuard.allowDestructive = raw.sqlGuard.allowDestructive;
+    }
+  }
+
+  if (raw.ticketScope !== undefined) {
+    if (!isPlainObject(raw.ticketScope)) {
+      throw new Error('Invalid harness.json: ticketScope must be an object ({ maxTouchpoints }).');
+    }
+    assertNoForbiddenKeys(raw.ticketScope, 'ticketScope');
+    for (const key of Object.keys(raw.ticketScope)) {
+      if (!ALLOWED_TICKET_SCOPE_KEYS.has(key)) {
+        throw new Error(`Invalid harness.json: unknown key 'ticketScope.${key}'. Allowed: maxTouchpoints.`);
+      }
+    }
+    if (raw.ticketScope.maxTouchpoints !== undefined) {
+      if (!Number.isInteger(raw.ticketScope.maxTouchpoints) || raw.ticketScope.maxTouchpoints < 1 || raw.ticketScope.maxTouchpoints > 32) {
+        throw new Error('Invalid harness.json: ticketScope.maxTouchpoints must be an integer between 1 and 32.');
+      }
+      out.ticketScope.maxTouchpoints = raw.ticketScope.maxTouchpoints;
+    }
+  }
+
+  if (raw.initCommand !== undefined && raw.initCommand !== null) {
+    if (!isPlainObject(raw.initCommand)) {
+      throw new Error('Invalid harness.json: initCommand must be an object { command: string[], timeoutMs?: number } (never a shell string).');
+    }
+    assertNoForbiddenKeys(raw.initCommand, 'initCommand');
+    for (const key of Object.keys(raw.initCommand)) {
+      if (!ALLOWED_INIT_COMMAND_KEYS.has(key)) {
+        throw new Error(`Invalid harness.json: unknown key 'initCommand.${key}'. Allowed: command, timeoutMs.`);
+      }
+    }
+    const command = validateCommandArray(raw.initCommand.command, 'initCommand.command');
+    let timeoutMs = 15000;
+    if (raw.initCommand.timeoutMs !== undefined) {
+      if (!Number.isInteger(raw.initCommand.timeoutMs) || raw.initCommand.timeoutMs < 1000 || raw.initCommand.timeoutMs > 60000) {
+        throw new Error('Invalid harness.json: initCommand.timeoutMs must be an integer between 1000 and 60000.');
+      }
+      timeoutMs = raw.initCommand.timeoutMs;
+    }
+    out.initCommand = { command, timeoutMs };
   }
 
   return out;
