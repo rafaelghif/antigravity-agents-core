@@ -152,7 +152,7 @@ jobs:
         run: |
           CURRENT_VER="${GITHUB_REF_NAME#v}"
           (cd dist-release && sha256sum -c SHA256SUMS)
-          TGZ=$(ls dist-release/rafaelghif-aac-core-"${CURRENT_VER}".tgz)
+          TGZ="./$(ls dist-release/rafaelghif-aac-core-"${CURRENT_VER}".tgz)"
           if result=$(npm view "@rafaelghif/aac-core@$CURRENT_VER" version --registry=https://registry.npmjs.org --prefer-online --loglevel=error --no-update-notifier 2>&1); then
             [ "$result" = "$CURRENT_VER" ] || { echo "Unexpected npm version response." >&2; exit 1; }
             echo "Version $CURRENT_VER is already published to npm registry. Skipping."
@@ -195,7 +195,7 @@ jobs:
         run: |
           CURRENT_VER="${GITHUB_REF_NAME#v}"
           (cd dist-release && sha256sum -c SHA256SUMS)
-          TGZ=$(ls dist-release/rafaelghif-aac-core-"${CURRENT_VER}".tgz)
+          TGZ="./$(ls dist-release/rafaelghif-aac-core-"${CURRENT_VER}".tgz)"
           if result=$(npm view "@rafaelghif/aac-core@$CURRENT_VER" version --registry=https://npm.pkg.github.com --prefer-online --loglevel=error --no-update-notifier 2>&1); then
             [ "$result" = "$CURRENT_VER" ] || { echo "Unexpected GitHub Packages version response." >&2; exit 1; }
             echo "Version $CURRENT_VER is already published to GitHub Packages. Skipping."
