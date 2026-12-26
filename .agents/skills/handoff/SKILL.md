@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Checkpoints unfinished work or sprint completion with a scoped resume path and verified evidence.
+description: Checkpoints unfinished work or sprint completion with a scoped resume path and verified evidence. Don't use for durable rules or lessons; use self-learn or /learn.
 ---
 
 # Handoff (Compact Cross-Session & Cross-Machine Continuity)

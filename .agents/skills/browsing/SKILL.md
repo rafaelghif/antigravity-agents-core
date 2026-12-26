@@ -1,6 +1,6 @@
 ---
 name: browsing
-description: Automates live web UI verification and E2E journeys via /browser or Playwright for rendered web apps.
+description: Automates live web UI verification and E2E journeys via /browser or Playwright for rendered web apps. Don't use for API/CLI tests or docs lookups; use tdd or research.
 ---
 
 # Browsing & Web Automation

@@ -1,7 +1,7 @@
 # Ticket #21: Orchestrator, Sandbox & Single-Source Sprint Sync Alignment
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#15, #16, #17, #19, #20` | **Unblocks**: `#23`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`

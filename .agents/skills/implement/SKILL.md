@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Delivers one ticket or vertical slice with research, reuse, verification and risk-tiered review in one session.
+description: Delivers one ticket or vertical slice with research, reuse, verification and risk-tiered review in one session. Don't use for review-only or slicing; use code-review or to-tickets.
 ---
 
 # Implement (Research → Ambiguity Gate → Design → TDD → Single-Pass Review → Handover)

@@ -8,3 +8,4 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `2026-12-26` | `init` | `initialized` | `DDR + Spec + STATE.json + SPRINT.md + Tickets #15..#23 created` | Initial DDR/Spec files were flushed to 0B by server restart and rewritten verbatim | Start `#15` in a fresh session |
 | `2026-12-26` | `#15-#19` | `wave-1-done` | `npm test && npm run pack:check && audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed)` | Added `swarm` to `P1-6` `builtinSlash`; updated `v6.7.0` oversize JSON fixture `> 64 KB`; `ASM-001` noted pending live subagent check | Start `#20` (`Wave 2`, auto-unblocked to `ready`) in a fresh session |
+| `2026-12-26` | `#20` | `wave-2-done` | `npm test && npm run pack:check && audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, 18 files audited); MAX=180 TOTAL=3057` | TDD red on `P1-6` verified before edits; zero unquoted `: ` in descriptions | Start `#21` (`Wave 3`, auto-unblocked to `ready`) in a fresh session |

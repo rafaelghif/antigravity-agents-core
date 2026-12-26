@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Slices a ready spec into a compact SPRINT.md DAG and lean vertical tickets validated by validate-board.mjs.
+description: Slices a ready spec into a compact SPRINT.md DAG and lean vertical tickets validated by validate-board.mjs. Don't use for specs or code edits; use to-spec or implement.
 ---
 
 # To Tickets (Lean Anti-Hallucination Vertical Slicing)

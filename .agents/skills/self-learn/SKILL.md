@@ -1,6 +1,6 @@
 ---
 name: self-learn
-description: Retrieves and records verified, repeatable engineering lessons by scope and promotes enforceable rules to tests.
+description: Retrieves and records verified, repeatable engineering lessons by scope and promotes enforceable rules to tests. Don't use for permanent rules or WIP pauses; use /learn or handoff.
 ---
 
 # Self-Learn (Closed-Loop Procedural Memory)

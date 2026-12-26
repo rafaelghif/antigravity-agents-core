@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Drives Red-Green-Refactor at public module seams with complete production behavior and zero test tampering.
+description: Drives Red-Green-Refactor at public module seams with complete production behavior and zero test tampering. Don't use for pure docs or live UI playtesting; use browsing.
 ---
 
 # Test-Driven Development (Public Seams)

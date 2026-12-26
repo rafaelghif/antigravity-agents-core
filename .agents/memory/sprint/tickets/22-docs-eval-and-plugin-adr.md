@@ -1,7 +1,7 @@
 # Ticket #22: Docs Refresh (`CLI 1.6.4` / `App v2.43.1`), Eval Rubric & Plugin ADR
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#15, #16, #17, #18, #19, #20` | **Unblocks**: `#23`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`

@@ -1,7 +1,7 @@
 # Ticket #20: Add Skill Negative Triggers & Tune `INV-010` Cap (`180` Chars)
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#18` | **Unblocks**: `#21, #22`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -37,9 +37,9 @@
   - `diagnosing-bugs`: don't use for new features or behavior-preserving refactors (use `implement` or `safe-refactor`).
   - `tdd`: don't use for pure docs or UI playtesting (use `browsing` for live UI).
 - **Execution Checklist**:
-  - [ ] Step 1: Edit YAML `description` line in all 14 listed `SKILL.md` files (wrap in quotes if needed? No — avoid `: ` altogether and keep plain third-person text + `"Don't use for ..."` so `frontmatterValue()` matches cleanly without extra quote stripping). Verify every description is `<= 180` chars and total across all 20 skills is `< 6,000` chars.
-  - [ ] Step 2: Update `tests/aac.test.mjs` (`P1-6` line 1035): change `125` → `180` for skills (keep `125` for subagents), assert total repo skill description chars `< 6,000`, and assert all 14 overlapping skills include `/Don't use for/i`.
-  - [ ] Step 3: Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs` and inspect printed description lengths.
+  - [x] Step 1: Edit YAML `description` line in all 14 listed `SKILL.md` files (wrap in quotes if needed? No — avoid `: ` altogether and keep plain third-person text + `"Don't use for ..."` so `frontmatterValue()` matches cleanly without extra quote stripping). Verify every description is `<= 180` chars and total across all 20 skills is `< 6,000` chars.
+  - [x] Step 2: Update `tests/aac.test.mjs` (`P1-6` line 1035): change `125` → `180` for skills (keep `125` for subagents), assert total repo skill description chars `< 6,000`, and assert all 14 overlapping skills include `/Don't use for/i`.
+  - [x] Step 3: Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs` and inspect printed description lengths.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -69,11 +69,11 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do not modify `~/.agents/skills/`. Do not exceed `180` chars on any skill description.
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** all 14 overlapping repo skills are validated, **EACH** description **SHALL** contain a negative trigger clause (`Don't use for`) naming the right sibling skill without unquoted YAML colon-space (`REQ-006`, `DEC-006`).
-- [ ] `AC-02`: **WHEN** `tests/aac.test.mjs` measures all 20 repo skill descriptions, **EVERY** description **SHALL** be `<= 180` chars, total description length **SHALL** be `< 6,000` chars, and every subagent description **SHALL** remain `<= 125` chars (`NFR-002`, `DEC-006`).
+- [x] `AC-01`: **WHEN** all 14 overlapping repo skills are validated, **EACH** description **SHALL** contain a negative trigger clause (`Don't use for`) naming the right sibling skill without unquoted YAML colon-space (`REQ-006`, `DEC-006`).
+- [x] `AC-02`: **WHEN** `tests/aac.test.mjs` measures all 20 repo skill descriptions, **EVERY** description **SHALL** be `<= 180` chars, total description length **SHALL** be `< 6,000` chars, and every subagent description **SHALL** remain `<= 125` chars (`NFR-002`, `DEC-006`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: Updated `INV-010` skill cap (`180` chars) documented in `#22`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session; 2 `🟢` nits on `research`/`tdd` first-branch wording, 0 `🔴`/`🟡`) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test -> exit 0 (21/21 pass, 0 fail, 0 skipped); npm run pack:check -> exit 0 (86 files); audit-diff.mjs -> exit 0 (18 files audited); MAX=180 chars, TOTAL=3,057 chars (< 6,000), colon=false on all 20 skills`
+- **Downstream Contracts**: Updated `INV-010` skill cap (`180` chars, total `3,057 / 6,000` chars, subagents `<= 125` chars) enforced in `tests/aac.test.mjs` (`P1-6`) and ready to document in `#22`.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

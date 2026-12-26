@@ -1,6 +1,6 @@
 ---
 name: safe-refactor
-description: Restructures code in atomic behavior-preserving steps backed by characterization and regression tests.
+description: Restructures code in atomic behavior-preserving steps backed by characterization and regression tests. Don't use for behavior changes or bugfixes; use implement or diagnosing-bugs.
 ---
 
 # Safe Refactor

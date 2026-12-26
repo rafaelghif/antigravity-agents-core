@@ -486,7 +486,7 @@
       "wave": "Wave 2",
       "title": "Add Skill Negative Triggers & Tune INV-010 Cap (180 Chars)",
       "file": "tickets/20-skill-negative-triggers.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#18"
       ],
@@ -519,15 +519,15 @@
       "steps": [
         {
           "text": "Update YAML description of all 14 overlapping repo skills to add a crisp 1-clause negative trigger ('Don't use for...; use <sibling> instead.') staying <= 180 chars with zero unquoted colon-space.",
-          "done": false
+          "done": true
         },
         {
           "text": "Update tests/aac.test.mjs (P1-6) skill description cap from 125 to 180 chars (keeping subagent descriptions <= 125 chars), add total repo skill desc char budget assertion (< 6,000 chars), and assert negative-trigger presence on the 14 overlapping skills.",
-          "done": false
+          "done": true
         },
         {
           "text": "Run npm test && audit-diff.mjs and confirm zero YAML parse errors and zero broken cross-references.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -537,8 +537,8 @@
           "decRefs": [
             "DEC-006"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=P1-6 tests/aac.test.mjs (red -> green), npm test (exit 0, 21/21 pass), and audit-diff.mjs (exit 0, 18 files); all 14 skills have neg=true and colon=false.",
           "locked": true
         },
         {
@@ -547,13 +547,16 @@
           "decRefs": [
             "DEC-006"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (exit 0, 21/21 pass) && npm run pack:check (exit 0, 86 files); MAX=180 chars, TOTAL=3,057 chars (< 6,000), subagent cap unchanged at <= 125 chars.",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "INV-010 skill description cap raised to 180 chars (total 20 skills = 3,057 chars < 6,000; subagents <= 125 chars) in tests/aac.test.mjs P1-6",
+        "14 overlapping repo skills carry 'Don't use for...' negative triggers naming sibling skills with zero unquoted colon-space"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -561,7 +564,7 @@
       "wave": "Wave 3",
       "title": "Orchestrator, Sandbox & Single-Source Sprint Sync Alignment",
       "file": "tickets/21-orchestrator-and-sprint-sync-alignment.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#15",
         "#16",
@@ -641,7 +644,7 @@
       "wave": "Wave 3",
       "title": "Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR",
       "file": "tickets/22-docs-eval-and-plugin-adr.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#15",
         "#16",

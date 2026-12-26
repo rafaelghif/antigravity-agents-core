@@ -1,6 +1,6 @@
 ---
 name: research
-description: Pre-work primary-docs research gate for library versions, schemas, scaling, security, perf, and KISS design.
+description: Pre-work primary-docs research gate for library versions, schemas, scaling, security, perf, and KISS design. Don't use for local fixes or PRD interviews; use discover.
 ---
 
 # Technical Research & Pre-Work Grounding Gate

@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Audits the diff against a shared rubric, adding security and architecture lenses for high-risk changes.
+description: Audits the diff against a shared rubric, adding security and architecture lenses for high-risk changes. Don't use for implementing or bugfixes; use implement or diagnosing-bugs.
 ---
 
 # Code Review

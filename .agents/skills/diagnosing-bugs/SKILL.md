@@ -1,6 +1,6 @@
 ---
 name: diagnosing-bugs
-description: Isolates bugs, flakes, and races via deterministic reproduction, hypothesis falsification, and root-cause fixes.
+description: Isolates bugs, flakes, and races via deterministic reproduction, hypothesis falsification, and root-cause fixes. Don't use for new features; use implement or safe-refactor.
 ---
 
 # Diagnosing Bugs

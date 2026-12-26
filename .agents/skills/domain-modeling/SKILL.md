@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: Reconciles domain invariants (INV/ST), sum types, Mermaid ERD/state diagrams, and 3-gate ADRs in CONTEXT.md.
+description: Reconciles domain invariants (INV/ST), sum types, Mermaid ERD/state diagrams, and 3-gate ADRs in CONTEXT.md. Don't use for API design or specs; use codebase-design or to-spec.
 ---
 
 # Domain Modeling (Invariants, State Machines & 3-Gate ADRs)

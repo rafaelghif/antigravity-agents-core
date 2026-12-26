@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Designs deep modules, narrow I/O seams, Mermaid C4/sequence diagrams, and perf/config plans via Design It Twice.
+description: Designs deep modules, narrow I/O seams, Mermaid C4/sequence diagrams, and perf/config plans via Design It Twice. Don't use for invariants; use domain-modeling or safe-refactor.
 ---
 
 # Codebase Design (Deep Modules & Pre-Code Design)

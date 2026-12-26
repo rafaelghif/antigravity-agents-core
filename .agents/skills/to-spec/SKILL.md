@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Converts a DDR or PRD into a validated .agents/memory/specs/<slug>.md with Mermaid diagrams and ops contracts.
+description: Converts a DDR or PRD into a validated .agents/memory/specs/<slug>.md with Mermaid diagrams and ops contracts. Don't use for PRD interviews or tickets; use discover or to-tickets.
 ---
 
 # To Spec (Grounded Technical Specification)

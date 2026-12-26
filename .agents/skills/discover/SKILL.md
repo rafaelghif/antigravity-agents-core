@@ -1,6 +1,6 @@
 ---
 name: discover
-description: Researches primary docs and interviews the user to settle ambiguous PRDs into .agents/memory/discovery/<slug>.md.
+description: Researches primary docs and interviews the user to settle ambiguous PRDs into .agents/memory/discovery/<slug>.md. Don't use for specs or code; use to-spec or implement.
 ---
 
 # Discover (Live-Researched Ambiguity & Architecture Interview)

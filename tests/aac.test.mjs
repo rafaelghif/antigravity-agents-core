@@ -1030,14 +1030,36 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   );
   assert.equal(skillDirs.includes('grill-me'), false, 'Custom skill must not collide with built-in /grill-me slash command');
   assert.equal(skillDirs.includes('learn'), false, 'Custom skill must not collide with built-in /learn slash command');
+  const negativeTriggerExpectations = new Map([
+    ['discover', /\b(?:to-spec|implement)\b/],
+    ['to-spec', /\b(?:discover|to-tickets)\b/],
+    ['to-tickets', /\b(?:to-spec|implement)\b/],
+    ['domain-modeling', /\b(?:codebase-design|to-spec)\b/],
+    ['codebase-design', /\b(?:domain-modeling|safe-refactor)\b/],
+    ['research', /\bdiscover\b/],
+    ['implement', /\b(?:code-review|to-tickets)\b/],
+    ['code-review', /\b(?:implement|diagnosing-bugs)\b/],
+    ['self-learn', /(?:\/learn|\bhandoff\b)/],
+    ['browsing', /\b(?:tdd|research)\b/],
+    ['handoff', /(?:self-learn|\/learn)/],
+    ['safe-refactor', /\b(?:implement|diagnosing-bugs)\b/],
+    ['diagnosing-bugs', /\b(?:implement|safe-refactor)\b/],
+    ['tdd', /\bbrowsing\b/],
+  ]);
+  let totalSkillDescChars = 0;
   for (const dir of skillDirs) {
     assert.match(dir, /^[a-z0-9]+(-[a-z0-9]+)*$/, `Invalid skill directory name: ${dir}`);
     const skillMd = path.join(skillsDir, dir, 'SKILL.md');
     const frontmatter = readFrontmatter(skillMd);
     assert.equal(frontmatterValue(frontmatter, 'name'), dir, `Skill name mismatch in ${dir}`);
     const description = frontmatterValue(frontmatter, 'description') || '';
+    totalSkillDescChars += description.length;
     assert.ok(description.length > 20, `Skill description too vague in ${dir}`);
-    assert.ok(description.length <= 125, `Skill description (${description.length} chars) in ${dir} exceeds 125-char token-efficiency ceiling`);
+    assert.ok(description.length <= 180, `Skill description (${description.length} chars) in ${dir} exceeds 180-char token-efficiency ceiling`);
+    if (negativeTriggerExpectations.has(dir)) {
+      assert.match(description, /Don't use for/i, `Overlapping skill ${dir} description must include a negative trigger ("Don't use for...")`);
+      assert.match(description, negativeTriggerExpectations.get(dir), `Overlapping skill ${dir} negative trigger must name the right sibling skill`);
+    }
     const skillBody = fs.readFileSync(skillMd, 'utf8');
     assert.match(skillBody, /## Decision tree/, `Missing '## Decision tree' in ${dir}`);
     const descLine = (frontmatter.match(/^description:(.*)$/m) || [])[1] || '';
@@ -1048,6 +1070,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
       assert.equal(fs.existsSync(path.join(skillsDir, ref[1], 'SKILL.md')), true, `${dir} routes to unknown skill /${ref[1]}`);
     }
   }
+  assert.ok(totalSkillDescChars < 6000, `Total repo skill descriptions (${totalSkillDescChars} chars) exceed 6,000-char budget`);
   assert.equal(fs.existsSync(path.join(skillsDir, 'to-tickets', 'resources', 'sprint-board-template.md')), true);
   assert.equal(fs.existsSync(path.join(skillsDir, 'to-tickets', 'resources', 'ticket-template.md')), true);
 
