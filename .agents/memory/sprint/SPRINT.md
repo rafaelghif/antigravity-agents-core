@@ -1,61 +1,75 @@
-# Sprint Board: Modern UI/UX Design Skill & Anti-Slop Workflow
+# Sprint Board: Enterprise Harness v7.0 (`CODEMAP`, Greenfield Lifecycle, Typed Ticketing & Sensors)
 
-- **Feature**: `ui-ux-design-system` | **Spec**: `.agents/memory/specs/ui-ux-design-system.md` (`READY FOR TICKETS`) | **State**: `.agents/memory/sprint/STATE.json` (canonical) | **Handover**: `.agents/memory/sprint/HANDOFF.md`
-- **Sprint Goal**: Add a modular `ui-ux-design` skill and upgrade `AGENTS.md`, `ui-and-dry.md`, workflow skills/templates, docs, tests, and lockstep version `6.8.0` to eliminate AI-slop and enforce modern UX, WCAG 2.2 AA, Nielsen heuristics, bilingual copy, and visual self-critique across Web and Flutter.
-- **Board Status**: `DONE`
-- **Verification Command**: `npm test && npm run pack:check`
+- **Feature**: `enterprise-harness-v7` | **Spec**: `.agents/memory/specs/enterprise-harness-v7.md` (`READY FOR TICKETS`) | **State**: `.agents/memory/sprint/STATE.json` (canonical) | **Handover**: `.agents/memory/sprint/HANDOFF.md`
+- **Sprint Goal**: Upgrade `@rafaelghif/aac-core` to `v7.0.0` with zero-LLM `CODEMAP.md` & drift detection, `docs/` greenfield lifecycle (`project-init`), slim `AGENTS.md` map (`< 2,500 B`), `harness.json` v2 + 6 stack presets, warn-first/strict enterprise sensors, typed Ticketing v2 with `--check-scope`, `aac doctor` CLI, and a zero-network mini eval suite.
+- **Board Status**: `READY`
+- **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 - **Sync & Unblock**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
 - **Quick Resume Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --resume`
-- **Ticket Brief Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#24`
-- **Previous Boards**: Archived at `.agents/memory/sprint/archive/enterprise-readiness-SPRINT.md` (`#01`–`#08`), `polyglot-token-harness-SPRINT.md` (`#09`–`#14`), and `antigravity-v2-alignment-SPRINT.md` (`#15`–`#23`).
+- **Ticket Brief Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#29`
+- **Previous Boards**: Archived at `.agents/memory/sprint/archive/` (`#01`–`#08` `enterprise-readiness`, `#09`–`#14` `polyglot-token-harness`, `#15`–`#23` `antigravity-v2-alignment`, `#24`–`#28` `ui-ux-design-system`).
 
 ## 1. Active Decisions & Constraints Snapshot
-- `DEC-001`–`DEC-002`: New modular `.agents/skills/ui-ux-design/` + upgrade `ui-and-dry.md`, `AGENTS.md`, workflow skills, templates, and docs; cover **both** Web and Flutter/Dart.
-- `DEC-003`–`DEC-004`: Mandatory Design Brief & UX Flow (STOP with 2–3 directions via `ask_question` if missing); visual self-critique via `/browser` or Playwright desktop+mobile screenshots (or static audit + honest blocker note).
-- `DEC-005`–`DEC-008`: `AGENTS.md < 3,500 B` (zero dropped rules), brace-free expanded `ui-and-dry.md` globs, contextual typography, `oklch`/semantic tokens, Do vs Don't anti-slop, natural ID/EN microcopy & authentic data, zero new `audit-ui.mjs` script.
-- `DEC-009`: Plan lockstep minor release bump to **`6.8.0`** in `#28`; no unrequested commit/tag/push.
+- `DEC-001`–`DEC-004`: `docs/` holds app living docs (`PRD`, `ARCHITECTURE`, `SCHEMA`, `openapi.yaml`); `.agents/memory/` holds agent workspace/index (`CODEMAP.md`); new v7 sensors default `warn`/`ask` (opt-in `strict`); full P0+P1+P2 v7.0 scope; single `project-init` router skill + slim `AGENTS.md < 2,500 B`.
+- `DEC-005`–`DEC-008`: Zero-LLM bounded `CODEMAP.md` in `scan-repo.mjs`; backward-compatible `harness.json` v1/v2 + 6 presets; backward-compatible Ticketing v2 (`type`, `sliceType`, `contractRefs`, `migrationRef`, `adrRefs`, `initCommand`, `--check-scope`); `aac doctor` never executes `initCommand` without `--run-init`.
+- `DEC-009`–`DEC-010`: Zero-network `tests/evals/` (`npm run eval:smoke`, excluded from tarball); lockstep bump `6.8.0 → 7.0.0` in `#38` (zero unrequested commit/tag/push).
 
 ## 2. Ticket Queue (DAG)
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `Wave 1` | [`#24`](tickets/24-ui-ux-design-skill.md) | Create Modular ui-ux-design Skill (UX Flow, Craft, Web/Flutter, Critique) | `done` | `None` | Tier 1 |
-| `Wave 1` | [`#25`](tickets/25-ui-rule-and-agents-pointer.md) | Upgrade ui-and-dry.md Rule & Add /ui-ux-design Pointer in AGENTS.md | `done` | `None` | Tier 1 |
-| `Wave 2` | [`#26`](tickets/26-workflow-skills-and-templates.md) | Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills | `done` | `#24, #25` | Tier 1 |
-| `Wave 3` | [`#27`](tickets/27-tests-and-docs-parity.md) | Update P1-6 Tests (21 Skills), CONTEXT.md, README.md & Skill Directory | `done` | `#26` | Tier 1 |
-| `Wave 4` | [`#28`](tickets/28-version-6-8-0-and-final-audit.md) | Bump Version to 6.8.0 Lockstep, Tier 2 Audit & Sprint Handover | `done` | `#27` | Tier 2 |
+| `Wave 1` | [`#29`](tickets/29-codemap-and-stale-drift.md) | Zero-LLM CODEMAP.md Generator & Missing/Stale Index Drift Detection | `ready` | `None` | Tier 1 |
+| `Wave 1` | [`#30`](tickets/30-harness-v2-and-presets.md) | harness.json v2 Backward-Compatible Schema & 6 Enterprise Stack Presets | `ready` | `None` | Tier 2 |
+| `Wave 1` | [`#31`](tickets/31-slim-agents-map.md) | Slim AGENTS.md to Pure Enterprise Router Map (< 2,500 B) | `ready` | `None` | Tier 1 |
+| `Wave 2` | [`#32`](tickets/32-project-init-skill.md) | Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates | `blocked` | `#29, #31` | Tier 1 |
+| `Wave 2` | [`#33`](tickets/33-warn-strict-sensors.md) | Warn-First / Strict Enterprise Sensors & Remediation Hints | `blocked` | `#29, #30` | Tier 2 |
+| `Wave 2` | [`#34`](tickets/34-ticketing-v2-and-scope.md) | Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand) | `blocked` | `#30` | Tier 1 |
+| `Wave 3` | [`#35`](tickets/35-align-workflow-skills.md) | Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md | `blocked` | `#29, #31, #32, #33, #34` | Tier 1 |
+| `Wave 3` | [`#36`](tickets/36-aac-doctor-cli.md) | Add aac doctor Health & Doc-Gardening CLI Command | `blocked` | `#29, #30` | Tier 2 |
+| `Wave 4` | [`#37`](tickets/37-evals-and-docs-parity.md) | Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills) | `blocked` | `#31, #32, #33, #34, #35, #36` | Tier 1 |
+| `Wave 5` | [`#38`](tickets/38-version-7-0-0-and-audit.md) | Atomic Lockstep Bump 6.8.0 -> 7.0.0, CHANGELOG Migration Guide & Tier 2 Audit | `blocked` | `#37` | Tier 2 |
 
 ## 3. Traceability Matrix
 
 | Source ID | Requirement / Budget / Threat | Ticket(s) | Public Seam | Test(s) | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `REQ-001` | Modular `ui-ux-design/SKILL.md` + `design-brief-template.md` | `#24` | `.agents/skills/ui-ux-design/SKILL.md`, `resources/` | `tests/aac.test.mjs` (`P1-6`, `P1-7`, `ui-ux`) | `covered` |
-| `REQ-002` | `ux-flow-and-heuristics`, `visual-craft-and-tokens`, `web-and-flutter-patterns` | `#24` | `.agents/skills/ui-ux-design/references/*` | `tests/aac.test.mjs` (`P1-7`, `ui-ux`) | `covered` |
-| `REQ-003` | `visual-critique-checklist.md` | `#24` | `.agents/skills/ui-ux-design/references/visual-critique-checklist.md` | `tests/aac.test.mjs` (`P1-7`, `ui-ux`) | `covered` |
-| `REQ-004` | Upgraded `ui-and-dry.md` + `AGENTS.md` pointer | `#25` | `AGENTS.md`, `.agents/rules/ui-and-dry.md` | `tests/aac.test.mjs` (`P1-6`, `v6.7.2`, `ui-ux`) | `covered` |
-| `REQ-005` | `discover`, `to-spec`, `to-tickets`, `index-project` + 3 templates | `#26` | Workflow skills & templates | `tests/aac.test.mjs` (`P1-6`, `P1-7`, `P1-8`, `ui-ux`) | `covered` |
-| `REQ-006` | `implement`, `code-review`, `review-rubric.md`, `browsing` | `#26` | Review & visual critique loop | `tests/aac.test.mjs` (`P1-6`, `P1-8`, `ui-ux`) | `covered` |
-| `REQ-007` | `tests/aac.test.mjs` (21 skills), `CONTEXT.md`, `README.md`, `skill-directory.md` | `#27` | Tests & docs | `npm test && npm run pack:check` | `covered` |
-| `REQ-008` | Lockstep bump `6.8.0` + Tier 2 final audit | `#28` | Release manifests/docs | `npm test && npm run pack:check`, `audit-diff.mjs`, `validate-board.mjs` | `covered` |
-| `INV-001` | `AGENTS.md < 3,500 B`, zero dropped rules | `#25` | `AGENTS.md` | `tests/aac.test.mjs` (`P1-6`, `v6.7.2`) | `covered` |
-| `INV-002` | Valid frontmatter, desc `<= 180`, total `< 6,000`, brace-free globs | `#25`, `#27` | Rules & skills | `tests/aac.test.mjs` (`P1-6`) | `covered` |
-| `INV-003` | `implement` free of `invoke_subagent`/`wave-execute`; valid links | `#26`, `#27` | Skills & markdown | `tests/aac.test.mjs` (`P1-7`, `P1-8`) | `covered` |
-| `INV-004` | Version lockstep `6.8.0` after `#28` | `#28` | Release files | `tests/aac.test.mjs` | `covered` |
-| `NFR-001` | `AGENTS.md < 3,500 B` | `#25` | `AGENTS.md` | `tests/aac.test.mjs` | `covered` |
-| `NFR-002` | Skill descriptions `<= 180`, total `< 6,000` | `#24`, `#27` | `.agents/skills/*/SKILL.md` | `tests/aac.test.mjs` (`P1-6`) | `covered` |
-| `NFR-003` | Rules `< 24,000 B`, 0 runtime deps | `#24`, `#25` | `.agents/rules/*`, `package.json` | `tests/aac.test.mjs` | `covered` |
-| `SEC-001` | Zero secrets/CDNs/XSS examples | `#24` | `ui-ux-design` | `audit-diff.mjs` | `covered` |
-| `SEC-002` | Preserve `browsing` domain allowlist note | `#24`, `#26` | `browsing/SKILL.md` | `code-review` | `covered` |
-| `ERR-001` | Broken link / invalid frontmatter fails gate | `#24`, `#26`, `#27` | Markdown & frontmatter | `tests/aac.test.mjs` (`P1-6`, `P1-7`) | `covered` |
-| `ERR-002` | Version mismatch fails lockstep check | `#28` | Release files | `tests/aac.test.mjs` | `covered` |
+| `REQ-001` | Zero-LLM `CODEMAP.md` + missing/stale detection | `#29` | `scan-repo.mjs`, `session-start.cjs` | `tests/aac.test.mjs` (`v7 codemap/drift`) | `planned` |
+| `REQ-002` | `harness.json` v2 + 6 presets | `#30` | `harness-config.cjs`, `.agents/harness-presets/*`, `bin/cli.mjs` | `tests/aac.test.mjs` (`v7 harness v2 & presets`) | `planned` |
+| `REQ-003` | Slim `AGENTS.md` pure map (`< 2,500 B`) | `#31` | `AGENTS.md` | `tests/aac.test.mjs` (`P1-6`, `v7 agents map`) | `planned` |
+| `REQ-004` | `project-init` router skill & `docs/` templates | `#32` | `.agents/skills/project-init/*` | `tests/aac.test.mjs` (`P1-6`, `P1-7`, `v7 project-init`) | `planned` |
+| `REQ-005` | Warn-first/strict sensors & remediation hints | `#33` | `policy-rules.cjs`, `post-edit.cjs`, `stop-quality.cjs` | `tests/aac.test.mjs` (`v7 warn/strict sensors`) | `planned` |
+| `REQ-006` | Ticketing v2 (`type`, `sliceType`, refs, `--check-scope`) | `#34` | `validate-board.mjs`, templates | `tests/aac.test.mjs` (`v7 ticketing v2 & scope`) | `planned` |
+| `REQ-007` | Align workflow skills & rubric | `#35` | `discover`, `to-spec`, `implement`, `code-review`, `review-rubric.md`, `database-migration` | `tests/aac.test.mjs` (`P1-6`, `P1-7`, `P1-8`) | `planned` |
+| `REQ-008` | `aac doctor` health & doc-gardening CLI | `#36` | `bin/cli.mjs doctor` | `tests/aac.test.mjs` (`v7 aac doctor`) | `planned` |
+| `REQ-009` | Zero-network eval suite & docs/test parity | `#37` | `tests/evals/*`, `package.json`, `CONTEXT.md`, `README.md`, `skill-directory.md` | `npm test && npm run eval:smoke && npm run pack:check` | `planned` |
+| `REQ-010` | Lockstep bump `6.8.0 → 7.0.0` + Tier 2 audit | `#38` | Release files, `CHANGELOG.md`, `SECURITY.md` | `npm test && npm run eval:smoke && npm run pack:check`, `doctor`, `audit-diff` | `planned` |
+| `INV-005` | Version lockstep `7.0.0` | `#38` | Release files | `tests/aac.test.mjs` | `planned` |
+| `INV-010` | Skill description token budget (`<= 180`, `< 6,000`) | `#37` | `.agents/skills/*/SKILL.md` | `tests/aac.test.mjs` | `planned` |
+| `INV-011` | `docs/` app vs `.agents/memory/` agent split | `#29`, `#31`, `#32`, `#35`, `#37` | `project-init`, `AGENTS.md`, `scan-repo.mjs` | `tests/aac.test.mjs` | `planned` |
+| `INV-012` | Bounded `CODEMAP.md` + drift exit codes | `#29` | `scan-repo.mjs` | `tests/aac.test.mjs` | `planned` |
+| `INV-013` | Warn-first & v1/v2 backward compatibility | `#30`, `#33`, `#34`, `#35` | `harness-config.cjs`, `policy-rules.cjs`, `validate-board.mjs` | `tests/aac.test.mjs` | `planned` |
+| `INV-014` | Safe `initCommand` & preset execution | `#30`, `#36` | `harness-config.cjs`, `bin/cli.mjs` | `tests/aac.test.mjs` | `planned` |
+| `INV-015` | `AGENTS.md < 2,500 B` pure map | `#31` | `AGENTS.md` | `tests/aac.test.mjs` | `planned` |
+| `NFR-001` | `AGENTS.md < 2,500 B`, desc budget `< 6,000` | `#31`, `#37` | `AGENTS.md`, skills | `tests/aac.test.mjs` | `planned` |
+| `NFR-002` | `CODEMAP <= 18,000 B`, `< 3,000 ms` | `#29` | `scan-repo.mjs` | `tests/aac.test.mjs` | `planned` |
+| `NFR-003` | `SessionStart` drift probe `< 50 ms` | `#29` | `session-start.cjs` | `tests/aac.test.mjs` | `planned` |
+| `NFR-004` | `post-edit.cjs` sensor `< 10 ms` | `#33` | `post-edit.cjs` | `tests/aac.test.mjs` | `planned` |
+| `NFR-005` | `eval:smoke` `< 20 s`, `$0`, 0 network | `#37` | `tests/evals/run-evals.mjs` | `npm run eval:smoke` | `planned` |
+| `SEC-001` | Path containment / symlink rejection | `#29`, `#32`, `#36` | `scan-repo.mjs`, `project-init`, `bin/cli.mjs` | `tests/aac.test.mjs` | `planned` |
+| `SEC-002` | Prototype-key & shell-injection prevention | `#30`, `#36` | `harness-config.cjs`, `bin/cli.mjs` | `tests/aac.test.mjs` | `planned` |
+| `SEC-003` | Secret non-echoing & fail-safe guards | `#33` | `policy-rules.cjs`, `stop-quality.cjs` | `tests/aac.test.mjs` | `planned` |
+| `ERR-001` | Missing/stale index exit `2` + hint | `#29` | `scan-repo.mjs` | `tests/aac.test.mjs` | `planned` |
+| `ERR-002` | Invalid `harness.json` / version mismatch | `#30`, `#38` | `harness-config.cjs`, release files | `tests/aac.test.mjs` | `planned` |
+| `ERR-003` | Scope drift warn/strict exit codes | `#34` | `validate-board.mjs` | `tests/aac.test.mjs` | `planned` |
+| `ERR-004` | `doctor` warn/fail/`--strict` exit codes | `#36` | `bin/cli.mjs doctor` | `tests/aac.test.mjs` | `planned` |
 
 ## 4. Session Handover Log
 
 | Date | Ticket | Snapshot / SHA | Checks Verified | Next Ticket |
 | :--- | :--- | :--- | :--- | :--- |
-| `2026-12-26` | `Initialized` | `7c237224` | Pending `validate-board --spec` | `#24` |
+| `2026-12-26` | `Initialized` | `7d918f3e` (`v6.8.0`) | DDR, ADR-0007, spec, board created | `#29` |
 
 ## 5. Completion Gate & Lifecycle
 
-- **Transitions**: `blocked → ready → in-progress → in-review → done`. `STATE.json` is canonical; run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (drop `--check-locks` only if untracked) after every status change to mirror `SPRINT.md` + ticket `**Status**:` lines and auto-unblock dependents.
-- **Fresh-Context-Per-Ticket Default**: Finish 1 verified ticket per fresh session (`#24` → `#25` → `#26` → `#27` → `#28`).
+- **Transitions**: `blocked → ready → in-progress → in-review → done`. `STATE.json` is canonical; run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` after every status change.
+- **Fresh-Context-Per-Ticket Default**: Finish 1 verified ticket per fresh session (`#29` → `#30` → `#31` → `#32` → `#33` → `#34` → `#35` → `#36` → `#37` → `#38`).

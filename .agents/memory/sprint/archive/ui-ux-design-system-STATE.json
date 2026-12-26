@@ -1,0 +1,477 @@
+{
+  "version": 1,
+  "feature": "ui-ux-design-system",
+  "spec": ".agents/memory/specs/ui-ux-design-system.md",
+  "ddr": ".agents/memory/discovery/ui-ux-design-system.md",
+  "goal": "Add a modular ui-ux-design skill and upgrade AGENTS.md, ui-and-dry.md, workflow skills/templates, docs, tests, and lockstep version 6.8.0 to eliminate AI-slop and enforce modern UX, WCAG 2.2 AA, Nielsen heuristics, bilingual copy, and visual self-critique across Web and Flutter.",
+  "verificationCommand": "npm test && npm run pack:check",
+  "boardStatus": "DONE",
+  "decisions": [
+    {
+      "id": "DEC-001",
+      "statement": "Add 1 new skill .agents/skills/ui-ux-design/ (lean SKILL.md + modular references/ + resources/) AND upgrade .agents/rules/ui-and-dry.md, discover, to-spec, to-tickets, implement, code-review, review-rubric.md, index-project, browsing, and CONTEXT.md §4 (template + repo docs).",
+      "rejected": "Adding only a standalone skill without updating rules/workflow; expanding only ui-and-dry.md with no skill.",
+      "appliesTo": [
+        "#24",
+        "#25",
+        "#26",
+        "#27"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-002",
+      "statement": "Cover both Web (React/Next.js/Vue/Svelte/Astro/HTML/CSS/Tailwind/shadcn) AND Mobile (Flutter/Dart Material 3/Cupertino) with platform-aware guidance inside references/.",
+      "rejected": "Web-only or Flutter-only focus.",
+      "appliesTo": [
+        "#24",
+        "#25"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-003",
+      "statement": "Require a Design Brief & UX Flow before writing UI code. If a project/screen lacks visual direction, information density, or primary user flow, STOP and call ask_question offering 2-3 concrete product-appropriate directions (never generic templates).",
+      "rejected": "Auto-picking a default neutral SaaS preset without asking; requiring mandatory ASCII wireframes for trivial 1-component tweaks.",
+      "appliesTo": [
+        "#24",
+        "#25",
+        "#26"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-004",
+      "statement": "Require visual self-critique via /browser (or Playwright desktop + mobile screenshots) during /implement & /code-review whenever a dev server / browser is available; when unavailable, require static audit + an honest blocker note in review evidence.",
+      "rejected": "Hard-failing when no browser/server exists; relying purely on static code review.",
+      "appliesTo": [
+        "#24",
+        "#26"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-005",
+      "statement": "Tighten minor wording in AGENTS.md without dropping any governance rule so it remains strictly < 3,500 B while adding 1 brief pointer to /ui-ux-design. Expand .agents/rules/ui-and-dry.md globs (adding *.scss, *.css, app/**, tailwind.config.*, theme.* — zero brace {} syntax).",
+      "rejected": "Leaving AGENTS.md without a /ui-ux-design pointer; raising the 3,500 B ceiling in P1-6.",
+      "appliesTo": [
+        "#25",
+        "#27"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-006",
+      "statement": "Apply contextual anti-AI-slop rules by product type: operational/SaaS apps may use ultra-legible sans-serifs (Geist, Plus Jakarta Sans, Inter, DM Sans) with crisp scale/weight contrast & tabular-nums; marketing/landing pages require expressive font pairings. Universally ban default purple/indigo gradients, card-in-card nesting, excessive glassmorphism, decorative emojis, and AI cliché copy across ALL product types. Include concrete Do vs Don't examples.",
+      "rejected": "Globally banning Inter/Roboto/system-ui even on dense SaaS tables; loose suggestions with no clear bans.",
+      "appliesTo": [
+        "#24",
+        "#25"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-007",
+      "statement": "Structure .agents/skills/ui-ux-design/ with modular progressive disclosure: lean SKILL.md, 4 references/ (ux-flow-and-heuristics.md, visual-craft-and-tokens.md, web-and-flutter-patterns.md, visual-critique-checklist.md), and 1 resources/design-brief-template.md (stored in CONTEXT.md §4 / spec / ticket). No extra static auditor script (audit-ui.mjs) in this sprint.",
+      "rejected": "One monolithic SKILL.md; single tiny checklist losing Web vs Flutter depth; adding a brittle regex audit-ui.mjs wrapper.",
+      "appliesTo": [
+        "#24",
+        "#27"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-008",
+      "statement": "Require natural product-language microcopy (e.g., natural Bahasa Indonesia / English — zero stiff translated AI clichés like 'Selamat datang kembali!', 'Tingkatkan produktivitas Anda', 'Elevate', 'Seamless', 'Unlock') plus realistic domain-authentic sample data when prototyping or seeding UI states.",
+      "rejected": "English-only copywriting rules.",
+      "appliesTo": [
+        "#24",
+        "#25",
+        "#26"
+      ],
+      "locked": true
+    },
+    {
+      "id": "DEC-009",
+      "statement": "Archive completed sprint #15-#23 first (done at 7c237224). Plan a minor version bump to 6.8.0 in lockstep (package.json, bin/cli.mjs, install.sh, install.ps1, README.md, CHANGELOG.md, SECURITY.md, CONTEXT.md) in closing sprint ticket #28 (do NOT commit/tag/push without explicit user authorization).",
+      "rejected": "Staying at 6.7.4 after adding a new skill and minor feature set.",
+      "appliesTo": [
+        "#28"
+      ],
+      "locked": true
+    }
+  ],
+  "tickets": [
+    {
+      "id": "#24",
+      "wave": "Wave 1",
+      "title": "Create Modular ui-ux-design Skill (UX Flow, Craft, Web/Flutter, Critique)",
+      "file": "tickets/24-ui-ux-design-skill.md",
+      "status": "done",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "outOfScope": [
+        "Do not add an audit-ui.mjs script (keep lean 4-script architecture).",
+        "Do not edit AGENTS.md, ui-and-dry.md, or other skills in this ticket (#25/#26 own those)."
+      ],
+      "doNotInvent": [
+        "Do not include unquoted ': ' inside YAML description or exceed 180 chars.",
+        "Do not include external CDN/tracking URLs, secrets, or XSS-prone HTML snippets in examples."
+      ],
+      "touchpoints": [
+        "CREATE .agents/skills/ui-ux-design/SKILL.md",
+        "CREATE .agents/skills/ui-ux-design/references/ux-flow-and-heuristics.md",
+        "CREATE .agents/skills/ui-ux-design/references/visual-craft-and-tokens.md",
+        "CREATE .agents/skills/ui-ux-design/references/web-and-flutter-patterns.md",
+        "CREATE .agents/skills/ui-ux-design/references/visual-critique-checklist.md",
+        "CREATE .agents/skills/ui-ux-design/resources/design-brief-template.md"
+      ],
+      "steps": [
+        {
+          "text": "Write .agents/skills/ui-ux-design/SKILL.md with valid YAML frontmatter (<= 180 chars, 'Don't use for...' negative trigger), ## Decision tree (Design Brief + ask_question gate), and progressive-disclosure links to 4 references/ and 1 template.",
+          "done": true
+        },
+        {
+          "text": "Write references/ux-flow-and-heuristics.md (JTBD, task flow, IA/layout matrix, Nielsen 10 heuristics mapped to concrete UI patterns, WCAG 2.2 AA checklist) and references/visual-craft-and-tokens.md (contextual typography, oklch/semantic tokens, elevation, motion + prefers-reduced-motion, Do vs Don't anti-slop examples, natural ID/EN microcopy & authentic data).",
+          "done": true
+        },
+        {
+          "text": "Write references/web-and-flutter-patterns.md (React/Next/Vue/Svelte/Tailwind/shadcn vs Flutter Material 3/Cupertino, responsive/reflow, a11y, disposal, perf) and references/visual-critique-checklist.md (desktop+mobile /browser/Playwright critique + honest static fallback).",
+          "done": true
+        },
+        {
+          "text": "Write resources/design-brief-template.md and verify every internal markdown link resolves cleanly.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN .agents/skills/ui-ux-design/SKILL.md is inspected, IT SHALL declare valid frontmatter (name 'ui-ux-design', description <= 180 chars with 'Don't use for', zero unquoted ': '), a '## Decision tree' stopping via ask_question when visual direction is missing, and valid links to all 4 references/ and design-brief-template.md.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-003",
+            "DEC-007"
+          ],
+          "passes": true,
+          "evidence": "Inline node check exit 0 (descLen=165, colonSpace=false, dontUseFor=true, Decision tree=true, all 5 unique relative links exist=true) & npm test P1-6/P1-7 (task-496 exit 0, 22/22 pass)",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN references/ are read, THEY SHALL cover Web & Flutter patterns, JTBD/IA/Nielsen 10 heuristics, WCAG 2.2 AA (2.4.11, 2.5.7, 2.5.8, 3.3.7, persistent labels, aria-describedby), contextual typography, oklch/semantic tokens, Do vs Don't anti-slop examples, and natural ID/EN microcopy.",
+          "decRefs": [
+            "DEC-002",
+            "DEC-006",
+            "DEC-007",
+            "DEC-008"
+          ],
+          "passes": true,
+          "evidence": "Inline node check exit 0 (wcag 2.4.11/2.5.7/2.5.8/3.3.7, persistent visible labels, aria-describedby, oklch, Do vs Don't, ID/EN copy, Flutter+dispose all true) & audit-diff.mjs PASS (13 files, 0 violations)",
+          "locked": true
+        },
+        {
+          "id": "AC-03",
+          "ears": "WHEN references/visual-critique-checklist.md is read, IT SHALL specify desktop + mobile /browser or Playwright screenshot critique and an explicit static-audit fallback with honest blocker note when unavailable.",
+          "decRefs": [
+            "DEC-004",
+            "DEC-007"
+          ],
+          "passes": true,
+          "evidence": "Direct read of visual-critique-checklist.md confirms 1440x900 desktop + 390x844 mobile /browser or Playwright critique, 10-point rubric, and static-audit fallback with explicit honest blocker note",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        ".agents/skills/ui-ux-design/SKILL.md (frontmatter name 'ui-ux-design', desc 165 chars)",
+        ".agents/skills/ui-ux-design/references/{ux-flow-and-heuristics,visual-craft-and-tokens,web-and-flutter-patterns,visual-critique-checklist}.md",
+        ".agents/skills/ui-ux-design/resources/design-brief-template.md"
+      ],
+      "reviewVerdict": "APPROVE",
+      "commitSha": null
+    },
+    {
+      "id": "#25",
+      "wave": "Wave 1",
+      "title": "Upgrade ui-and-dry.md Rule & Add /ui-ux-design Pointer in AGENTS.md",
+      "file": "tickets/25-ui-rule-and-agents-pointer.md",
+      "status": "done",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "outOfScope": [
+        "Do not exceed 3,500 UTF-8 bytes in AGENTS.md or drop any invariant tested by P1-6/v6.7.2.",
+        "Do not use brace {} syntax in ui-and-dry.md globs."
+      ],
+      "doNotInvent": [
+        "Do not weaken existing Flutter disposal, token, or anti-slop rules."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/rules/ui-and-dry.md",
+        "MODIFY AGENTS.md"
+      ],
+      "steps": [
+        {
+          "text": "Expand .agents/rules/ui-and-dry.md globs (adding *.scss, *.css, app/**, tailwind.config.*, theme.* — brace-free) and upgrade rules with WCAG 2.2 AA specifics, Nielsen usability patterns, contextual font discipline, oklch/semantic tokens, ID/EN natural microcopy, and visual self-critique pointer to /ui-ux-design. Keep file < 24,000 B.",
+          "done": true
+        },
+        {
+          "text": "Trim redundant words in AGENTS.md (zero dropped tested invariants) to add a concise pointer to /ui-ux-design while keeping UTF-8 size strictly < 3,500 bytes.",
+          "done": true
+        },
+        {
+          "text": "Verify AGENTS.md byte count < 3,500 B and ui-and-dry.md < 24,000 B with zero brace syntax in globs.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN .agents/rules/ui-and-dry.md is parsed, IT SHALL use trigger 'glob', include brace-free globs covering *.tsx/*.dart/*.css/*.scss/app/**/tailwind.config.*/theme.*, stay < 24,000 B, and include WCAG 2.2 AA, Nielsen heuristics, contextual typography, natural ID/EN microcopy, and /ui-ux-design pointer.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-002",
+            "DEC-005",
+            "DEC-006",
+            "DEC-008"
+          ],
+          "passes": true,
+          "evidence": "Inline node check exit 0 (ruleBytes=6102, trigger=glob, braces=false, globsCovers=true) & git diff review confirming WCAG 2.2 AA, Nielsen, contextual typography, ID/EN copy, and /ui-ux-design pointer",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN AGENTS.md is measured, IT SHALL remain strictly < 3,500 UTF-8 bytes, retain every invariant tested by P1-6 and v6.7.2, and reference /ui-ux-design.",
+          "decRefs": [
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "Inline node check exit 0 (agentsBytes=3470 < 3500, agentsHasPointer=true) & npm test P1-6/v6.7.2 (task-496 exit 0, 22/22 pass)",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        ".agents/rules/ui-and-dry.md (6,102 B, brace-free globs incl. app/**, tailwind.config.*, theme.*)",
+        "AGENTS.md (3,470 B, /ui-ux-design pointer in Scoped Rules)",
+        "tests/aac.test.mjs P1-6 catalog synced 20 -> 21 skills (minimal pull-forward from #27 to satisfy stop-quality.cjs)"
+      ],
+      "reviewVerdict": "APPROVE",
+      "commitSha": null
+    },
+    {
+      "id": "#26",
+      "wave": "Wave 2",
+      "title": "Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills",
+      "file": "tickets/26-workflow-skills-and-templates.md",
+      "status": "done",
+      "blockedBy": [
+        "#24",
+        "#25"
+      ],
+      "externalBlocker": null,
+      "outOfScope": [
+        "Do not mention invoke_subagent or wave-execute in implement/SKILL.md (enforced by P1-8).",
+        "Do not exceed 180 chars on any skill description."
+      ],
+      "doNotInvent": [
+        "Do not drop any existing P1-8 regex contract phrase in discover, to-spec, to-tickets, implement, or index-project templates."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/skills/discover/SKILL.md",
+        "MODIFY .agents/skills/to-spec/SKILL.md",
+        "MODIFY .agents/skills/to-tickets/SKILL.md",
+        "MODIFY .agents/skills/implement/SKILL.md",
+        "MODIFY .agents/skills/code-review/SKILL.md",
+        "MODIFY .agents/skills/code-review/references/review-rubric.md",
+        "MODIFY .agents/skills/index-project/SKILL.md",
+        "MODIFY .agents/skills/index-project/resources/context-template.md",
+        "MODIFY .agents/skills/to-spec/resources/spec-template.md",
+        "MODIFY .agents/skills/to-tickets/resources/ticket-template.md",
+        "MODIFY .agents/skills/browsing/SKILL.md"
+      ],
+      "steps": [
+        {
+          "text": "Update discover, to-spec, to-tickets, index-project, context-template.md, spec-template.md, and ticket-template.md to carry Design Brief (product archetype, visual direction, typography, density, palette), UX Flow, UI states, WCAG 2.2 AA, and natural ID/EN copy.",
+          "done": true
+        },
+        {
+          "text": "Update implement/SKILL.md (preserving P1-8 ban on invoke_subagent/wave-execute), code-review/SKILL.md, review-rubric.md, and browsing/SKILL.md to invoke /ui-ux-design before UI edits and run desktop+mobile visual self-critique (or static audit + honest blocker note).",
+          "done": true
+        },
+        {
+          "text": "Confirm every modified skill's YAML description stays <= 180 chars with zero unquoted ': ' and all /slash references resolve.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN discover, to-spec, to-tickets, index-project, and their 3 templates are read, EACH SHALL integrate Design Brief / UX Flow / real copy / WCAG 2.2 AA while preserving all P1-8 contract phrases.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-003",
+            "DEC-008"
+          ],
+          "passes": true,
+          "evidence": "npm test P1-6/P1-7/P1-8 (task-567 exit 0, 22/22 pass) & inline Node check (badDesc=[], badSlash=[]) across discover, to-spec, to-tickets, index-project, and all 3 templates",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN implement, code-review, review-rubric.md, and browsing are read, EACH SHALL enforce visual self-critique via /browser or Playwright desktop+mobile screenshots (or static audit + honest blocker note), with implement/SKILL.md free of invoke_subagent/wave-execute.",
+          "decRefs": [
+            "DEC-001",
+            "DEC-004"
+          ],
+          "passes": true,
+          "evidence": "Inline Node check (task-567 exit 0: implHasForbidden=false, implHasUiCritique=true, browseHasAllowlist=true, rubricHasLink=true), npm run pack:check (92 files), audit-diff.mjs PASS (14 files, 0 violations)",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "discover/to-spec/to-tickets/index-project + 3 templates carry Design Brief, UX Flow, WCAG 2.2 AA, and natural ID/EN copy",
+        "implement/code-review/review-rubric.md/browsing enforce 1440x900 + 390x844 visual critique or honest static-audit fallback (browsing allowlist intact, implement free of invoke_subagent/wave-execute)"
+      ],
+      "reviewVerdict": "APPROVE",
+      "commitSha": null
+    },
+    {
+      "id": "#27",
+      "wave": "Wave 3",
+      "title": "Update P1-6 Tests (21 Skills), CONTEXT.md, README.md & Skill Directory",
+      "file": "tickets/27-tests-and-docs-parity.md",
+      "status": "done",
+      "blockedBy": [
+        "#26"
+      ],
+      "externalBlocker": null,
+      "outOfScope": [
+        "Do not bump version to 6.8.0 yet (#28 performs atomic version lockstep bump)."
+      ],
+      "doNotInvent": [
+        "Do not loosen any existing P1-6/P1-7/P1-8 assertion."
+      ],
+      "touchpoints": [
+        "MODIFY tests/aac.test.mjs",
+        "MODIFY CONTEXT.md",
+        "MODIFY README.md",
+        "MODIFY docs/agents/skill-directory.md"
+      ],
+      "steps": [
+        {
+          "text": "Update tests/aac.test.mjs P1-6 catalog to 21 skills (adding ui-ux-design + negative trigger expectation), update ui-and-dry glob assertions, and add focused ui-ux-design-system contract test covering skill files, AGENTS.md pointer, templates, visual critique, and WCAG 2.2 AA.",
+          "done": true
+        },
+        {
+          "text": "Update CONTEXT.md (§1/§3/§4/§6 21 skills + design-brief guidance), README.md (ui-ux-design workflow & updated skill count), and docs/agents/skill-directory.md (ui-ux-design routing row & diagram).",
+          "done": true
+        },
+        {
+          "text": "Run npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs and confirm exit 0.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN tests/aac.test.mjs runs, P1-6 SHALL validate all 21 skills (<= 180 chars each, < 6,000 total chars, negative triggers), P1-7 SHALL find zero broken relative markdown links, and the new ui-ux-design-system contract test SHALL pass (exit 0).",
+          "decRefs": [
+            "DEC-001",
+            "DEC-005",
+            "DEC-007"
+          ],
+          "passes": true,
+          "evidence": "npm test (task-618 exit 0, 23/23 pass, 0 fail, incl. P1-6 21-skill catalog, ui-and-dry brace-free glob assertions, P1-7 zero broken links, and new ui-ux-design-system contract test) & audit-diff.mjs PASS (21 files)",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN CONTEXT.md, README.md, and docs/agents/skill-directory.md are checked, ALL THREE SHALL reflect 21 skills (20 workflow + 1 hidden legacy) including ui-ux-design and Design Brief §4.",
+          "decRefs": [
+            "DEC-001"
+          ],
+          "passes": true,
+          "evidence": "Verified by ui-ux-design-system contract test (task-618 exit 0): CONTEXT.md, README.md, docs/agents/skill-directory.md report 20 workflow skills + 1 hidden legacy (21 total), ui-ux-design, and Design Brief §4; version lockstep kept at 6.7.4",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "tests/aac.test.mjs 23/23 pass incl. ui-and-dry brace-free glob checks and ui-ux-design-system contract test",
+        "CONTEXT.md, README.md, docs/agents/skill-directory.md synced to 21 skills (20 workflow + 1 hidden legacy) at version 6.7.4"
+      ],
+      "reviewVerdict": "APPROVE",
+      "commitSha": null
+    },
+    {
+      "id": "#28",
+      "wave": "Wave 4",
+      "title": "Bump Version to 6.8.0 Lockstep, Tier 2 Audit & Sprint Handover",
+      "file": "tickets/28-version-6-8-0-and-final-audit.md",
+      "status": "done",
+      "blockedBy": [
+        "#27"
+      ],
+      "externalBlocker": null,
+      "outOfScope": [
+        "Do not run git commit, git tag, or git push without explicit user authorization."
+      ],
+      "doNotInvent": [
+        "Do not leave any release file referencing 6.7.4 where lockstep expects 6.8.0 (INV-004)."
+      ],
+      "touchpoints": [
+        "MODIFY package.json",
+        "MODIFY bin/cli.mjs",
+        "MODIFY install.sh",
+        "MODIFY install.ps1",
+        "MODIFY README.md",
+        "MODIFY CHANGELOG.md",
+        "MODIFY SECURITY.md",
+        "MODIFY CONTEXT.md",
+        "MODIFY .agents/memory/sprint/STATE.json",
+        "MODIFY .agents/memory/sprint/SPRINT.md",
+        "MODIFY .agents/memory/sprint/PROGRESS.md",
+        "MODIFY .agents/memory/sprint/HANDOFF.md"
+      ],
+      "steps": [
+        {
+          "text": "Bump version 6.7.4 -> 6.8.0 in lockstep across package.json, bin/cli.mjs, install.sh, install.ps1, README.md, SECURITY.md, CONTEXT.md, and add concise 6.8.0 entry in CHANGELOG.md (documenting both antigravity-v2-alignment and ui-ux-design-system).",
+          "done": true
+        },
+        {
+          "text": "Run npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs confirming exit 0, 86+ packed files including .agents/skills/ui-ux-design/**, and zero runtime deps.",
+          "done": true
+        },
+        {
+          "text": "Run Tier 2 cross-ticket /code-review of full diff; mark #28 done and boardStatus DONE via validate-board.mjs --sync --check-locks, update PROGRESS.md and HANDOFF.md, and report exact evidence + deferred OQ-001 (awaiting user auth for commit/tag/push).",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN version lockstep checks run in npm test, package.json, bin/cli.mjs, install.sh, install.ps1, README.md, CHANGELOG.md, SECURITY.md, and CONTEXT.md SHALL all match 6.8.0 with exit 0.",
+          "decRefs": [
+            "DEC-009"
+          ],
+          "passes": true,
+          "evidence": "ZERO_STALE_6_7_4=OK & npm test (task-657 exit 0, 23/23 pass, 0 fail) across package.json, bin/cli.mjs, install.sh, install.ps1, README.md, CHANGELOG.md, SECURITY.md, and CONTEXT.md",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN npm test && npm run pack:check, audit-diff.mjs, and validate-board.mjs run on the final tree, ALL SHALL exit 0 with .agents/skills/ui-ux-design/ packed in the tarball and boardStatus 'DONE'.",
+          "decRefs": [
+            "DEC-009"
+          ],
+          "passes": true,
+          "evidence": "npm run pack:check (task-657 exit 0, 92 files, all 6 .agents/skills/ui-ux-design/** files packed, deps=0, devDeps=0), audit-diff.mjs PASS (28 files, 0 violations), NO_UNSAFE_HTML_EXAMPLES=OK, validate-board.mjs --sync --check-locks -> boardStatus DONE",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "@rafaelghif/aac-core@6.8.0 release-ready in working tree (no commit/tag/push performed without user authorization)"
+      ],
+      "reviewVerdict": "APPROVE",
+      "commitSha": null
+    }
+  ]
+}
