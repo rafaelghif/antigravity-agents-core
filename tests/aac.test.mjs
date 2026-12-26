@@ -3533,7 +3533,7 @@ test('v7 aac doctor (#36): clean/warn/strict/JSON, broken links, malformed confi
     fs.writeFileSync(path.join(repo, '.agents/harness.json'), JSON.stringify({
       version: 2,
       initCommand: {
-        command: [process.execPath, '-e', `console.error('auth failed ${fakeToken}'); process.exit(1)`],
+        command: [process.execPath, '-e', `process.exit((console.error('auth failed ${fakeToken}'), 1))`],
         timeoutMs: 5000,
       },
     }));
