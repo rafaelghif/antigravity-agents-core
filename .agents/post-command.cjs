@@ -8,7 +8,7 @@ const MAX_SIGNAL_LINES = 50;
 const MAX_LINE_CHARS = 240;
 const EXPLORATION_PASSTHROUGH_MAX_BYTES = 16 * 1024;
 const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
-const EXPLORATION_CMD_RE = /^\s*(?:ls|dir|find|tree|wc|stat|git\s+(?:status|log|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--name-only))\b/i;
+const EXPLORATION_CMD_RE = /^\s*(?:ls|dir|find|tree|wc|stat|curl|jq|agy|rg|cat|head|tail|git\s+(?:status|log|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--name-only))\b/i;
 const SIGNAL_LINE_RE = /(?:^|\b)(?:fail(?:ed|ure|ing)?|error|err\b|exception|traceback|panic|assert(?:ion)?|expected|received|warn(?:ing)?|fatal|denied|timed out|exit(?:\s+code)?\s+[1-9]\d*|not ok\b|---\s+FAIL|passes?|passed|skipped|ok\s+\S+)|\bat\s+\S+:\d+|\bFile\s+"|:\d+:\d+/i;
 
 function parseBoundedInt(raw, fallback, min, max) {
@@ -147,6 +147,22 @@ function getCommandLine(payload) {
   return typeof args.CommandLine === 'string' ? args.CommandLine : '';
 }
 
+function isValidJsonResult(text, maxBytes) {
+  if (!text || Buffer.byteLength(text, 'utf8') > maxBytes) return false;
+  let candidate = String(text).trim();
+  const marker = /Command output:\r?\n/.exec(candidate);
+  if (marker) {
+    candidate = candidate.slice(marker.index + marker[0].length).trim();
+  }
+  if (!candidate || (candidate[0] !== '{' && candidate[0] !== '[')) return false;
+  try {
+    JSON.parse(candidate);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function processPostCommand(payload) {
   const startedAt = Date.now();
   if (!payload || typeof payload !== 'object') return {};
@@ -155,6 +171,7 @@ function processPostCommand(payload) {
 
   const minBytes = parseBoundedInt(process.env.AAC_CMD_COMPRESS_MIN_BYTES, 4096, 512, 1024 * 1024);
   const minLines = parseBoundedInt(process.env.AAC_CMD_COMPRESS_MIN_LINES, 80, 20, 10000);
+  const jsonMaxBytes = parseBoundedInt(process.env.AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES, 65536, 1024, 262144);
   const disableCompress = /^(1|true)$/i.test(String(process.env.AAC_CMD_COMPRESS_DISABLE || ''));
 
   // Always redact secrets before spilling to disk or returning to model context (INV-001, SEC-001).
@@ -165,13 +182,14 @@ function processPostCommand(payload) {
   const isLarge = rawBytes > minBytes || rawLines > minLines;
   const cmdLine = getCommandLine(payload);
   const skipForExploration = rawBytes <= EXPLORATION_PASSTHROUGH_MAX_BYTES && EXPLORATION_CMD_RE.test(cmdLine);
+  const skipForJson = isValidJsonResult(redacted, jsonMaxBytes);
   const rootDir = resolveRoot(payload);
 
-  if (!wasRedacted && (!isLarge || skipForExploration)) {
+  if (!wasRedacted && (!isLarge || skipForExploration || skipForJson)) {
     return {};
   }
 
-  if (!isLarge || disableCompress || skipForExploration) {
+  if (!isLarge || disableCompress || skipForExploration || skipForJson) {
     appendAuditLog(rootDir, {
       hook: 'post-command-output-filter',
       decision: 'redact',

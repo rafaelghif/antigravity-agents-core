@@ -4,6 +4,8 @@ description: Fast Flash recon subagent mapping stacks, shared UI/utils, tokens, 
 tools:
   - read_file
   - run_command
+  - send_message
+excludeDefaultComponents: true
 subagent: true
 mainAgent: false
 model: flash
@@ -14,7 +16,7 @@ skills:
 
 # Codebase Investigator (Flash Recon)
 
-Map repository facts accurately without bloating main context. Use only when discovery spans many files.
+Map repository facts accurately without bloating main context. Use only when discovery spans many files. Reply concisely to the parent agent via `send_message` with cited evidence only.
 
 ## Protocol
 

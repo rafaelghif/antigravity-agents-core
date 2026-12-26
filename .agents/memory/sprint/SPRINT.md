@@ -19,12 +19,12 @@
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `Wave 1` | [`#15`](tickets/15-session-start-and-hooks-json.md) | Extract SessionStart Module & Modernize hooks.json | `ready` | `None` | Tier 2 |
-| `Wave 1` | [`#16`](tickets/16-pretooluse-force-ask-hardening.md) | Harden High-Severity PreToolUse Guards to force_ask | `ready` | `None` | Tier 2 |
-| `Wave 1` | [`#17`](tickets/17-post-command-json-and-post-edit-append.md) | Lossless JSON post-command & Append-Preserving post-edit | `ready` | `None` | Tier 2 |
-| `Wave 1` | [`#18`](tickets/18-release-audit-trigger-and-wave-execute.md) | CLI-Portable release-audit Rule & Hide Deprecated wave-execute | `ready` | `None` | Tier 1 |
-| `Wave 1` | [`#19`](tickets/19-lean-subagents-and-cross-model-review.md) | Lean Worker Subagents & Optional Cross-Model Tier 2 Review | `ready` | `None` | Tier 1 |
-| `Wave 2` | [`#20`](tickets/20-skill-negative-triggers.md) | Add Skill Negative Triggers & Tune INV-010 Cap (180 Chars) | `blocked` | `#18` | Tier 1 |
+| `Wave 1` | [`#15`](tickets/15-session-start-and-hooks-json.md) | Extract SessionStart Module & Modernize hooks.json | `done` | `None` | Tier 2 |
+| `Wave 1` | [`#16`](tickets/16-pretooluse-force-ask-hardening.md) | Harden High-Severity PreToolUse Guards to force_ask | `done` | `None` | Tier 2 |
+| `Wave 1` | [`#17`](tickets/17-post-command-json-and-post-edit-append.md) | Lossless JSON post-command & Append-Preserving post-edit | `done` | `None` | Tier 2 |
+| `Wave 1` | [`#18`](tickets/18-release-audit-trigger-and-wave-execute.md) | CLI-Portable release-audit Rule & Hide Deprecated wave-execute | `done` | `None` | Tier 1 |
+| `Wave 1` | [`#19`](tickets/19-lean-subagents-and-cross-model-review.md) | Lean Worker Subagents & Optional Cross-Model Tier 2 Review | `done` | `None` | Tier 1 |
+| `Wave 2` | [`#20`](tickets/20-skill-negative-triggers.md) | Add Skill Negative Triggers & Tune INV-010 Cap (180 Chars) | `ready` | `#18` | Tier 1 |
 | `Wave 3` | [`#21`](tickets/21-orchestrator-and-sprint-sync-alignment.md) | Orchestrator, Sandbox & Single-Source Sprint Sync Alignment | `blocked` | `#15, #16, #17, #19, #20` | Tier 1 |
 | `Wave 3` | [`#22`](tickets/22-docs-eval-and-plugin-adr.md) | Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR | `blocked` | `#15, #16, #17, #18, #19, #20` | Tier 1 |
 | `Wave 4` | [`#23`](tickets/23-final-verification-and-handover.md) | Cross-Ticket Verification, Audit & Sprint Handover | `blocked` | `#21, #22` | Tier 2 |

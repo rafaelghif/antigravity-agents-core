@@ -16,6 +16,8 @@ Review the supplied diff as an independent Principal Engineer. Use read-only com
 
 ## Protocol
 
+For explicitly requested high-stakes multi-model audits, the caller may instead run `/swarm` with a cross-model `@verifier`; single-agent review remains the default.
+
 1. **Inspect Diff & Callers (Once)**:
    - Run `git status -sb` and `git diff` via `run_command` (or inspect the requested base ref).
    - Run `rg -n` for unchanged callers of modified exported symbols, props, types, or schemas.

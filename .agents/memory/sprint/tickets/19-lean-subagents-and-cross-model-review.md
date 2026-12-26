@@ -1,7 +1,7 @@
 # Ticket #19: Lean Worker Subagents & Optional Cross-Model Tier 2 Review
 
 - **Wave**: `Wave 1` | **Size**: `S` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#21, #22`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -24,9 +24,9 @@
 - **Happy Path Flow**: Narrow worker subagents run with smaller system prompts and still reply to parent via `send_message`. Tier 2 reviewers remain single-agent by default, with a clear note suggesting optional `/swarm` cross-model `@verifier` when the user explicitly requests independent multi-model review on high-risk diffs.
 - **Edge & Failure Flows**: Any subagent setting `excludeDefaultComponents: true` without listing `send_message` in `tools` fails `tests/aac.test.mjs` (prevents silent broken replies).
 - **Execution Checklist**:
-  - [ ] Step 1: Read `.agents/agents/codebase-investigator.md` and `.agents/agents/verification-runner.md` in full. Add `excludeDefaultComponents: true` and `- send_message` under `tools:` in both. Verify the body states concisely how to reply with structured evidence (since default system prompt sections are excluded). Keep `model: flash`, `commandExecutionPolicy: sandbox`, `mainAgent: false`, `subagent: true`, and zero write tools.
-  - [ ] Step 2: Add a 1–2 sentence optional note in `.agents/skills/code-review/SKILL.md` and `.agents/agents/adversarial-reviewer.md` mentioning `/swarm` with a cross-model `@verifier` for explicitly requested high-stakes Tier 2 audits (App `v2.43.0` also allows choosing a specific Gemini model for subagents), while keeping single-agent in-session review as default.
-  - [ ] Step 3: Update `tests/aac.test.mjs` (`P1-6`): assert `codebase-investigator.md` and `verification-runner.md` set `excludeDefaultComponents: true` + include `send_message`, assert EVERY subagent with `excludeDefaultComponents: true` includes `send_message`, and assert `codebase-investigator.md` / `verification-runner.md` also exclude `write_file`/`edit_file`. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
+  - [x] Step 1: Read `.agents/agents/codebase-investigator.md` and `.agents/agents/verification-runner.md` in full. Add `excludeDefaultComponents: true` and `- send_message` under `tools:` in both. Verify the body states concisely how to reply with structured evidence (since default system prompt sections are excluded). Keep `model: flash`, `commandExecutionPolicy: sandbox`, `mainAgent: false`, `subagent: true`, and zero write tools.
+  - [x] Step 2: Add a 1–2 sentence optional note in `.agents/skills/code-review/SKILL.md` and `.agents/agents/adversarial-reviewer.md` mentioning `/swarm` with a cross-model `@verifier` for explicitly requested high-stakes Tier 2 audits (App `v2.43.0` also allows choosing a specific Gemini model for subagents), while keeping single-agent in-session review as default.
+  - [x] Step 3: Update `tests/aac.test.mjs` (`P1-6`): assert `codebase-investigator.md` and `verification-runner.md` set `excludeDefaultComponents: true` + include `send_message`, assert EVERY subagent with `excludeDefaultComponents: true` includes `send_message`, and assert `codebase-investigator.md` / `verification-runner.md` also exclude `write_file`/`edit_file`. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -59,12 +59,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Record `ASM-001` in completion notes if live subagent invocation was not exercised in this session. Never touch `readOnlyReviewers`' `model` tiers (`inherit` / `pro`).
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `codebase-investigator.md` and `verification-runner.md` are validated, **BOTH** **SHALL** declare `excludeDefaultComponents: true`, include `send_message` in `tools`, keep `model: flash` and `commandExecutionPolicy: sandbox`, and omit `write_file`/`edit_file` (`REQ-005`, `INV-004`, `DEC-005`).
-- [ ] `AC-02`: **WHEN** `code-review/SKILL.md` and `adversarial-reviewer.md` are read, **BOTH** **SHALL** document optional cross-model `@verifier` via `/swarm` for Tier 2 diffs while keeping single-agent in-session review as the default (`REQ-005`, `DEC-005`).
-- [ ] `AC-03`: **WHEN** `tests/aac.test.mjs` inspects all 6 subagents in `.agents/agents/*.md`, **THE** test **SHALL** reject any unknown tool name, any write tool on read-only specialists, and any `excludeDefaultComponents: true` agent missing `send_message` (`SEC-004`, `DEC-005`).
+- [x] `AC-01`: **WHEN** `codebase-investigator.md` and `verification-runner.md` are validated, **BOTH** **SHALL** declare `excludeDefaultComponents: true`, include `send_message` in `tools`, keep `model: flash` and `commandExecutionPolicy: sandbox`, and omit `write_file`/`edit_file` (`REQ-005`, `INV-004`, `DEC-005`).
+- [x] `AC-02`: **WHEN** `code-review/SKILL.md` and `adversarial-reviewer.md` are read, **BOTH** **SHALL** document optional cross-model `@verifier` via `/swarm` for Tier 2 diffs while keeping single-agent in-session review as the default (`REQ-005`, `DEC-005`).
+- [x] `AC-03`: **WHEN** `tests/aac.test.mjs` inspects all 6 subagents in `.agents/agents/*.md`, **THE** test **SHALL** reject any unknown tool name, any write tool on read-only specialists, and any `excludeDefaultComponents: true` agent missing `send_message` (`SEC-004`, `DEC-005`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
+- **Post-Ticket Review**: `Tier 1 APPROVE` | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs -> exit 0 (21/21 pass). Note: ASM-001 (live subagent invocation with excludeDefaultComponents) unexercised in this session.`
 - **Downstream Contracts**: Lean worker subagent frontmatter + optional cross-model review guidance documented in `#22`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

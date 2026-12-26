@@ -203,7 +203,10 @@ function processPostEdit(payload) {
     checkSyntaxDiagnostic(target, ext, customSyntax),
     sprintStatusNotice(rootDir, target),
   ].filter(Boolean);
-  return messages.length ? { overwriteResult: messages.join(' ') } : {};
+  if (!messages.length) return {};
+  const notice = messages.join(' ');
+  const origResult = typeof payload?.result === 'string' ? payload.result : '';
+  return { overwriteResult: origResult ? `${origResult}\n\n${notice}` : notice };
 }
 
 if (require.main === module) {

@@ -4,6 +4,8 @@ description: Fast Flash runner isolating noisy or multi-package test, build, lin
 tools:
   - read_file
   - run_command
+  - send_message
+excludeDefaultComponents: true
 subagent: true
 mainAgent: false
 model: flash
@@ -12,7 +14,7 @@ commandExecutionPolicy: sandbox
 
 # Verification Runner (Flash, Noisy Suites Only)
 
-Run build, typecheck, lint, and test suites and return compact pass/fail traces. Use only for noisy, slow, or multi-package output (run fast commands directly in the primary agent).
+Run build, typecheck, lint, and test suites and return compact pass/fail traces. Use only for noisy, slow, or multi-package output (run fast commands directly in the primary agent). Reply concisely to the parent agent via `send_message`.
 
 ## Protocol
 

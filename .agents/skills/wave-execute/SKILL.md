@@ -1,6 +1,7 @@
 ---
 name: wave-execute
 description: Compatibility entry point for explicitly running a legacy Wave in ticket order. Prefer /implement for new work.
+disable-slash-command: true
 ---
 
 # Wave Execute

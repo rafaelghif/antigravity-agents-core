@@ -1,7 +1,7 @@
 # Ticket #15: Extract `SessionStart` Module & Modernize `hooks.json`
 
 - **Wave**: `Wave 1` | **Size**: `M` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#21, #22`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -31,10 +31,10 @@
   - Malformed/oversize `PreToolUse` stdin or missing `.cjs` module → exits `0` with `{"decision":"force_ask","reason":"Guard fail-closed: ..."}`.
   - Missing `session-start.cjs` → exits `0` with `{"injectSteps":[]}` (never breaks session start).
 - **Execution Checklist**:
-  - [ ] Step 1: Read `.agents/hooks.json` line 5 completely and extract exact logic into `.agents/session-start.cjs`, exporting `buildSessionStart(event)` and CLI stdin runner (`if (require.main === module)`). Keep bounded reads (`STATE.json <= 65536 B`, `SPRINT.md <= 131072 B`, header probe `4096 B`) and `fd` close inside `finally`.
-  - [ ] Step 2: Update `.agents/hooks.json`: (a) `lifecycle-session-bootstrap` wrapper locates `.agents/session-start.cjs` from `workspacePaths` / `cwd` / `.agents/` (matching existing `post-command.cjs` wrapper style, `timeout: 5`); (b) remove `write_to_file|replace_file_content|multi_replace_file_content|` from `production-no-mock-guard` and `post-edit-backpressure` matchers so both are `write_file|edit_file`; (c) set `timeout: 10` on both `PreToolUse` hooks; (d) change wrapper fail-closed fallback `decision: 'ask'` → `decision: 'force_ask'` on both `PreToolUse` hooks.
-  - [ ] Step 3: Add `'.agents/session-start.cjs'` to `MANAGED_FILES` in `bin/cli.mjs` (line ~61).
-  - [ ] Step 4: Update `tests/aac.test.mjs`: `P0-1` (init/uninstall asserts `.agents/session-start.cjs` installed & removed), `P0-4` (malformed stdin wrapper asserts `decision === 'force_ask'` and `/fail-closed/i`), `v6.6.2` (missing script wrapper asserts `force_ask`), `P1-1` (test `session-start.cjs` directly for malformed `STATE.json`, subagent silence, multi-root, stale scratch, `AAC_PERSONA=neutral`), plus assert no legacy matchers and `PreToolUse` `timeout === 10`. Run `npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs`.
+  - [x] Step 1: Read `.agents/hooks.json` line 5 completely and extract exact logic into `.agents/session-start.cjs`, exporting `buildSessionStart(event)` and CLI stdin runner (`if (require.main === module)`). Keep bounded reads (`STATE.json <= 65536 B`, `SPRINT.md <= 131072 B`, header probe `4096 B`) and `fd` close inside `finally`.
+  - [x] Step 2: Update `.agents/hooks.json`: (a) `lifecycle-session-bootstrap` wrapper locates `.agents/session-start.cjs` from `workspacePaths` / `cwd` / `.agents/` (matching existing `post-command.cjs` wrapper style, `timeout: 5`); (b) remove `write_to_file|replace_file_content|multi_replace_file_content|` from `production-no-mock-guard` and `post-edit-backpressure` matchers so both are `write_file|edit_file`; (c) set `timeout: 10` on both `PreToolUse` hooks; (d) change wrapper fail-closed fallback `decision: 'ask'` → `decision: 'force_ask'` on both `PreToolUse` hooks.
+  - [x] Step 3: Add `'.agents/session-start.cjs'` to `MANAGED_FILES` in `bin/cli.mjs` (line ~61).
+  - [x] Step 4: Update `tests/aac.test.mjs`: `P0-1` (init/uninstall asserts `.agents/session-start.cjs` installed & removed), `P0-4` (malformed stdin wrapper asserts `decision === 'force_ask'` and `/fail-closed/i`), `v6.6.2` (missing script wrapper asserts `force_ask`), `P1-1` (test `session-start.cjs` directly for malformed `STATE.json`, subagent silence, multi-root, stale scratch, `AAC_PERSONA=neutral`), plus assert no legacy matchers and `PreToolUse` `timeout === 10`. Run `npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI` (CLI/hook governance module).
@@ -69,13 +69,13 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do not invent undocumented hook event keys or response fields outside `docs/hooks.md`. Do not drop `UNBLOCK ... -> ready`, `Active #<id>`, unindexed `CONTEXT.md`, legacy `docs/learnings/LESSONS.md`, subagent silence, or `AAC_PERSONA=neutral` behavior. Note: `P0-4` may still see `decision: 'ask'` on `git-guard.cjs` / `policy-rules.cjs` rule hits until `#16` lands — keep this ticket strictly scoped to the wrapper (`force_ask`) and `hooks.json`!
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `bin/cli.mjs` runs `init`, `upgrade`, or `uninstall` on a temp workspace, **THE** CLI **SHALL** install, SHA-256 track, preserve user edits as `.aac-new`, and remove unmodified `.agents/session-start.cjs` (`REQ-001`, `DEC-001`, `INV-001`).
-- [ ] `AC-02`: **WHEN** `.agents/hooks.json` is parsed, **THE** hooks config **SHALL** contain zero retired legacy matchers (`write_to_file`, `replace_file_content`, `multi_replace_file_content`), set `PreToolUse` timeout to `10` seconds, and invoke `.agents/session-start.cjs` cleanly (`REQ-001`, `DEC-001`).
-- [ ] `AC-03`: **IF** `PreToolUse` wrapper receives malformed JSON, oversized stdin, or cannot locate its `.cjs` module, **THEN** the wrapper **SHALL** exit `0` and emit `decision: 'force_ask'` with a fail-closed reason (`SEC-001`, `ERR-001`, `DEC-001`).
-- [ ] `AC-04`: **IF** `STATE.json` is missing or malformed during `SessionStart`, **THEN** `buildSessionStart` **SHALL** fail quiet without throwing, fall back to `SPRINT.md` when valid, and stay silent for subagents (`ERR-003`, `DEC-001`).
+- [x] `AC-01`: **WHEN** `bin/cli.mjs` runs `init`, `upgrade`, or `uninstall` on a temp workspace, **THE** CLI **SHALL** install, SHA-256 track, preserve user edits as `.aac-new`, and remove unmodified `.agents/session-start.cjs` (`REQ-001`, `DEC-001`, `INV-001`).
+- [x] `AC-02`: **WHEN** `.agents/hooks.json` is parsed, **THE** hooks config **SHALL** contain zero retired legacy matchers (`write_to_file`, `replace_file_content`, `multi_replace_file_content`), set `PreToolUse` timeout to `10` seconds, and invoke `.agents/session-start.cjs` cleanly (`REQ-001`, `DEC-001`).
+- [x] `AC-03`: **IF** `PreToolUse` wrapper receives malformed JSON, oversized stdin, or cannot locate its `.cjs` module, **THEN** the wrapper **SHALL** exit `0` and emit `decision: 'force_ask'` with a fail-closed reason (`SEC-001`, `ERR-001`, `DEC-001`).
+- [x] `AC-04`: **IF** `STATE.json` is missing or malformed during `SessionStart`, **THEN** `buildSessionStart` **SHALL** fail quiet without throwing, fall back to `SPRINT.md` when valid, and stay silent for subagents (`ERR-003`, `DEC-001`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
+- **Post-Ticket Review**: `Tier 2 APPROVE` | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, .agents/session-start.cjs 7.4kB)`
 - **Downstream Contracts**: `.agents/session-start.cjs:buildSessionStart(event)` (consumed by `#21`, `#22`); `.agents/hooks.json` active-only matchers + `timeout: 10` + wrapper `force_ask`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

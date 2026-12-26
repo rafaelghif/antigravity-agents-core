@@ -1,7 +1,7 @@
 # Ticket #17: Lossless JSON `post-command` & Append-Preserving `post-edit`
 
 - **Wave**: `Wave 1` | **Size**: `M` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#21, #22`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -31,9 +31,9 @@
   - Note: careful with `EXPLORATION_CMD_RE`: match command tokens strictly at start of line (or after `;`/`&&`)? Keep existing `^\s*(?:...)\b` anchor so chained destructive commands don't match accidentally, and remember `EXPLORATION_PASSTHROUGH_MAX_BYTES` (`16 KB`) caps even safe commands. Note also `post-command` header text from Antigravity wraps `Command output:\n...`: handle BOTH raw JSON (`{...}`) AND Antigravity-wrapped stdout (`Command exited with code 0.\n\nCommand output:\n{...}`) carefully — check if extracting body after `Command output:\n` is valid JSON, or test both formats!
   - `post-edit.cjs` with empty/undefined `payload.result` → returns `{ overwriteResult: messages.join(' ') }` (backward-compatible with existing tests).
 - **Execution Checklist**:
-  - [ ] Step 1: Edit `.agents/post-command.cjs`: add `isValidJsonResult(text, maxBytes)` (supports raw JSON and `Command output:\n<json>`), read `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES` via existing `parseBoundedInt(..., 65536, 1024, 262144)`, expand `EXPLORATION_CMD_RE` to include `curl|jq|agy|rg|cat|head|tail`, and run skip check AFTER `redactText()` so secrets are ALWAYS scrubbed before passthrough.
-  - [ ] Step 2: Edit `.agents/post-edit.cjs` lines 202–206: if `messages.length === 0` return `{}`; else if `typeof payload.result === 'string' && payload.result.length > 0`, return `{ overwriteResult: `${payload.result}\n\n${messages.join(' ')}` }`, else `{ overwriteResult: messages.join(' ') }`.
-  - [ ] Step 3: Add tests in `tests/aac.test.mjs` covering: (a) 12 KB valid JSON passthrough uncompressed (raw & `Command output:` wrapped), (b) 12 KB valid JSON WITH secret redacted and still valid JSON, (c) 80 KB valid JSON compressed + spilled, (d) invalid `{broken` > 4 KB compressed without throw, (e) 200 KB noisy log `< 100 ms` (`NFR-001`), (f) `curl`/`jq` clean `<= 16 KB` passthrough, (g) `post-edit.cjs` preserves `payload.result` when appending syntax/sprint notice and works when `payload.result` is absent. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
+  - [x] Step 1: Edit `.agents/post-command.cjs`: add `isValidJsonResult(text, maxBytes)` (supports raw JSON and `Command output:\n<json>`), read `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES` via existing `parseBoundedInt(..., 65536, 1024, 262144)`, expand `EXPLORATION_CMD_RE` to include `curl|jq|agy|rg|cat|head|tail`, and run skip check AFTER `redactText()` so secrets are ALWAYS scrubbed before passthrough.
+  - [x] Step 2: Edit `.agents/post-edit.cjs` lines 202–206: if `messages.length === 0` return `{}`; else if `typeof payload.result === 'string' && payload.result.length > 0`, return `{ overwriteResult: `${payload.result}\n\n${messages.join(' ')}` }`, else `{ overwriteResult: messages.join(' ') }`.
+  - [x] Step 3: Add tests in `tests/aac.test.mjs` covering: (a) 12 KB valid JSON passthrough uncompressed (raw & `Command output:` wrapped), (b) 12 KB valid JSON WITH secret redacted and still valid JSON, (c) 80 KB valid JSON compressed + spilled, (d) invalid `{broken` > 4 KB compressed without throw, (e) 200 KB noisy log `< 100 ms` (`NFR-001`), (f) `curl`/`jq` clean `<= 16 KB` passthrough, (g) `post-edit.cjs` preserves `payload.result` when appending syntax/sprint notice and works when `payload.result` is absent. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -64,13 +64,13 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do not run `JSON.parse` when input bytes exceed `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`. Do not inflate output size beyond redacted input.
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `run_command` emits valid JSON `<= AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES` (default `65536 B`) with zero secrets, **THE** `processPostCommand` hook **SHALL** pass it through uncompressed (`REQ-003`, `NFR-001`, `DEC-003`).
-- [ ] `AC-02`: **IF** valid JSON or an exploration command (`curl`, `jq`, `agy`, `rg`, `cat`, `head`, `tail`) contains a secret literal, **THEN** `processPostCommand` **SHALL** redact it to `<REDACTED:rule>` while keeping output valid/parseable (`INV-002`, `SEC-003`, `DEC-003`).
-- [ ] `AC-03`: **WHEN** `run_command` emits valid JSON `> 65536 B` or invalid JSON `> minBytes/minLines`, **THEN** `processPostCommand` **SHALL** fall back to redacted compression within `100 ms` on `200 KB` input without throwing (`NFR-001`, `ERR-002`, `DEC-003`).
-- [ ] `AC-04`: **WHEN** `PostToolUse` edit payload includes non-empty `result` and a syntax or sprint notice fires, **THEN** `processPostEdit` **SHALL** preserve `payload.result` and append the notice in `overwriteResult` (`REQ-003`, `DEC-003`).
+- [x] `AC-01`: **WHEN** `run_command` emits valid JSON `<= AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES` (default `65536 B`) with zero secrets, **THE** `processPostCommand` hook **SHALL** pass it through uncompressed (`REQ-003`, `NFR-001`, `DEC-003`).
+- [x] `AC-02`: **IF** valid JSON or an exploration command (`curl`, `jq`, `agy`, `rg`, `cat`, `head`, `tail`) contains a secret literal, **THEN** `processPostCommand` **SHALL** redact it to `<REDACTED:rule>` while keeping output valid/parseable (`INV-002`, `SEC-003`, `DEC-003`).
+- [x] `AC-03`: **WHEN** `run_command` emits valid JSON `> 65536 B` or invalid JSON `> minBytes/minLines`, **THEN** `processPostCommand` **SHALL** fall back to redacted compression within `100 ms` on `200 KB` input without throwing (`NFR-001`, `ERR-002`, `DEC-003`).
+- [x] `AC-04`: **WHEN** `PostToolUse` edit payload includes non-empty `result` and a syntax or sprint notice fires, **THEN** `processPostEdit` **SHALL** preserve `payload.result` and append the notice in `overwriteResult` (`REQ-003`, `DEC-003`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
+- **Post-Ticket Review**: `Tier 2 APPROVE` | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs -> exit 0 (21/21 pass)`
 - **Downstream Contracts**: `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES` env var (documented in `#22`); `post-edit.cjs` append-preserving `overwriteResult`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

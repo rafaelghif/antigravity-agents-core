@@ -62,7 +62,7 @@ const MANAGED_FILES = new Set([
   'AGENTS.md', '.agents/mcp_config.example.json', '.agents/mcp.env.example',
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
   '.agents/policy-rules.cjs', '.agents/harness-config.cjs', '.agents/harness.example.json',
-  '.agents/post-command.cjs', '.agents/post-edit.cjs',
+  '.agents/post-command.cjs', '.agents/post-edit.cjs', '.agents/session-start.cjs',
 ]);
 
 // The manifest is user-writable and therefore untrusted: only AAC-managed paths inside the target

@@ -247,7 +247,7 @@ function checkGitGuard(payload) {
   const raw = String(payload?.toolCall?.args?.CommandLine || payload?.tool_input?.CommandLine || '').trim();
   const mode = String(process.env.AAC_GIT_GUARD_MODE || 'strict').trim().toLowerCase();
   const hit = inspectCommand(raw, mode);
-  const out = hit ? { decision: 'ask', reason: hit.reason } : { decision: 'allow' };
+  const out = hit ? { decision: 'force_ask', reason: hit.reason } : { decision: 'allow' };
   const root = Array.isArray(payload?.workspacePaths) && payload.workspacePaths[0] && path.isAbsolute(payload.workspacePaths[0])
     ? payload.workspacePaths[0]
     : process.cwd();
@@ -268,7 +268,7 @@ if (require.main === module) {
       const payload = JSON.parse(s || '{}');
       process.stdout.write(JSON.stringify(checkGitGuard(payload)) + '\n');
     } catch {
-      process.stdout.write(JSON.stringify({ decision: 'ask', reason: 'Guard fail-closed on unparseable payload.' }) + '\n');
+      process.stdout.write(JSON.stringify({ decision: 'force_ask', reason: 'Guard fail-closed on unparseable payload.' }) + '\n');
     }
   });
 } else {

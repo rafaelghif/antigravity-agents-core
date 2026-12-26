@@ -1,7 +1,7 @@
 # Ticket #16: Harden High-Severity `PreToolUse` Guards to `force_ask`
 
 - **Wave**: `Wave 1` | **Size**: `S` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#21, #22`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -28,9 +28,9 @@
   - Malformed `.agents/harness.json` during write guard → `{ decision: 'force_ask', rule: 'harness-config-error', reason: 'Guard fail-closed: ...' }`.
   - Non-secret synthetic mock (`const mockUsers = []`) or test skip (`it.skip(...)`) → `{ decision: 'ask', ... }`.
 - **Execution Checklist**:
-  - [ ] Step 1: Edit `.agents/git-guard.cjs` lines 253 and 272: change `decision: 'ask'` → `decision: 'force_ask'`.
-  - [ ] Step 2: Edit `.agents/policy-rules.cjs` `evaluateWriteGuard()`: change `decision: 'ask'` → `decision: 'force_ask'` on `harness-config-error` (line ~170) and `secret:*` (line ~182); keep `production-no-mock` and `anti-test-tampering` as `'ask'`.
-  - [ ] Step 3: Update affected test expectations in `tests/aac.test.mjs` (`P0-4` strict/legacy git corpus & `syntheticSecrets`, `webhookJsonLeak`, `v6.6.2` git-guard tests, `harness-config-error` test) with brief comments referencing `DEC-002`. Keep `production-no-mock` and `anti-test-tampering` assertions as `'ask'`. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
+  - [x] Step 1: Edit `.agents/git-guard.cjs` lines 253 and 272: change `decision: 'ask'` → `decision: 'force_ask'`.
+  - [x] Step 2: Edit `.agents/policy-rules.cjs` `evaluateWriteGuard()`: change `decision: 'ask'` → `decision: 'force_ask'` on `harness-config-error` (line ~170) and `secret:*` (line ~182); keep `production-no-mock` and `anti-test-tampering` as `'ask'`.
+  - [x] Step 3: Update affected test expectations in `tests/aac.test.mjs` (`P0-4` strict/legacy git corpus & `syntheticSecrets`, `webhookJsonLeak`, `v6.6.2` git-guard tests, `harness-config-error` test) with brief comments referencing `DEC-002`. Keep `production-no-mock` and `anti-test-tampering` assertions as `'ask'`. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -62,12 +62,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do not weaken or skip any entry in `strictBlockedGitCorpus` or `syntheticSecrets`. Do not use `deny` unconditionally.
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `git-destructive-guard` intercepts any blocked git command (protected push, force push, `reset --hard`, `clean -fd/-fdx`, `branch -D main`, `restore .`, `checkout -- .`, `switch --discard-changes`, `stash clear`, bulk push, remote tag delete), **THE** hook **SHALL** exit `0` with `decision: 'force_ask'` (`REQ-002`, `SEC-002`, `DEC-002`).
-- [ ] `AC-02`: **WHEN** `production-no-mock-guard` detects a secret leak rule or `harness-config-error`, **THE** hook **SHALL** exit `0` with `decision: 'force_ask'` without echoing any raw secret substring (`REQ-002`, `SEC-002`, `DEC-002`).
-- [ ] `AC-03`: **WHEN** `production-no-mock-guard` detects a non-secret synthetic-data violation or anti-test-tampering pattern, **THE** hook **SHALL** continue returning `decision: 'ask'` and safe inputs **SHALL** return `'allow'` (`REQ-002`, `DEC-002`).
+- [x] `AC-01`: **WHEN** `git-destructive-guard` intercepts any blocked git command (protected push, force push, `reset --hard`, `clean -fd/-fdx`, `branch -D main`, `restore .`, `checkout -- .`, `switch --discard-changes`, `stash clear`, bulk push, remote tag delete), **THE** hook **SHALL** exit `0` with `decision: 'force_ask'` (`REQ-002`, `SEC-002`, `DEC-002`).
+- [x] `AC-02`: **WHEN** `production-no-mock-guard` detects a secret leak rule or `harness-config-error`, **THE** hook **SHALL** exit `0` with `decision: 'force_ask'` without echoing any raw secret substring (`REQ-002`, `SEC-002`, `DEC-002`).
+- [x] `AC-03`: **WHEN** `production-no-mock-guard` detects a non-secret synthetic-data violation or anti-test-tampering pattern, **THE** hook **SHALL** continue returning `decision: 'ask'` and safe inputs **SHALL** return `'allow'` (`REQ-002`, `DEC-002`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
+- **Post-Ticket Review**: `Tier 2 APPROVE` | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs -> exit 0 (21/21 pass)`
 - **Downstream Contracts**: `git-guard.cjs` and `policy-rules.cjs` `force_ask` contract documented in `#22`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

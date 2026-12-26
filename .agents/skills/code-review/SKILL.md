@@ -17,7 +17,7 @@ Review the diff in the current session. Use [the shared rubric](references/revie
    - **Tier 1** (standard feature/ticket or multi-file diff) → Apply the core rubric.
    - **Tier 2** (auth/RBAC/tenancy, secrets, DB migrations, SSRF/path guards, or core seams) → Apply the core rubric and both security and architecture lenses. Prefer high reasoning for this tier.
 
-If explicitly asked for independent review, use at most one read-only reviewer (`implementation-reviewer` for Tier 1, `adversarial-reviewer` for Tier 2, or the requested specialist). Pass the base ref, exact diff scope, acceptance criteria and checks with exit codes. Ask for evidence only. The main agent owns all changes and the final verdict.
+If explicitly asked for independent review, use at most one read-only reviewer (`implementation-reviewer` for Tier 1, `adversarial-reviewer` for Tier 2, or the requested specialist). For high-stakes Tier 2 diffs when explicitly requested, you may also pair a cross-model `@verifier` via `/swarm` (single-agent in-session review remains the default). Pass the base ref, exact diff scope, acceptance criteria and checks with exit codes. Ask for evidence only. The main agent owns all changes and the final verdict.
 
 ## Direct review workflow
 1. Inspect the requested base and changed paths first, including staged and relevant untracked files. Read diff hunks and unchanged callers for changed contracts. Reuse evidence from the same snapshot.

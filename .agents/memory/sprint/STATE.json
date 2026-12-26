@@ -11,63 +11,83 @@
       "id": "DEC-001",
       "statement": "Extract SessionStart inline logic into .agents/session-start.cjs (registered in bin/cli.mjs MANAGED_FILES), remove retired legacy matchers (write_to_file, replace_file_content, multi_replace_file_content) from .agents/hooks.json, raise PreToolUse timeout from 5s to 10s, keep script-level fail-closed exit-0 JSON responses (force_ask on malformed/oversize/missing wrapper), and document host fail-open accurately.",
       "rejected": "Leaving 4.5 KB inline node -e in hooks.json; keeping retired matchers; falsely claiming Antigravity host enforces fail-closed for user/workspace hooks.",
-      "appliesTo": ["#15", "#22"],
+      "appliesTo": [
+        "#15",
+        "#22"
+      ],
       "locked": true
     },
     {
       "id": "DEC-002",
       "statement": "Use decision: 'force_ask' (ignoring cached Always Allow) for high-severity PreToolUse blocks in git-destructive-guard and production-no-mock-guard secret leaks (plus harness config errors); keep 'ask' for non-secret synthetic-data and anti-test-tampering warnings.",
       "rejected": "Unconditional 'deny' everywhere; keeping cacheable 'ask' for secrets and destructive git commands.",
-      "appliesTo": ["#16"],
+      "appliesTo": [
+        "#16"
+      ],
       "locked": true
     },
     {
       "id": "DEC-003",
       "statement": "Update .agents/post-command.cjs to skip compression for valid JSON/structured payloads <= AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES (1024..262144, default 65536) and add read-only JSON/inspection commands (curl, jq, agy, rg, cat, head, tail) to safe passthrough while ALWAYS running redactText(). Update .agents/post-edit.cjs to preserve and append to payload.result when present.",
       "rejected": "Disabling post-command.cjs entirely; compressing valid JSON > 4 KB; discarding edit confirmation output in post-edit.cjs.",
-      "appliesTo": ["#17"],
+      "appliesTo": [
+        "#17"
+      ],
       "locked": true
     },
     {
       "id": "DEC-004",
       "statement": "Change .agents/rules/release-audit.md from trigger: manual to trigger: model_decision for CLI/App/IDE parity. Set disable-slash-command: true on deprecated .agents/skills/wave-execute/SKILL.md while keeping its directory and backward-compatibility docs intact.",
       "rejected": "Deleting wave-execute; leaving release-audit.md unreachable via @-mention in agy CLI.",
-      "appliesTo": ["#18"],
+      "appliesTo": [
+        "#18"
+      ],
       "locked": true
     },
     {
       "id": "DEC-005",
       "statement": "Set excludeDefaultComponents: true with explicit send_message in tools on narrow worker subagents (codebase-investigator.md, verification-runner.md) with zero write tools; document optional cross-model @verifier via /swarm for Tier 2 reviews in code-review/SKILL.md and adversarial-reviewer.md while keeping single-agent review default.",
       "rejected": "Removing single-agent default or forcing /swarm on routine tickets.",
-      "appliesTo": ["#19"],
+      "appliesTo": [
+        "#19"
+      ],
       "locked": true
     },
     {
       "id": "DEC-006",
       "statement": "Add crisp negative triggers ('Don't use for...') naming the right sibling skill to 14 overlapping repo skills; adjust INV-010 skill description cap from 125 to 180 chars (keeping subagent descriptions <= 125 chars, total repo skill desc < 6,000 chars); leave ~/.agents/skills/ untouched by package code and document manual hygiene.",
       "rejected": "Keeping 125-char cap with zero negative triggers; automatically modifying ~/.agents/skills/ from bin/cli.mjs.",
-      "appliesTo": ["#20", "#22"],
+      "appliesTo": [
+        "#20",
+        "#22"
+      ],
       "locked": true
     },
     {
       "id": "DEC-007",
       "statement": "Align AGENTS.md (< 3,500 bytes, zero dropped rules, positive-first phrasing), implement/SKILL.md, to-tickets/SKILL.md, and .agents/rules/git-and-context.md with Antigravity Orchestrator (Neon/Carbon + Helium + 2-fail re-plan), native Terminal Sandbox + Deny > Ask > Allow, and single-source-of-truth sprint sync (STATE.json -> validate-board.mjs --sync).",
       "rejected": "Removing SPRINT.md; weakening AGENTS.md governance rules to shrink byte size.",
-      "appliesTo": ["#21"],
+      "appliesTo": [
+        "#21"
+      ],
       "locked": true
     },
     {
       "id": "DEC-008",
       "statement": "Refresh CONTEXT.md, README.md, and docs/agents/ against CLI 1.6.4 / App v2.43.1 (Workspace Trust Restricted Mode, statusLine ctx %, Sandbox/Deny, ~/.agents/skills/ hygiene checklist, eval rubric) and write ADR 0006 evaluating Agent Plugin packaging (plugin.json / portable hooks.json 1.1.0) without migrating bin/cli.mjs.",
       "rejected": "Silently migrating bin/cli.mjs to plugin.json; leaving docs pinned to CLI 1.6.1.",
-      "appliesTo": ["#22"],
+      "appliesTo": [
+        "#22"
+      ],
       "locked": true
     },
     {
       "id": "DEC-009",
       "statement": "Zero unrequested quality reduction, zero unrequested version bump (keep 6.7.4), and zero unrequested commit/push. Complete full cross-ticket verification & audit gate in terminal ticket #23.",
       "rejected": "Auto-bumping package.json or auto-committing without explicit user authorization.",
-      "appliesTo": ["#23"],
+      "appliesTo": [
+        "#23"
+      ],
       "locked": true
     }
   ],
@@ -77,54 +97,89 @@
       "wave": "Wave 1",
       "title": "Extract SessionStart Module & Modernize hooks.json",
       "file": "tickets/15-session-start-and-hooks-json.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["Do not alter git-guard.cjs or policy-rules.cjs rule severity (ticket #16).", "Do not alter post-command.cjs or post-edit.cjs logic (ticket #17).", "Do not bump package.json version."],
-      "doNotInvent": ["Do not invent undocumented hook event keys or response fields outside Antigravity hooks.md.", "Do not drop subagent silence, multi-root workspace, stale .scratch/handoff.md, or AAC_PERSONA=neutral behavior."],
-      "touchpoints": ["CREATE .agents/session-start.cjs", "MODIFY .agents/hooks.json", "MODIFY bin/cli.mjs", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not alter git-guard.cjs or policy-rules.cjs rule severity (ticket #16).",
+        "Do not alter post-command.cjs or post-edit.cjs logic (ticket #17).",
+        "Do not bump package.json version."
+      ],
+      "doNotInvent": [
+        "Do not invent undocumented hook event keys or response fields outside Antigravity hooks.md.",
+        "Do not drop subagent silence, multi-root workspace, stale .scratch/handoff.md, or AAC_PERSONA=neutral behavior."
+      ],
+      "touchpoints": [
+        "CREATE .agents/session-start.cjs",
+        "MODIFY .agents/hooks.json",
+        "MODIFY bin/cli.mjs",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Create .agents/session-start.cjs exporting buildSessionStart(payload) with bounded reads (64 KB STATE.json, 128 KB SPRINT.md, 4 KB header probe) and CLI stdin/stdout runner.", "done": false },
-        { "text": "Update .agents/hooks.json to invoke .agents/session-start.cjs, remove retired legacy matchers (write_to_file, replace_file_content, multi_replace_file_content), raise PreToolUse timeout from 5 to 10, and return force_ask on wrapper fail-closed errors.", "done": false },
-        { "text": "Register .agents/session-start.cjs in bin/cli.mjs MANAGED_FILES so init/upgrade/uninstall track and clean it via SHA-256 manifest.", "done": false },
-        { "text": "Add/update tests in tests/aac.test.mjs (P0-1, P0-4, P1-1, v6.6.2, new session-start tests) and run npm test && npm run pack:check && audit-diff.mjs.", "done": false }
+        {
+          "text": "Create .agents/session-start.cjs exporting buildSessionStart(payload) with bounded reads (64 KB STATE.json, 128 KB SPRINT.md, 4 KB header probe) and CLI stdin/stdout runner.",
+          "done": true
+        },
+        {
+          "text": "Update .agents/hooks.json to invoke .agents/session-start.cjs, remove retired legacy matchers (write_to_file, replace_file_content, multi_replace_file_content), raise PreToolUse timeout from 5 to 10, and return force_ask on wrapper fail-closed errors.",
+          "done": true
+        },
+        {
+          "text": "Register .agents/session-start.cjs in bin/cli.mjs MANAGED_FILES so init/upgrade/uninstall track and clean it via SHA-256 manifest.",
+          "done": true
+        },
+        {
+          "text": "Add/update tests in tests/aac.test.mjs (P0-1, P0-4, P1-1, v6.6.2, new session-start tests) and run npm test && npm run pack:check && audit-diff.mjs.",
+          "done": true
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN bin/cli.mjs runs init, upgrade, or uninstall on a temp workspace, THE CLI SHALL install, SHA-256 track, preserve user edits as .aac-new, and remove unmodified .agents/session-start.cjs.",
-          "decRefs": ["DEC-001"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-001"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-02",
           "ears": "WHEN .agents/hooks.json is parsed, THE hooks config SHALL contain zero retired legacy matchers (write_to_file, replace_file_content, multi_replace_file_content), set PreToolUse timeout to 10 seconds, and invoke .agents/session-start.cjs cleanly.",
-          "decRefs": ["DEC-001"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-001"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-03",
           "ears": "IF PreToolUse wrapper receives malformed JSON, oversized stdin, or cannot locate its .cjs module, THEN the wrapper SHALL exit 0 and emit decision 'force_ask' with a fail-closed reason.",
-          "decRefs": ["DEC-001"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-001"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-04",
           "ears": "IF STATE.json is missing or malformed during SessionStart, THEN buildSessionStart SHALL fail quiet without throwing, fall back to SPRINT.md when valid, and stay silent for subagents.",
-          "decRefs": ["DEC-001"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-001"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/session-start.cjs:buildSessionStart(event)",
+        ".agents/hooks.json (active matchers write_file|edit_file, PreToolUse timeout 10s, wrapper force_ask)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -132,45 +187,74 @@
       "wave": "Wave 1",
       "title": "Harden High-Severity PreToolUse Guards to force_ask",
       "file": "tickets/16-pretooluse-force-ask-hardening.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["Do not modify .agents/hooks.json matchers or timeouts (ticket #15).", "Do not convert non-secret synthetic-data or anti-test-tampering warnings to force_ask or deny.", "Do not echo raw secret values in any reason string."],
-      "doNotInvent": ["Do not add unconditional 'deny' that breaks authorized hotfix overrides.", "Do not weaken existing git-guard strict/legacy corpus coverage."],
-      "touchpoints": ["MODIFY .agents/git-guard.cjs", "MODIFY .agents/policy-rules.cjs", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not modify .agents/hooks.json matchers or timeouts (ticket #15).",
+        "Do not convert non-secret synthetic-data or anti-test-tampering warnings to force_ask or deny.",
+        "Do not echo raw secret values in any reason string."
+      ],
+      "doNotInvent": [
+        "Do not add unconditional 'deny' that breaks authorized hotfix overrides.",
+        "Do not weaken existing git-guard strict/legacy corpus coverage."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/git-guard.cjs",
+        "MODIFY .agents/policy-rules.cjs",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Update .agents/git-guard.cjs checkGitGuard() to return decision: 'force_ask' on all strict/legacy destructive or protected-branch hits (keeping fail-closed malformed stdin as 'force_ask').", "done": false },
-        { "text": "Update .agents/policy-rules.cjs evaluateWriteGuard() to return decision: 'force_ask' for secret:* and harness-config-error hits while keeping 'ask' for production-no-mock and anti-test-tampering.", "done": false },
-        { "text": "Update and extend P0-4 / v6.6.2 tests in tests/aac.test.mjs verifying force_ask vs ask distinction and non-echoing <REDACTED> reasons, then run npm test && audit-diff.mjs.", "done": false }
+        {
+          "text": "Update .agents/git-guard.cjs checkGitGuard() to return decision: 'force_ask' on all strict/legacy destructive or protected-branch hits (keeping fail-closed malformed stdin as 'force_ask').",
+          "done": true
+        },
+        {
+          "text": "Update .agents/policy-rules.cjs evaluateWriteGuard() to return decision: 'force_ask' for secret:* and harness-config-error hits while keeping 'ask' for production-no-mock and anti-test-tampering.",
+          "done": true
+        },
+        {
+          "text": "Update and extend P0-4 / v6.6.2 tests in tests/aac.test.mjs verifying force_ask vs ask distinction and non-echoing <REDACTED> reasons, then run npm test && audit-diff.mjs.",
+          "done": true
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN git-destructive-guard intercepts any blocked git command (protected push, force push, reset --hard, clean -fd/-fdx, branch -D main, restore ., checkout -- ., switch --discard-changes, stash clear, bulk push, remote tag delete), THE hook SHALL exit 0 with decision 'force_ask'.",
-          "decRefs": ["DEC-002"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-002"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-02",
           "ears": "WHEN production-no-mock-guard detects a secret leak rule or harness-config-error, THE hook SHALL exit 0 with decision 'force_ask' without echoing any raw secret substring.",
-          "decRefs": ["DEC-002"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-002"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-03",
           "ears": "WHEN production-no-mock-guard detects a non-secret synthetic-data violation or anti-test-tampering pattern, THE hook SHALL continue returning decision 'ask' and safe inputs SHALL return 'allow'.",
-          "decRefs": ["DEC-002"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-002"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/git-guard.cjs:checkGitGuard -> force_ask on blocked git/malformed stdin",
+        ".agents/policy-rules.cjs:evaluateWriteGuard -> force_ask on secret:* and harness-config-error; ask on mocks/tampering"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -178,53 +262,83 @@
       "wave": "Wave 1",
       "title": "Lossless JSON post-command & Append-Preserving post-edit",
       "file": "tickets/17-post-command-json-and-post-edit-append.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["Do not disable secret redaction on any path (passthrough, JSON skip, disabled compression, spill log).", "Do not modify .agents/hooks.json matchers (ticket #15)."],
-      "doNotInvent": ["Do not run JSON.parse on outputs larger than AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES.", "Do not throw on invalid JSON stdout or missing payload.result."],
-      "touchpoints": ["MODIFY .agents/post-command.cjs", "MODIFY .agents/post-edit.cjs", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not disable secret redaction on any path (passthrough, JSON skip, disabled compression, spill log).",
+        "Do not modify .agents/hooks.json matchers (ticket #15)."
+      ],
+      "doNotInvent": [
+        "Do not run JSON.parse on outputs larger than AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES.",
+        "Do not throw on invalid JSON stdout or missing payload.result."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/post-command.cjs",
+        "MODIFY .agents/post-edit.cjs",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Update .agents/post-command.cjs with AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES (1024..262144, default 65536), safe valid-JSON passthrough check after redactText(), and expanded read-only EXPLORATION_CMD_RE (curl, jq, agy, rg, cat, head, tail).", "done": false },
-        { "text": "Update .agents/post-edit.cjs processPostEdit() to preserve and append syntax/sprint notices to payload.result when non-empty (returning notices alone only when payload.result is empty/absent).", "done": false },
-        { "text": "Add targeted unit & latency tests in tests/aac.test.mjs for JSON <= 64 KB passthrough, secret-in-JSON redaction, > 64 KB JSON compression, malformed JSON fallback, curl/jq passthrough, and post-edit append preservation; run npm test && audit-diff.mjs.", "done": false }
+        {
+          "text": "Update .agents/post-command.cjs with AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES (1024..262144, default 65536), safe valid-JSON passthrough check after redactText(), and expanded read-only EXPLORATION_CMD_RE (curl, jq, agy, rg, cat, head, tail).",
+          "done": true
+        },
+        {
+          "text": "Update .agents/post-edit.cjs processPostEdit() to preserve and append syntax/sprint notices to payload.result when non-empty (returning notices alone only when payload.result is empty/absent).",
+          "done": true
+        },
+        {
+          "text": "Add targeted unit & latency tests in tests/aac.test.mjs for JSON <= 64 KB passthrough, secret-in-JSON redaction, > 64 KB JSON compression, malformed JSON fallback, curl/jq passthrough, and post-edit append preservation; run npm test && audit-diff.mjs.",
+          "done": true
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN run_command emits valid JSON <= AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES (default 65536 B) with zero secrets, THE processPostCommand hook SHALL pass it through uncompressed.",
-          "decRefs": ["DEC-003"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-003"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-02",
           "ears": "IF valid JSON or an exploration command (curl, jq, agy, rg, cat, head, tail) contains a secret literal, THEN processPostCommand SHALL redact it to <REDACTED:rule> while keeping output valid/parseable.",
-          "decRefs": ["DEC-003"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-003"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-03",
           "ears": "WHEN run_command emits valid JSON > 65536 B or invalid JSON > minBytes/minLines, THEN processPostCommand SHALL fall back to redacted compression within 100 ms on 200 KB input without throwing.",
-          "decRefs": ["DEC-003"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-003"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-04",
           "ears": "WHEN PostToolUse edit payload includes non-empty result and a syntax or sprint notice fires, THEN processPostEdit SHALL preserve payload.result and append the notice in overwriteResult.",
-          "decRefs": ["DEC-003"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-003"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/post-command.cjs:AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES (default 65536), lossless redacted JSON passthrough",
+        ".agents/post-edit.cjs:processPostEdit appends notice to payload.result"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -232,37 +346,62 @@
       "wave": "Wave 1",
       "title": "CLI-Portable release-audit Rule & Hide Deprecated wave-execute",
       "file": "tickets/18-release-audit-trigger-and-wave-execute.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["Do not delete .agents/skills/wave-execute/ directory.", "Do not drop any rubric item or supply-chain evidence requirement from release-audit.md."],
-      "doNotInvent": ["Do not invent undocumented frontmatter flags beyond docs/skills.md (disable-slash-command) and docs/rules.md (model_decision)."],
-      "touchpoints": ["MODIFY .agents/rules/release-audit.md", "MODIFY .agents/skills/wave-execute/SKILL.md", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not delete .agents/skills/wave-execute/ directory.",
+        "Do not drop any rubric item or supply-chain evidence requirement from release-audit.md."
+      ],
+      "doNotInvent": [
+        "Do not invent undocumented frontmatter flags beyond docs/skills.md (disable-slash-command) and docs/rules.md (model_decision)."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/rules/release-audit.md",
+        "MODIFY .agents/skills/wave-execute/SKILL.md",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Switch .agents/rules/release-audit.md frontmatter from trigger: manual to trigger: model_decision with a sharp description covering pre-release, production-readiness, and supply-chain audits, and update its activation note.", "done": false },
-        { "text": "Add disable-slash-command: true to .agents/skills/wave-execute/SKILL.md YAML frontmatter while keeping name, description, and body backward-compatible.", "done": false },
-        { "text": "Add assertions in tests/aac.test.mjs (P1-6) verifying release-audit.md is model_decision (no active CLI-dead trigger: manual) and wave-execute declares disable-slash-command: true; run npm test && audit-diff.mjs.", "done": false }
+        {
+          "text": "Switch .agents/rules/release-audit.md frontmatter from trigger: manual to trigger: model_decision with a sharp description covering pre-release, production-readiness, and supply-chain audits, and update its activation note.",
+          "done": true
+        },
+        {
+          "text": "Add disable-slash-command: true to .agents/skills/wave-execute/SKILL.md YAML frontmatter while keeping name, description, and body backward-compatible.",
+          "done": true
+        },
+        {
+          "text": "Add assertions in tests/aac.test.mjs (P1-6) verifying release-audit.md is model_decision (no active CLI-dead trigger: manual) and wave-execute declares disable-slash-command: true; run npm test && audit-diff.mjs.",
+          "done": true
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN .agents/rules/release-audit.md is inspected, THE frontmatter SHALL declare trigger: model_decision and retain all 7 audit sections plus Supply chain evidence unchanged.",
-          "decRefs": ["DEC-004"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-004"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-02",
           "ears": "WHEN .agents/skills/wave-execute/SKILL.md is inspected, THE frontmatter SHALL set disable-slash-command: true while keeping the skill directory and backward-compatibility guide intact.",
-          "decRefs": ["DEC-004"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-004"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/rules/release-audit.md (trigger: model_decision)",
+        ".agents/skills/wave-execute/SKILL.md (disable-slash-command: true)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -270,45 +409,76 @@
       "wave": "Wave 1",
       "title": "Lean Worker Subagents & Optional Cross-Model Tier 2 Review",
       "file": "tickets/19-lean-subagents-and-cross-model-review.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
-      "outOfScope": ["Do not make /swarm mandatory or remove single-agent review default.", "Do not add write_file or edit_file to any read-only subagent or reviewer.", "Do not touch skills descriptions (ticket #20)."],
-      "doNotInvent": ["Do not omit send_message when setting excludeDefaultComponents: true (subagent would lose reply capability).", "Do not use undocumented Antigravity tool names."],
-      "touchpoints": ["MODIFY .agents/agents/codebase-investigator.md", "MODIFY .agents/agents/verification-runner.md", "MODIFY .agents/agents/adversarial-reviewer.md", "MODIFY .agents/skills/code-review/SKILL.md", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not make /swarm mandatory or remove single-agent review default.",
+        "Do not add write_file or edit_file to any read-only subagent or reviewer.",
+        "Do not touch skills descriptions (ticket #20)."
+      ],
+      "doNotInvent": [
+        "Do not omit send_message when setting excludeDefaultComponents: true (subagent would lose reply capability).",
+        "Do not use undocumented Antigravity tool names."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/agents/codebase-investigator.md",
+        "MODIFY .agents/agents/verification-runner.md",
+        "MODIFY .agents/agents/adversarial-reviewer.md",
+        "MODIFY .agents/skills/code-review/SKILL.md",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Read full contents of codebase-investigator.md and verification-runner.md, then add excludeDefaultComponents: true and send_message to tools while keeping commandExecutionPolicy: sandbox, mainAgent: false, model: flash, and zero write tools.", "done": false },
-        { "text": "Add concise optional cross-model @verifier via /swarm note for high-risk Tier 2 diffs to code-review/SKILL.md and adversarial-reviewer.md while keeping single-agent review as the default.", "done": false },
-        { "text": "Strengthen tests/aac.test.mjs (P1-6) to verify every subagent with excludeDefaultComponents: true explicitly includes send_message and zero read-only agents declare write_file/edit_file; run npm test && audit-diff.mjs.", "done": false }
+        {
+          "text": "Read full contents of codebase-investigator.md and verification-runner.md, then add excludeDefaultComponents: true and send_message to tools while keeping commandExecutionPolicy: sandbox, mainAgent: false, model: flash, and zero write tools.",
+          "done": true
+        },
+        {
+          "text": "Add concise optional cross-model @verifier via /swarm note for high-risk Tier 2 diffs to code-review/SKILL.md and adversarial-reviewer.md while keeping single-agent review as the default.",
+          "done": true
+        },
+        {
+          "text": "Strengthen tests/aac.test.mjs (P1-6) to verify every subagent with excludeDefaultComponents: true explicitly includes send_message and zero read-only agents declare write_file/edit_file; run npm test && audit-diff.mjs.",
+          "done": true
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN codebase-investigator.md and verification-runner.md are validated, BOTH SHALL declare excludeDefaultComponents: true, include send_message in tools, keep model: flash and commandExecutionPolicy: sandbox, and omit write_file/edit_file.",
-          "decRefs": ["DEC-005"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-02",
           "ears": "WHEN code-review/SKILL.md and adversarial-reviewer.md are read, BOTH SHALL document optional cross-model @verifier via /swarm for Tier 2 diffs while keeping single-agent in-session review as the default.",
-          "decRefs": ["DEC-005"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         },
         {
           "id": "AC-03",
           "ears": "WHEN tests/aac.test.mjs inspects all 6 subagents in .agents/agents/*.md, THE test SHALL reject any unknown tool name, any write tool on read-only specialists, and any excludeDefaultComponents: true agent missing send_message.",
-          "decRefs": ["DEC-005"],
-          "passes": false,
-          "evidence": "",
+          "decRefs": [
+            "DEC-005"
+          ],
+          "passes": true,
+          "evidence": "npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs -> exit 0 (21/21 pass, 86 files packed, session-start.cjs 7.4kB)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/agents/{codebase-investigator,verification-runner}.md (excludeDefaultComponents: true, send_message, read-only flash)",
+        "Optional /swarm @verifier noted in code-review/SKILL.md & adversarial-reviewer.md (ASM-001 pending live subagent check)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -316,22 +486,57 @@
       "wave": "Wave 2",
       "title": "Add Skill Negative Triggers & Tune INV-010 Cap (180 Chars)",
       "file": "tickets/20-skill-negative-triggers.md",
-      "status": "blocked",
-      "blockedBy": ["#18"],
+      "status": "ready",
+      "blockedBy": [
+        "#18"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Do not modify ~/.agents/skills/ or any file outside this repository.", "Do not rewrite skill bodies beyond YAML description frontmatter (body workflow alignment belongs to #21)."],
-      "doNotInvent": ["Do not insert unquoted ': ' inside YAML description lines.", "Do not exceed 180 characters on any skill description or 6,000 total description characters across all 20 repo skills."],
-      "touchpoints": ["MODIFY .agents/skills/discover/SKILL.md", "MODIFY .agents/skills/to-spec/SKILL.md", "MODIFY .agents/skills/to-tickets/SKILL.md", "MODIFY .agents/skills/domain-modeling/SKILL.md", "MODIFY .agents/skills/codebase-design/SKILL.md", "MODIFY .agents/skills/research/SKILL.md", "MODIFY .agents/skills/implement/SKILL.md", "MODIFY .agents/skills/code-review/SKILL.md", "MODIFY .agents/skills/self-learn/SKILL.md", "MODIFY .agents/skills/browsing/SKILL.md", "MODIFY .agents/skills/handoff/SKILL.md", "MODIFY .agents/skills/safe-refactor/SKILL.md", "MODIFY .agents/skills/diagnosing-bugs/SKILL.md", "MODIFY .agents/skills/tdd/SKILL.md", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not modify ~/.agents/skills/ or any file outside this repository.",
+        "Do not rewrite skill bodies beyond YAML description frontmatter (body workflow alignment belongs to #21)."
+      ],
+      "doNotInvent": [
+        "Do not insert unquoted ': ' inside YAML description lines.",
+        "Do not exceed 180 characters on any skill description or 6,000 total description characters across all 20 repo skills."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/skills/discover/SKILL.md",
+        "MODIFY .agents/skills/to-spec/SKILL.md",
+        "MODIFY .agents/skills/to-tickets/SKILL.md",
+        "MODIFY .agents/skills/domain-modeling/SKILL.md",
+        "MODIFY .agents/skills/codebase-design/SKILL.md",
+        "MODIFY .agents/skills/research/SKILL.md",
+        "MODIFY .agents/skills/implement/SKILL.md",
+        "MODIFY .agents/skills/code-review/SKILL.md",
+        "MODIFY .agents/skills/self-learn/SKILL.md",
+        "MODIFY .agents/skills/browsing/SKILL.md",
+        "MODIFY .agents/skills/handoff/SKILL.md",
+        "MODIFY .agents/skills/safe-refactor/SKILL.md",
+        "MODIFY .agents/skills/diagnosing-bugs/SKILL.md",
+        "MODIFY .agents/skills/tdd/SKILL.md",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Update YAML description of all 14 overlapping repo skills to add a crisp 1-clause negative trigger ('Don't use for...; use <sibling> instead.') staying <= 180 chars with zero unquoted colon-space.", "done": false },
-        { "text": "Update tests/aac.test.mjs (P1-6) skill description cap from 125 to 180 chars (keeping subagent descriptions <= 125 chars), add total repo skill desc char budget assertion (< 6,000 chars), and assert negative-trigger presence on the 14 overlapping skills.", "done": false },
-        { "text": "Run npm test && audit-diff.mjs and confirm zero YAML parse errors and zero broken cross-references.", "done": false }
+        {
+          "text": "Update YAML description of all 14 overlapping repo skills to add a crisp 1-clause negative trigger ('Don't use for...; use <sibling> instead.') staying <= 180 chars with zero unquoted colon-space.",
+          "done": false
+        },
+        {
+          "text": "Update tests/aac.test.mjs (P1-6) skill description cap from 125 to 180 chars (keeping subagent descriptions <= 125 chars), add total repo skill desc char budget assertion (< 6,000 chars), and assert negative-trigger presence on the 14 overlapping skills.",
+          "done": false
+        },
+        {
+          "text": "Run npm test && audit-diff.mjs and confirm zero YAML parse errors and zero broken cross-references.",
+          "done": false
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN all 14 overlapping repo skills are validated, EACH description SHALL contain a negative trigger clause ('Don't use for') naming the right sibling skill without unquoted YAML colon-space.",
-          "decRefs": ["DEC-006"],
+          "decRefs": [
+            "DEC-006"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -339,7 +544,9 @@
         {
           "id": "AC-02",
           "ears": "WHEN tests/aac.test.mjs measures all 20 repo skill descriptions, EVERY description SHALL be <= 180 chars, total description length SHALL be < 6,000 chars, and every subagent description SHALL remain <= 125 chars.",
-          "decRefs": ["DEC-006"],
+          "decRefs": [
+            "DEC-006"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -355,21 +562,51 @@
       "title": "Orchestrator, Sandbox & Single-Source Sprint Sync Alignment",
       "file": "tickets/21-orchestrator-and-sprint-sync-alignment.md",
       "status": "blocked",
-      "blockedBy": ["#15", "#16", "#17", "#19", "#20"],
+      "blockedBy": [
+        "#15",
+        "#16",
+        "#17",
+        "#19",
+        "#20"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Do not drop SPRINT.md or legacy SPRINT.md-only validation support.", "Do not remove any AGENTS.md invariant asserted by tests/aac.test.mjs (P1-6 / v6.7.2).", "Do not exceed 3,500 bytes on AGENTS.md."],
-      "doNotInvent": ["Do not invent undocumented Orchestrator CLI flags or model names outside docs/models.md.", "Do not weaken security, zero-hardcoding, or verification requirements."],
-      "touchpoints": ["MODIFY AGENTS.md", "MODIFY .agents/skills/implement/SKILL.md", "MODIFY .agents/skills/to-tickets/SKILL.md", "MODIFY .agents/rules/git-and-context.md", "MODIFY tests/aac.test.mjs"],
+      "outOfScope": [
+        "Do not drop SPRINT.md or legacy SPRINT.md-only validation support.",
+        "Do not remove any AGENTS.md invariant asserted by tests/aac.test.mjs (P1-6 / v6.7.2).",
+        "Do not exceed 3,500 bytes on AGENTS.md."
+      ],
+      "doNotInvent": [
+        "Do not invent undocumented Orchestrator CLI flags or model names outside docs/models.md.",
+        "Do not weaken security, zero-hardcoding, or verification requirements."
+      ],
+      "touchpoints": [
+        "MODIFY AGENTS.md",
+        "MODIFY .agents/skills/implement/SKILL.md",
+        "MODIFY .agents/skills/to-tickets/SKILL.md",
+        "MODIFY .agents/rules/git-and-context.md",
+        "MODIFY tests/aac.test.mjs"
+      ],
       "steps": [
-        { "text": "Refine AGENTS.md wording to positive-first clarity where safe, referencing Orchestrator/Sandbox posture and STATE.json as canonical source synced via validate-board.mjs --sync, while preserving EVERY tested invariant and keeping byte size < 3,500 B.", "done": false },
-        { "text": "Update implement/SKILL.md, to-tickets/SKILL.md, and .agents/rules/git-and-context.md so agents update STATE.json once and run validate-board.mjs --sync --check-locks to mirror SPRINT.md and ticket status headers (instead of manually editing 3 files), plus concise Orchestrator (Neon/Carbon planner + Helium executor + 2-fail re-plan) and Terminal Sandbox guidance.", "done": false },
-        { "text": "Verify all existing P1-6, P1-8, v6.7.2, and v6.7.3 assertions pass and add focused assertions for single-source sync & Orchestrator guidance; run npm test && audit-diff.mjs.", "done": false }
+        {
+          "text": "Refine AGENTS.md wording to positive-first clarity where safe, referencing Orchestrator/Sandbox posture and STATE.json as canonical source synced via validate-board.mjs --sync, while preserving EVERY tested invariant and keeping byte size < 3,500 B.",
+          "done": false
+        },
+        {
+          "text": "Update implement/SKILL.md, to-tickets/SKILL.md, and .agents/rules/git-and-context.md so agents update STATE.json once and run validate-board.mjs --sync --check-locks to mirror SPRINT.md and ticket status headers (instead of manually editing 3 files), plus concise Orchestrator (Neon/Carbon planner + Helium executor + 2-fail re-plan) and Terminal Sandbox guidance.",
+          "done": false
+        },
+        {
+          "text": "Verify all existing P1-6, P1-8, v6.7.2, and v6.7.3 assertions pass and add focused assertions for single-source sync & Orchestrator guidance; run npm test && audit-diff.mjs.",
+          "done": false
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN AGENTS.md is measured, THE file SHALL be strictly < 3,500 UTF-8 bytes and retain every invariant checked by P1-6 and v6.7.2 tests.",
-          "decRefs": ["DEC-007"],
+          "decRefs": [
+            "DEC-007"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -377,7 +614,9 @@
         {
           "id": "AC-02",
           "ears": "WHEN implement/SKILL.md, to-tickets/SKILL.md, and git-and-context.md describe sprint status transitions, ALL THREE SHALL designate STATE.json as canonical source synced to SPRINT.md and ticket headers via validate-board.mjs --sync --check-locks.",
-          "decRefs": ["DEC-007"],
+          "decRefs": [
+            "DEC-007"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -385,7 +624,9 @@
         {
           "id": "AC-03",
           "ears": "WHEN implement/SKILL.md is read, IT SHALL align multi-step execution with Antigravity Orchestrator (planner/executor/2-fail re-plan) and Terminal Sandbox + Deny > Ask > Allow layering without referencing wave-execute or invoke_subagent.",
-          "decRefs": ["DEC-007"],
+          "decRefs": [
+            "DEC-007"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -401,22 +642,58 @@
       "title": "Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR",
       "file": "tickets/22-docs-eval-and-plugin-adr.md",
       "status": "blocked",
-      "blockedBy": ["#15", "#16", "#17", "#18", "#19", "#20"],
+      "blockedBy": [
+        "#15",
+        "#16",
+        "#17",
+        "#18",
+        "#19",
+        "#20"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Do not migrate bin/cli.mjs to Agent Plugin packaging (ADR evaluation only).", "Do not bump package.json or version lockstep strings (keep 6.7.4).", "Do not write agent-workflow docs into docs/ except existing platform/reference files in docs/agents/."],
-      "doNotInvent": ["Do not fabricate live benchmark token numbers; document reproducible eval rubric and mark unmeasured items clearly.", "Do not break any relative markdown link checked by P1-7."],
-      "touchpoints": ["MODIFY CONTEXT.md", "MODIFY README.md", "MODIFY docs/agents/antigravity-platform.md", "MODIFY docs/agents/skill-directory.md", "CREATE .agents/memory/adr/0006-agent-plugin-packaging-evaluation.md"],
+      "outOfScope": [
+        "Do not migrate bin/cli.mjs to Agent Plugin packaging (ADR evaluation only).",
+        "Do not bump package.json or version lockstep strings (keep 6.7.4).",
+        "Do not write agent-workflow docs into docs/ except existing platform/reference files in docs/agents/."
+      ],
+      "doNotInvent": [
+        "Do not fabricate live benchmark token numbers; document reproducible eval rubric and mark unmeasured items clearly.",
+        "Do not break any relative markdown link checked by P1-7."
+      ],
+      "touchpoints": [
+        "MODIFY CONTEXT.md",
+        "MODIFY README.md",
+        "MODIFY docs/agents/antigravity-platform.md",
+        "MODIFY docs/agents/skill-directory.md",
+        "CREATE .agents/memory/adr/0006-agent-plugin-packaging-evaluation.md"
+      ],
       "steps": [
-        { "text": "Update CONTEXT.md (§2 env var AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES, §5 .agents/session-start.cjs, §6 INV-003 host fail-open vs script fail-closed + force_ask, INV-010 180-char skill cap) and README.md (hooks, Sandbox/Deny, Workspace Trust note, manual ~/.agents/skills/ hygiene tip).", "done": false },
-        { "text": "Update docs/agents/antigravity-platform.md and docs/agents/skill-directory.md for CLI 1.6.4 / App v2.43.1, Workspace Trust Restricted Mode, statusLine ctx %, force_ask/host fail-open semantics, release-audit model_decision, wave-execute hidden slash flag, excludeDefaultComponents, optional cross-model /swarm @verifier, and reproducible eval rubric (pass rate, tool calls, total/cache tokens, hook false positives).", "done": false },
-        { "text": "Write .agents/memory/adr/0006-agent-plugin-packaging-evaluation.md evaluating plugin.json / portable hooks.json 1.1.0 vs bin/cli.mjs (covering force_ask, mergeHooks, SHA-256 backups, Windows, and decision to keep bin/cli.mjs canonical for now).", "done": false },
-        { "text": "Verify relative markdown links and README/CONTEXT lockstep via npm test (P1-7) and npm run pack:check.", "done": false }
+        {
+          "text": "Update CONTEXT.md (§2 env var AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES, §5 .agents/session-start.cjs, §6 INV-003 host fail-open vs script fail-closed + force_ask, INV-010 180-char skill cap) and README.md (hooks, Sandbox/Deny, Workspace Trust note, manual ~/.agents/skills/ hygiene tip).",
+          "done": false
+        },
+        {
+          "text": "Update docs/agents/antigravity-platform.md and docs/agents/skill-directory.md for CLI 1.6.4 / App v2.43.1, Workspace Trust Restricted Mode, statusLine ctx %, force_ask/host fail-open semantics, release-audit model_decision, wave-execute hidden slash flag, excludeDefaultComponents, optional cross-model /swarm @verifier, and reproducible eval rubric (pass rate, tool calls, total/cache tokens, hook false positives).",
+          "done": false
+        },
+        {
+          "text": "Write .agents/memory/adr/0006-agent-plugin-packaging-evaluation.md evaluating plugin.json / portable hooks.json 1.1.0 vs bin/cli.mjs (covering force_ask, mergeHooks, SHA-256 backups, Windows, and decision to keep bin/cli.mjs canonical for now).",
+          "done": false
+        },
+        {
+          "text": "Verify relative markdown links and README/CONTEXT lockstep via npm test (P1-7) and npm run pack:check.",
+          "done": false
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN CONTEXT.md and README.md are checked against code, BOTH SHALL accurately reflect .agents/session-start.cjs, AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES, force_ask vs host fail-open behavior, 180-char skill description cap, and version 6.7.4 lockstep.",
-          "decRefs": ["DEC-001", "DEC-006", "DEC-008"],
+          "decRefs": [
+            "DEC-001",
+            "DEC-006",
+            "DEC-008"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -424,7 +701,10 @@
         {
           "id": "AC-02",
           "ears": "WHEN docs/agents/antigravity-platform.md and docs/agents/skill-directory.md are inspected, BOTH SHALL document CLI 1.6.4 / App v2.43.1 capabilities (Workspace Trust Restricted Mode, statusLine ctx %, Terminal Sandbox + Deny > Ask > Allow, manual ~/.agents/skills/ hygiene checklist, and reproducible eval rubric) with zero broken links.",
-          "decRefs": ["DEC-006", "DEC-008"],
+          "decRefs": [
+            "DEC-006",
+            "DEC-008"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -432,7 +712,9 @@
         {
           "id": "AC-03",
           "ears": "WHEN .agents/memory/adr/0006-agent-plugin-packaging-evaluation.md is read, IT SHALL compare plugin.json / portable hooks.json 1.1.0 against bin/cli.mjs across force_ask, mergeHooks, SHA-256 conflict backup, and Windows support, with clear revisit triggers.",
-          "decRefs": ["DEC-008"],
+          "decRefs": [
+            "DEC-008"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -448,22 +730,49 @@
       "title": "Cross-Ticket Verification, Audit & Sprint Handover",
       "file": "tickets/23-final-verification-and-handover.md",
       "status": "blocked",
-      "blockedBy": ["#21", "#22"],
+      "blockedBy": [
+        "#21",
+        "#22"
+      ],
       "externalBlocker": null,
-      "outOfScope": ["Do not bump package.json version, create git tags, commit, or push without explicit user authorization.", "Do not add new features or speculative refactors during final verification."],
-      "doNotInvent": ["Do not mark the sprint DONE with any failing test, stale evidence, or skipped assertion."],
-      "touchpoints": ["MODIFY .agents/memory/sprint/STATE.json", "MODIFY .agents/memory/sprint/SPRINT.md", "MODIFY .agents/memory/sprint/PROGRESS.md", "MODIFY .agents/memory/sprint/HANDOFF.md"],
+      "outOfScope": [
+        "Do not bump package.json version, create git tags, commit, or push without explicit user authorization.",
+        "Do not add new features or speculative refactors during final verification."
+      ],
+      "doNotInvent": [
+        "Do not mark the sprint DONE with any failing test, stale evidence, or skipped assertion."
+      ],
+      "touchpoints": [
+        "MODIFY .agents/memory/sprint/STATE.json",
+        "MODIFY .agents/memory/sprint/SPRINT.md",
+        "MODIFY .agents/memory/sprint/PROGRESS.md",
+        "MODIFY .agents/memory/sprint/HANDOFF.md"
+      ],
       "steps": [
-        { "text": "Run npm test && npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs and confirm exit 0 with zero secrets, mocks, stubs, or test tampering.", "done": false },
-        { "text": "Confirm version lockstep remains 6.7.4, AGENTS.md < 3,500 B, all relative markdown links resolve, and all Tickets #15-#22 have filled §7 proofs.", "done": false },
-        { "text": "Perform a final Tier 2 cross-ticket /code-review of git diff focusing on hook security (force_ask, redaction), CLI manifest parity (session-start.cjs), and zero quality regression.", "done": false },
-        { "text": "Run validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks (or without --check-locks if baseline untracked), update PROGRESS.md and HANDOFF.md to complete, and report exact commands + exit codes + deferred OQ-001/OQ-002 to the user.", "done": false }
+        {
+          "text": "Run npm test && npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs and confirm exit 0 with zero secrets, mocks, stubs, or test tampering.",
+          "done": false
+        },
+        {
+          "text": "Confirm version lockstep remains 6.7.4, AGENTS.md < 3,500 B, all relative markdown links resolve, and all Tickets #15-#22 have filled §7 proofs.",
+          "done": false
+        },
+        {
+          "text": "Perform a final Tier 2 cross-ticket /code-review of git diff focusing on hook security (force_ask, redaction), CLI manifest parity (session-start.cjs), and zero quality regression.",
+          "done": false
+        },
+        {
+          "text": "Run validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks (or without --check-locks if baseline untracked), update PROGRESS.md and HANDOFF.md to complete, and report exact commands + exit codes + deferred OQ-001/OQ-002 to the user.",
+          "done": false
+        }
       ],
       "acceptance": [
         {
           "id": "AC-01",
           "ears": "WHEN npm test && npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs run on the final working tree, ALL commands SHALL exit 0 with zero secret, mock, or test-tampering findings.",
-          "decRefs": ["DEC-009"],
+          "decRefs": [
+            "DEC-009"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -471,7 +780,9 @@
         {
           "id": "AC-02",
           "ears": "WHEN validate-board.mjs validates STATE.json and SPRINT.md --spec=.agents/memory/specs/antigravity-v2-alignment.md, THE validator SHALL exit 0 with boardStatus 'DONE' and zero unresolved locked-decision diffs.",
-          "decRefs": ["DEC-009"],
+          "decRefs": [
+            "DEC-009"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true
@@ -479,7 +790,9 @@
         {
           "id": "AC-03",
           "ears": "WHEN the sprint completes, package.json version SHALL remain '6.7.4', no unrequested git commit/push SHALL occur, and HANDOFF.md SHALL summarize exact evidence plus deferred OQ-001/OQ-002.",
-          "decRefs": ["DEC-009"],
+          "decRefs": [
+            "DEC-009"
+          ],
           "passes": false,
           "evidence": "",
           "locked": true

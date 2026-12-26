@@ -1,11 +1,11 @@
 ---
-trigger: manual
-description: "Pre-release production readiness, supply-chain, security, and ops audit rubric."
+trigger: model_decision
+description: "Apply for pre-release, production-readiness, supply-chain, or CVE/SBOM audits."
 ---
 
 # Release & Production Readiness Audit Rubric
 
-> Activation: `trigger: manual` (`@`-mention in Antigravity App/IDE or explicit release audit request).
+> Activation: `trigger: model_decision` (works in Antigravity App, IDE, and `agy` CLI).
 
 1. **Zero Production Fakes**: Confirm zero `mock*`, `fake*`, `dummy*`, or `TODO` stubs exist in production paths.
 2. **DRY & Shared UI**: Confirm zero duplicate UI primitives, parallel formatters/fetchers, or hardcoded theme values.

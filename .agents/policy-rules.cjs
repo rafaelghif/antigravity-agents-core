@@ -171,7 +171,7 @@ function evaluateWriteGuard(payload) {
       configExempt = harnessConfig.isExemptFromConfig(file, rootDir);
     } catch (err) {
       return {
-        decision: 'ask',
+        decision: 'force_ask',
         rule: 'harness-config-error',
         reason: `Guard fail-closed: ${err.message}`,
       };
@@ -185,7 +185,7 @@ function evaluateWriteGuard(payload) {
   const matchedSecrets = secretExempt ? [] : matchSecretRules(body);
   if (matchedSecrets.length) {
     return {
-      decision: 'ask',
+      decision: 'force_ask',
       rule: `secret:${matchedSecrets.join(',')}`,
       reason: `Blocked by V6 Secret Leak Guard (${matchedSecrets.join(', ')}): credential/private-key literal detected (<REDACTED>). Load secrets from env/config instead.`,
     };

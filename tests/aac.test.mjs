@@ -169,6 +169,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness-config.cjs')), true, 'init must install harness-config.cjs');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-command.cjs')), true, 'init must install post-command.cjs');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-edit.cjs')), true, 'init must install post-edit.cjs');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'session-start.cjs')), true, 'init must install session-start.cjs');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.example.json')), true, 'init must install harness.example.json');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.json')), false, 'init must not copy AAC repo-local harness.json into target repos');
     execFileSync(process.execPath, [cliPath, 'upgrade', '--target', tmpDir], { encoding: 'utf8' });
@@ -275,6 +276,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness-config.cjs')), false, 'unmodified harness-config.cjs must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-command.cjs')), false, 'unmodified post-command.cjs must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'post-edit.cjs')), false, 'unmodified post-edit.cjs must be removed on uninstall');
+    assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'session-start.cjs')), false, 'unmodified session-start.cjs must be removed on uninstall');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'harness.example.json')), false, 'unmodified harness.example.json must be removed on uninstall');
     const postUninstallHooks = JSON.parse(fs.readFileSync(dstHooksPath, 'utf8'));
     assert.deepEqual(postUninstallHooks, { 'custom-user-hook': { enabled: true, Stop: [] } }, 'uninstall must remove AAC-managed hooks while preserving custom hooks');
@@ -412,7 +414,8 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
 
   for (const cmd of destructiveGitCorpus) {
     const out = runHook(gitHookCmd, { toolCall: { args: { CommandLine: cmd } } });
-    assert.equal(out.decision, 'ask', `Expected 'ask' for push to main: ${cmd}`);
+    // DEC-002: high-severity protected-branch pushes require force_ask (ignore cached Always Allow)
+    assert.equal(out.decision, 'force_ask', `Expected 'force_ask' for push to main: ${cmd}`);
   }
 
   const strictBlockedGitCorpus = [
@@ -437,9 +440,10 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
 
   for (const cmd of strictBlockedGitCorpus) {
     const out = runHook(gitHookCmd, { toolCall: { args: { CommandLine: cmd } } });
-    assert.equal(out.decision, 'ask', `Expected 'ask' in strict mode for: ${cmd}`);
+    // DEC-002: destructive git ops require force_ask in strict mode
+    assert.equal(out.decision, 'force_ask', `Expected 'force_ask' in strict mode for: ${cmd}`);
     const legacyOut = runHook(gitHookCmd, { toolCall: { args: { CommandLine: cmd } } }, repoRoot, { AAC_GIT_GUARD_MODE: 'legacy' });
-    const expectedLegacy = /\bpush\b.*?\b(release\/|production|staging)\b/i.test(cmd) ? 'ask' : 'allow';
+    const expectedLegacy = /\bpush\b.*?\b(release\/|production|staging)\b/i.test(cmd) ? 'force_ask' : 'allow';
     assert.equal(legacyOut.decision, expectedLegacy, `Expected '${expectedLegacy}' in legacy mode for: ${cmd}`);
   }
 
@@ -552,7 +556,8 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
   const multiEditBypass = runHook(mockHookCmd, { toolCall: { args: { Path: 'src/repo/account.ts', Edits: [{ Target: 'const a = 1;', Replacement: 'const fakeDb = {};' }] } } });
   assert.equal(multiEditBypass.decision, 'ask', 'production-no-mock-guard must intercept mock patterns inside edit_file Edits array');
   const multiEditSecretBypass = runHook(mockHookCmd, { toolCall: { args: { Path: 'src/config/keys.ts', Edits: [{ Target: 'x', Replacement: `const k = '${'sk_' + 'live_' + '1234567890abcdef1234'}';` }] } } });
-  assert.equal(multiEditSecretBypass.decision, 'ask', 'Secret Leak Guard must intercept secret literals inside edit_file Edits array');
+  // DEC-002: secret leaks require force_ask (ignore cached Always Allow)
+  assert.equal(multiEditSecretBypass.decision, 'force_ask', 'Secret Leak Guard must force_ask on secret literals inside edit_file Edits array');
   assert.match(multiEditSecretBypass.reason, /Secret Leak Guard/i);
 
   // Dart / Flutter test files are allowed mocks, but blocked on test tampering
@@ -576,19 +581,19 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
   ];
   for (const [label, secretVal] of syntheticSecrets) {
     const secretLeak = runHook(mockHookCmd, { toolCall: { args: { Path: 'lib/config/env.dart', Content: `const val = '${secretVal}';` } } });
-    assert.equal(secretLeak.decision, 'ask', `Secret Leak Guard must block ${label}`);
+    assert.equal(secretLeak.decision, 'force_ask', `Secret Leak Guard must force_ask on ${label}`);
     assert.match(secretLeak.reason, /Secret Leak Guard/i);
     assert.equal(secretLeak.reason.includes(secretVal), false, `Secret Leak Guard must never echo raw ${label}`);
   }
   const safeTemplateUri = runHook(mockHookCmd, { toolCall: { args: { Path: 'src/config/db.ts', Content: 'const dsn = `postgres://${process.env.DB_USER}:${process.env.DB_PASS}@localhost:5432/app`;' } } });
   assert.equal(safeTemplateUri.decision, 'allow', 'Parameterized env DB URI must not trigger Secret Leak Guard');
   const webhookJsonLeak = runHook(mockHookCmd, { toolCall: { args: { Path: 'src/webhooks.json', Content: `{"token":"${'gh' + 'p_' + '1234567890abcdefghij123456'}"}` } } });
-  assert.equal(webhookJsonLeak.decision, 'ask', 'Only root/named hooks.json/package.json are exempt, never src/webhooks.json');
+  assert.equal(webhookJsonLeak.decision, 'force_ask', 'Only root/named hooks.json/package.json are exempt, never src/webhooks.json');
 
-  // Guard payloads that cannot be parsed must fail closed (ask), never silently allow.
+  // Guard payloads that cannot be parsed must fail closed (force_ask), never silently allow.
   for (const [name, cmd] of [['git-destructive-guard', gitHookCmd], ['production-no-mock-guard', mockHookCmd]]) {
     const out = runHookRaw(cmd, '{ this is not json');
-    assert.equal(out.decision, 'ask', `${name} must fail closed on malformed stdin, not allow`);
+    assert.equal(out.decision, 'force_ask', `${name} must fail closed with force_ask on malformed stdin, not allow`);
     assert.match(out.reason, /fail-closed/i, `${name} must explain the fail-closed decision`);
   }
 
@@ -1037,7 +1042,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     assert.match(skillBody, /## Decision tree/, `Missing '## Decision tree' in ${dir}`);
     const descLine = (frontmatter.match(/^description:(.*)$/m) || [])[1] || '';
     assert.doesNotMatch(descLine, /:\s/, `Unquoted colon-space in ${dir} description breaks YAML parsing`);
-    const builtinSlash = new Set(['plan', 'compact', 'context', 'agents', 'teamwork', 'browser', 'grill-me', 'learn', 'goal', 'schedule', 'boost', 'usage']);
+    const builtinSlash = new Set(['plan', 'compact', 'context', 'agents', 'teamwork', 'swarm', 'browser', 'grill-me', 'learn', 'goal', 'schedule', 'boost', 'usage']);
     for (const ref of skillBody.matchAll(/(?:^|[\s(`])\/([a-z][a-z-]+)\b/g)) {
       if (builtinSlash.has(ref[1])) continue;
       assert.equal(fs.existsSync(path.join(skillsDir, ref[1], 'SKILL.md')), true, `${dir} routes to unknown skill /${ref[1]}`);
@@ -1060,6 +1065,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     'Subagent set drifted from the documented catalog',
   );
   const readOnlyReviewers = new Set(['adversarial-reviewer.md', 'architecture-planner.md', 'implementation-reviewer.md', 'security-auditor.md']);
+  const readOnlyWorkers = new Set(['codebase-investigator.md', 'verification-runner.md']);
   const reviewTiers = new Map([
     ['implementation-reviewer.md', 'inherit'],
     ['adversarial-reviewer.md', 'pro'],
@@ -1076,10 +1082,13 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     if (reviewTiers.has(file)) assert.equal(frontmatterValue(frontmatter, 'model'), reviewTiers.get(file));
     assert.match(frontmatter, /mainAgent:\s*false/, `Subagent ${file} should not be selectable as a main agent`);
     const toolMatches = [...frontmatter.matchAll(/^\s*-\s*([a-z_]+)\s*$/gm)].map((m) => m[1]);
+    if (frontmatterValue(frontmatter, 'excludeDefaultComponents') === 'true') {
+      assert.equal(toolMatches.includes('send_message'), true, `Subagent ${file} sets excludeDefaultComponents: true and must declare send_message in tools`);
+    }
     for (const tool of toolMatches) {
       assert.equal(officialTools.has(tool), true, `Subagent ${file} references unknown Antigravity tool '${tool}' (can hang the subagent)`);
-      if (readOnlyReviewers.has(file)) {
-        assert.equal(tool === 'write_file' || tool === 'edit_file', false, `Reviewer subagent ${file} must be read-only (INV-006): remove '${tool}'`);
+      if (readOnlyReviewers.has(file) || readOnlyWorkers.has(file)) {
+        assert.equal(tool === 'write_file' || tool === 'edit_file', false, `Read-only subagent ${file} must omit '${tool}' (INV-006)`);
       }
     }
     const skillMatches = [...frontmatter.matchAll(/^\s*-\s*((?:\.\.\/|\/\/\.agents\/)?skills\/[a-z0-9-]+)\s*$/gm)];
@@ -1564,9 +1573,9 @@ test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session 
   const outsideCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-outside-cwd-'));
   try {
     const resolved = runHook(gitHookCmd, { workspacePaths: [repoRoot], toolCall: { args: { CommandLine: 'git push origin main' } } }, outsideCwd);
-    assert.equal(resolved.decision, 'ask');
+    assert.equal(resolved.decision, 'force_ask');
     const missing = runHook(gitHookCmd, { workspacePaths: [outsideCwd], toolCall: { args: { CommandLine: 'git status' } } }, outsideCwd);
-    assert.equal(missing.decision, 'ask', 'Missing git-guard.cjs must fail closed');
+    assert.equal(missing.decision, 'force_ask', 'Missing git-guard.cjs must fail closed with force_ask');
     assert.match(missing.reason, /fail-closed/i);
 
     // Opt-in audit log records sanitized metadata only
@@ -1575,11 +1584,11 @@ test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session 
       conversationId: 'conv-audit-1',
       toolCall: { args: { Path: 'src/a.ts', Content: `const s = '${'sk_' + 'live_' + '1234567890abcdef1234'}';` } },
     }, repoRoot, { AAC_HOOK_AUDIT_LOG: '1' });
-    assert.equal(logged.decision, 'ask');
+    assert.equal(logged.decision, 'force_ask');
     const auditLog = fs.readFileSync(path.join(outsideCwd, '.scratch', 'hook-audit.jsonl'), 'utf8').trim();
     const record = JSON.parse(auditLog);
     assert.equal(record.hook, 'production-no-mock-guard');
-    assert.equal(record.decision, 'ask');
+    assert.equal(record.decision, 'force_ask');
     assert.equal(record.rule, 'secret:stripe-key');
     assert.equal(record.conversationId, 'conv-audit-1');
     assert.ok(!auditLog.includes('1234567890abcdef1234'), 'Audit log must never store secrets or payloads');
@@ -2051,7 +2060,7 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     fs.copyFileSync(path.join(repoRoot, '.agents', 'git-guard.cjs'), path.join(ws, '.agents', 'git-guard.cjs'));
     fs.copyFileSync(path.join(repoRoot, '.agents', 'policy-rules.cjs'), path.join(ws, '.agents', 'policy-rules.cjs'));
     const out = runHook(gitHookCmd, { workspacePaths: [ws], toolCall: { args: { CommandLine: 'git push origin main' } } }, decoyCwd);
-    assert.equal(out.decision, 'ask', 'hooks.json must load workspacePaths/.agents/git-guard.cjs instead of cwd decoy');
+    assert.equal(out.decision, 'force_ask', 'hooks.json must load workspacePaths/.agents/git-guard.cjs instead of cwd decoy');
   } finally {
     fs.rmSync(tmpShadow, { recursive: true, force: true });
   }
@@ -2071,7 +2080,7 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     'git stash clear',
     'git push origin :refs/tags/v6.6.2',
   ]) {
-    assert.equal(runHook(gitHookCmd, { toolCall: { args: { CommandLine: blocked } } }).decision, 'ask', `Expected 'ask' for: ${blocked}`);
+    assert.equal(runHook(gitHookCmd, { toolCall: { args: { CommandLine: blocked } } }).decision, 'force_ask', `Expected 'force_ask' for: ${blocked}`);
   }
   assert.equal(runHook(gitHookCmd, { toolCall: { args: { CommandLine: 'echo "foo; git push origin main"' } } }).decision, 'allow', 'Quoted semicolon inside echo must not false-positive');
 
@@ -2081,7 +2090,7 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     const pr = require(${JSON.stringify(path.join(repoRoot, '.agents/policy-rules.cjs'))});
     for (const file of ['package.json', '.agents/hooks.json', '.agents/harness.json']) {
       const res = pr.evaluateWriteGuard({ toolCall: { args: { TargetFile: file, CodeContent: '{"k":"' + 'ghp_' + '1234567890abcdefghij123456"}' } } });
-      assert.equal(res.decision, 'ask', 'Must scan secrets inside ' + file);
+      assert.equal(res.decision, 'force_ask', 'Must force_ask on secrets inside ' + file);
     }
     for (const [id, val] of [
       ['sendgrid-key', 'SG.' + 'abcdefghijklmnopqrstuv.' + '1234567890abcdefghijklmnopqrstuvwxyz012345'],
@@ -2108,9 +2117,10 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     const wsB = path.join(tmpPc, 'wsB');
     fs.mkdirSync(wsA, { recursive: true });
     fs.mkdirSync(wsB, { recursive: true });
-    const oneLine = JSON.stringify({ items: Array.from({ length: 300 }, (_, i) => ({ id: i, text: 'hello world padding' })) });
+    const oneLine = JSON.stringify({ items: Array.from({ length: 2000 }, (_, i) => ({ id: i, text: 'hello world padding payload' })) });
+    assert.ok(Buffer.byteLength(oneLine, 'utf8') > 65536, 'Oversize JSON fixture must exceed 64 KB passthrough limit');
     const oneLineOut = runHook(postCmdHook, { workspacePaths: [wsA, wsB], cwd: wsB, result: oneLine }, repoRoot);
-    assert.ok(oneLineOut.overwriteResult && oneLineOut.overwriteResult.length < oneLine.length, 'Single-line JSON must compress, never inflate');
+    assert.ok(oneLineOut.overwriteResult && oneLineOut.overwriteResult.length < oneLine.length, 'Single-line JSON > 64 KB must compress, never inflate');
     assert.equal(fs.existsSync(path.join(wsB, '.scratch', 'last-cmd.log')), true, 'Spill log must land in cwd-matched workspace wsB');
     assert.equal(fs.existsSync(path.join(wsA, '.scratch', 'last-cmd.log')), false, 'Spill log must not leak into wsA');
     const findOut = Array.from({ length: 120 }, (_, i) => `./src/file-${i}.ts`).join('\n');
@@ -2601,4 +2611,100 @@ test('v6.7.3 auto-unblock & lockstep sync: stale blocked detection, --sync, exte
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('antigravity-v2-alignment Wave 1 (#15-#19): hooks, force_ask, lossless JSON, append post-edit, CLI rule, hidden legacy skill, lean subagents', () => {
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+
+  // #15: no retired legacy matchers, PreToolUse timeout = 10, session-start.cjs extracted & resilient
+  for (const [name, cfg] of Object.entries(hooks)) {
+    for (const evt of ['PreToolUse', 'PostToolUse']) {
+      for (const group of cfg[evt] || []) {
+        assert.doesNotMatch(group.matcher || '', /\b(write_to_file|replace_file_content|multi_replace_file_content)\b/, `${name}.${evt} must not keep retired legacy matchers`);
+        if (evt === 'PreToolUse') {
+          for (const h of group.hooks || []) {
+            assert.equal(h.timeout, 10, `${name}.PreToolUse timeout must be 10s`);
+          }
+        }
+      }
+    }
+  }
+  assert.match(hooks['lifecycle-session-bootstrap'].SessionStart[0].command, /session-start\.cjs/);
+  const tmpSess = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-sess-malformed-'));
+  try {
+    fs.mkdirSync(path.join(tmpSess, '.agents', 'memory', 'sprint'), { recursive: true });
+    fs.writeFileSync(path.join(tmpSess, '.agents', 'memory', 'sprint', 'STATE.json'), '{broken json');
+    fs.writeFileSync(path.join(tmpSess, '.agents', 'memory', 'sprint', 'SPRINT.md'), '# Sprint\n| `Wave 1` | [`#01`](tickets/01.md) | One | `ready` |\n');
+    const sessRes = runHook(hooks['lifecycle-session-bootstrap'].SessionStart[0].command, { workspacePaths: [tmpSess] }, repoRoot);
+    assert.match(JSON.stringify(sessRes), /Active #01 \(ready\)/, 'Malformed STATE.json must fail quiet and fall back to valid SPRINT.md');
+  } finally {
+    fs.rmSync(tmpSess, { recursive: true, force: true });
+  }
+
+  // #16: harness-config-error returns force_ask while mock/tamper remain ask
+  const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cfg-force-'));
+  try {
+    fs.mkdirSync(path.join(tmpCfg, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmpCfg, '.agents', 'harness.json'), '{bad json');
+    const cfgOut = runHook(hookCommand(hooks, 'production-no-mock-guard'), {
+      workspacePaths: [tmpCfg],
+      toolCall: { args: { Path: path.join(tmpCfg, 'src', 'a.ts'), Content: 'export const x = 1;' } },
+    }, repoRoot);
+    assert.equal(cfgOut.decision, 'force_ask', 'Malformed harness.json must fail closed with force_ask');
+  } finally {
+    fs.rmSync(tmpCfg, { recursive: true, force: true });
+  }
+
+  // #17: post-command JSON <= 64 KB passthrough (raw & wrapped) + secret redaction + curl/jq + invalid fallback + latency + post-edit append
+  const postCmdHook = hooks['post-command-output-filter'].PostToolUse[0].hooks[0].command;
+  const smallJson = JSON.stringify({ releases: Array.from({ length: 180 }, (_, i) => ({ v: `1.${i}.0`, note: 'release notes text' })) });
+  assert.ok(Buffer.byteLength(smallJson, 'utf8') > 4096 && Buffer.byteLength(smallJson, 'utf8') <= 65536);
+  assert.deepEqual(runHook(postCmdHook, { result: smallJson, toolCall: { args: { CommandLine: 'node -e "x"' } } }, repoRoot), {}, 'Valid JSON <= 64 KB must pass through uncompressed');
+  const wrappedJson = `Command exited with code 0.\n\nCommand output:\n${smallJson}\n`;
+  assert.deepEqual(runHook(postCmdHook, { result: wrappedJson, toolCall: { args: { CommandLine: 'curl -s https://example.com' } } }, repoRoot), {}, 'Wrapped JSON <= 64 KB must pass through uncompressed');
+  const secretVal = 'gh' + 'p_' + '1234567890abcdefghij123456';
+  const jsonWithSecret = JSON.stringify({ token: secretVal, items: Array.from({ length: 180 }, (_, i) => ({ i })) });
+  const redactedJsonOut = runHook(postCmdHook, { result: jsonWithSecret, toolCall: { args: { CommandLine: 'curl -s https://example.com' } } }, repoRoot);
+  assert.ok(redactedJsonOut.overwriteResult && !redactedJsonOut.overwriteResult.includes(secretVal), 'Secret inside JSON passthrough must be redacted');
+  assert.doesNotThrow(() => JSON.parse(redactedJsonOut.overwriteResult), 'Redacted JSON passthrough must stay valid JSON');
+  const curlText = 'line ok\n'.repeat(600);
+  assert.deepEqual(runHook(postCmdHook, { result: curlText, toolCall: { args: { CommandLine: 'curl -s https://example.com' } } }, repoRoot), {}, 'Read-only curl <= 16 KB must pass through');
+  const badJson = '{' + 'x: 1,\n'.repeat(900);
+  const badJsonOut = runHook(postCmdHook, { result: badJson, toolCall: { args: { CommandLine: 'node -e "x"' } } }, repoRoot);
+  assert.match(badJsonOut.overwriteResult || '', /AAC Output Filter/, 'Invalid JSON > 4 KB must fall back to compression');
+  const noisy = 'build step info line\n'.repeat(10000);
+  const t0 = Date.now();
+  const noisyOut = runHook(postCmdHook, { result: noisy, toolCall: { args: { CommandLine: 'npm run build' } } }, repoRoot);
+  assert.ok(noisyOut.overwriteResult && noisyOut.overwriteResult.includes('AAC Output Filter'));
+  assert.ok(Date.now() - t0 < 1000, 'post-command hook wrapper including Node startup must stay fast');
+
+  const tmpEdit = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-post-edit-append-'));
+  try {
+    const badFile = path.join(tmpEdit, 'bad.mjs');
+    fs.writeFileSync(badFile, 'export function broken( { return 1; }\n');
+    const out = runHook(hooks['post-edit-backpressure'].PostToolUse[0].hooks[0].command, {
+      workspacePaths: [tmpEdit],
+      result: 'Edited bad.mjs (1 replacement).',
+      toolCall: { args: { Path: badFile } },
+    }, repoRoot);
+    assert.match(out.overwriteResult || '', /^Edited bad\.mjs \(1 replacement\)\.\n\nPostToolUse Back-Pressure:/, 'post-edit must preserve payload.result and append diagnostic');
+  } finally {
+    fs.rmSync(tmpEdit, { recursive: true, force: true });
+  }
+
+  // #18: release-audit uses model_decision (CLI-portable) and wave-execute hides slash command
+  const releaseFm = readFrontmatter(path.join(repoRoot, '.agents', 'rules', 'release-audit.md'));
+  assert.equal(frontmatterValue(releaseFm, 'trigger'), 'model_decision', 'release-audit.md must work in CLI via model_decision');
+  const waveFm = readFrontmatter(path.join(repoRoot, '.agents', 'skills', 'wave-execute', 'SKILL.md'));
+  assert.equal(frontmatterValue(waveFm, 'disable-slash-command'), 'true', 'wave-execute must set disable-slash-command: true');
+
+  // #19: flash worker subagents use excludeDefaultComponents + send_message; Tier 2 docs note optional /swarm @verifier
+  for (const worker of ['codebase-investigator.md', 'verification-runner.md']) {
+    const wFm = readFrontmatter(path.join(repoRoot, '.agents', 'agents', worker));
+    assert.equal(frontmatterValue(wFm, 'excludeDefaultComponents'), 'true');
+    assert.match(wFm, /-\s*send_message\b/);
+    assert.equal(frontmatterValue(wFm, 'model'), 'flash');
+  }
+  assert.match(fs.readFileSync(path.join(repoRoot, '.agents', 'skills', 'code-review', 'SKILL.md'), 'utf8'), /\/swarm.*@verifier|@verifier.*\/swarm/);
+  assert.match(fs.readFileSync(path.join(repoRoot, '.agents', 'agents', 'adversarial-reviewer.md'), 'utf8'), /\/swarm.*@verifier|@verifier.*\/swarm/);
 });
