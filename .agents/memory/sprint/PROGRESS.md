@@ -8,3 +8,6 @@
 | `2026-12-26` | `#29` | `done` | Zero-LLM `CODEMAP.md` (`--codemap`, `--write-codemap`, `--check-stale`) + `< 50 ms` `session-start.cjs` missing/unindexed/stale drift probe (`hasProjectManifest` gated). `npm test` 26/26 pass. | `#32` |
 | `2026-12-26` | `#30` | `done` | `harness-config.cjs` v1/v2 backward-compatible schema + 6 presets in `.agents/harness-presets/` + `bin/cli.mjs` managed prefix. `npm test && npm run pack:check` (98 files) pass. | `#33, #34` |
 | `2026-12-26` | `#31` | `done` | Slimmed `AGENTS.md` to `2,347` B pure router map (`< 2,500 B`) with all 8 rules & preserved invariants. `audit-diff.mjs` PASS. | `Wave 2` |
+| `2026-12-26` | `#32` | `done` | Created `.agents/skills/project-init/SKILL.md` (`168` chars desc) + 4 `docs/` templates (RFC 2606 OpenAPI 3.1); synced `P1-6` `21 -> 22`. `npm test` 29/29 pass, `pack:check` 103 files. | `#35` |
+| `2026-12-26` | `#33` | `done` | Added warn/strict `sqlGuard`, `prodConsole`, `localhostUrl` + `remediationForGate` in `policy-rules.cjs`, `post-edit.cjs` drift notices, and `stop-quality.cjs` strict `staleIndex`. Tier 2 `APPROVE WITH NITS`. | `#35` |
+| `2026-12-26` | `#34` | `done` | Ticketing v2 (`version: 1|2`, `type`, `sliceType`, refs, `initCommand` display-only, `maxTouchpoints` warn, `--check-scope`, enriched `--brief`). `validate-board --check-scope` PASS. | `Wave 3` |

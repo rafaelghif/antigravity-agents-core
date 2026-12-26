@@ -79,6 +79,109 @@ const tamperingRe = new RegExp([
 
 const diffTamperingRe = new RegExp(`(?:^|\\n)\\+[^\\n]*${tamperingRe.source}`, 'i');
 const hardcodedUrlRe = /https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i;
+const prodConsoleRe = /(?<![\w.$])(?:console\.log|print|debugPrint)\s*\(/;
+const sourceCodeExtRe = /\.(?:[cm]?js|[jt]sx?|py|dart|kt|java|go|rb|php|rs|swift|cs)$/i;
+const cliOrScriptPathRe = /(?:^|[\\/])(?:bin|scripts|tools|cli)[\\/]/i;
+const configFileRe = /(?:^|[\\/])(?:\.env[^\\/]*|[^\\/]*\.config\.[^\\/]+)$/i;
+const sqlMigrationFileRe = /\.sql$|(?:^|[\\/])migrations?[\\/]/i;
+
+function isSqlMigrationFile(file) {
+  const f = String(file || '');
+  if (!f || isDocOrExample(f) || isTestFile(f)) return false;
+  return sqlMigrationFileRe.test(f);
+}
+
+function isProdSensorExempt(file) {
+  const f = String(file || '');
+  if (!f || isTestFile(f) || isDocOrExample(f)) return true;
+  if (cliOrScriptPathRe.test(f) || configFileRe.test(f)) return true;
+  return false;
+}
+
+function stripSqlComments(text) {
+  return String(text || '')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/--[^\r\n]*/g, '');
+}
+
+function stripCommentLines(text) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(?:\/\/|#|\/\*|\*|<!--)/.test(line))
+    .join('\n');
+}
+
+function evaluateSqlMigration(text, file, cfg) {
+  if (!isSqlMigrationFile(file)) return null;
+  const mode = cfg?.enforcement?.sqlGuard || 'warn';
+  if (mode === 'off' || cfg?.sqlGuard?.allowDestructive === true) return null;
+  const cleaned = stripSqlComments(text);
+  const findings = new Set();
+  for (const rawStmt of cleaned.split(';')) {
+    const stmt = rawStmt.trim();
+    if (!stmt) continue;
+    if (/\bDROP\s+TABLE\b/i.test(stmt)) findings.add('DROP TABLE');
+    if (/\bDROP\s+COLUMN\b/i.test(stmt)) findings.add('DROP COLUMN');
+    if (/\bTRUNCATE\b/i.test(stmt)) findings.add('TRUNCATE');
+    if (/\bALTER\s+TABLE\b/i.test(stmt) && /\bALTER\s+COLUMN\b/i.test(stmt) && /\bTYPE\b/i.test(stmt)) {
+      findings.add('ALTER COLUMN ... TYPE');
+    }
+    if (/\bCREATE\s+(?:UNIQUE\s+)?INDEX\b/i.test(stmt) && !/\bCONCURRENTLY\b/i.test(stmt)) {
+      findings.add('CREATE INDEX without CONCURRENTLY');
+    }
+  }
+  if (findings.size === 0) return null;
+  const list = [...findings];
+  return {
+    rule: 'sql-guard',
+    mode,
+    decision: mode === 'strict' ? 'force_ask' : 'ask',
+    findings: list,
+    reason: `SQL Guard (${mode}): detected ${list.join(', ')} in ${path.basename(file)}. Remediation: follow Expand-Migrate-Contract (add nullable column -> dual-write/backfill -> drop in a later approved release; use CREATE INDEX CONCURRENTLY with lock_timeout). Set sqlGuard.allowDestructive: true only for an approved Contract migration.`,
+  };
+}
+
+function evaluateProdConsole(text, file, cfg) {
+  const f = String(file || '');
+  if (!sourceCodeExtRe.test(f) || isProdSensorExempt(f)) return null;
+  const mode = cfg?.enforcement?.prodConsole || 'warn';
+  if (mode === 'off') return null;
+  const activeLines = stripCommentLines(text);
+  if (!prodConsoleRe.test(activeLines)) return null;
+  return {
+    rule: 'prod-console',
+    mode,
+    decision: mode === 'strict' ? 'force_ask' : 'ask',
+    reason: `Prod Console Sensor (${mode}): stray console.log/print/debugPrint detected in ${path.basename(f)}. Remediation: replace with the project structured logger (with <REDACTED> secret hygiene) or move CLI output under bin/scripts/.`,
+  };
+}
+
+function evaluateLocalhostUrl(text, file, cfg) {
+  const f = String(file || '');
+  if (!sourceCodeExtRe.test(f) || isProdSensorExempt(f)) return null;
+  const mode = cfg?.enforcement?.localhostUrl || 'warn';
+  if (mode === 'off') return null;
+  const activeLines = stripCommentLines(text);
+  if (!hardcodedUrlRe.test(activeLines)) return null;
+  return {
+    rule: 'localhost-url',
+    mode,
+    decision: mode === 'strict' ? 'force_ask' : 'ask',
+    reason: `Localhost URL Sensor (${mode}): hardcoded loopback URL detected in ${path.basename(f)}. Remediation: externalize service endpoints into typed env/config (with validation and safe defaults only in dev/example files).`,
+  };
+}
+
+function remediationForGate(gate) {
+  const g = String(gate || '').toLowerCase();
+  if (g === 'typecheck') return 'Fix the reported type errors at the public seam without weakening types to any.';
+  if (g === 'lint') return 'Fix lint findings or run the workspace lint autofix; avoid broad rule-disable comments.';
+  if (g === 'build') return 'Resolve the build/compilation error in source or config and re-run the build command.';
+  if (g === 'test') return 'Fix the failing production logic (never skip or weaken tests) and re-run the failing test.';
+  if (g.startsWith('arch-')) return 'Restore module layer/import boundaries defined in docs/ARCHITECTURE.md or .agents/harness.json arch rules.';
+  if (g === 'sprint-state') return 'Sync STATE.json, SPRINT.md, and ticket headers via validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks.';
+  if (g === 'stale-index') return 'Refresh CODEMAP.md via node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap.';
+  return 'Inspect the failing check output directly and fix the root cause before retrying.';
+}
 
 function matchSecretRules(text) {
   const input = String(text || '');
@@ -165,10 +268,12 @@ function evaluateWriteGuard(payload) {
   const file = resolveGuardTarget(payload);
   if (/\.md$/i.test(file)) return { decision: 'allow' };
   const rootDir = resolveRootForFile(payload, file);
+  let cfg = null;
   let configExempt = false;
   if (harnessConfig) {
     try {
-      configExempt = harnessConfig.isExemptFromConfig(file, rootDir);
+      cfg = harnessConfig.loadHarnessConfig(rootDir);
+      configExempt = harnessConfig.isExemptFromConfig(file, rootDir, cfg);
     } catch (err) {
       return {
         decision: 'force_ask',
@@ -199,15 +304,21 @@ function evaluateWriteGuard(payload) {
         reason: 'Blocked by V6 production-no-mock-guard: fake/mock stores, dummy IDs/tokens, and deferred TODO stubs are prohibited in production paths.',
       };
     }
-    return { decision: 'allow' };
-  }
-
-  if (!docOrExample && tamperingRe.test(body)) {
+  } else if (!docOrExample && tamperingRe.test(body)) {
     return {
       decision: 'ask',
       rule: 'anti-test-tampering',
       reason: 'Blocked by Anti-Test-Tampering Guard: skipping tests (.skip, skip: true, xit, xtest, test.todo, etc.) or tautological assertions are prohibited in test files. Fix production logic instead of bypassing tests.',
     };
+  }
+
+  if (!configExempt) {
+    const sqlFinding = evaluateSqlMigration(body, file, cfg);
+    if (sqlFinding) return sqlFinding;
+    const consoleFinding = evaluateProdConsole(body, file, cfg);
+    if (consoleFinding) return consoleFinding;
+    const urlFinding = evaluateLocalhostUrl(body, file, cfg);
+    if (urlFinding) return urlFinding;
   }
   return { decision: 'allow' };
 }
@@ -311,8 +422,8 @@ function inspectSprintState(rootDir) {
       };
     }
     const errors = [];
-    if (!state || typeof state !== 'object' || Array.isArray(state) || state.version !== 1 || !Array.isArray(state.tickets)) {
-      errors.push('STATE.json must be a version: 1 object with a tickets array.');
+    if (!state || typeof state !== 'object' || Array.isArray(state) || (state.version !== 1 && state.version !== 2) || !Array.isArray(state.tickets)) {
+      errors.push('STATE.json must be a version: 1 or 2 object with a tickets array.');
       return {
         mode: 'state',
         done: false,
@@ -459,8 +570,13 @@ module.exports = {
   tamperingRe,
   diffTamperingRe,
   hardcodedUrlRe,
+  prodConsoleRe,
   matchSecretRules,
   hasSyntheticDataViolation,
+  evaluateSqlMigration,
+  evaluateProdConsole,
+  evaluateLocalhostUrl,
+  remediationForGate,
   redactText,
   appendAuditLog,
   evaluateWriteGuard,

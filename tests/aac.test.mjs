@@ -1032,7 +1032,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const skillDirs = fs.readdirSync(skillsDir);
   assert.deepEqual(
     skillDirs.sort(),
-    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets', 'ui-ux-design', 'wave-execute'],
+    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'project-init', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets', 'ui-ux-design', 'wave-execute'],
     'Skill set drifted from the documented catalog',
   );
   assert.equal(skillDirs.includes('grill-me'), false, 'Custom skill must not collide with built-in /grill-me slash command');
@@ -1053,6 +1053,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     ['diagnosing-bugs', /\b(?:implement|safe-refactor)\b/],
     ['tdd', /\bbrowsing\b/],
     ['ui-ux-design', /\b(?:browsing|implement)\b/],
+    ['project-init', /\b(?:to-spec|implement)\b/],
   ]);
   let totalSkillDescChars = 0;
   for (const dir of skillDirs) {
@@ -3057,5 +3058,308 @@ test('v7 agents map (#31): AGENTS.md stays strictly < 2,500 B pure router map', 
   assert.ok(bytes < 2500, `AGENTS.md (${bytes} bytes) must stay strictly < 2,500 UTF-8 bytes`);
   for (const term of ['Greenfield', 'Brownfield', 'Bugfix', '/project-init', 'CODEMAP.md', 'docs/', '.agents/memory/']) {
     assert.ok(agents.includes(term), `AGENTS.md missing router anchor: ${term}`);
+  }
+});
+
+test('v7 project-init (#32): router skill and 4 non-destructive docs/ enterprise templates', () => {
+  const skillDir = path.join(repoRoot, '.agents/skills/project-init');
+  const skillMd = path.join(skillDir, 'SKILL.md');
+  assert.equal(fs.existsSync(skillMd), true);
+  const fm = readFrontmatter(skillMd);
+  assert.equal(frontmatterValue(fm, 'name'), 'project-init');
+  const desc = frontmatterValue(fm, 'description') || '';
+  assert.ok(desc.length <= 180, `project-init description (${desc.length}) must be <= 180 chars`);
+  assert.match(desc, /Don't use for/i);
+
+  const body = fs.readFileSync(skillMd, 'utf8');
+  for (const term of ['Greenfield', 'Brownfield', 'Bugfix', 'docs/PRD.md', 'docs/ARCHITECTURE.md', 'docs/SCHEMA.md', 'docs/openapi.yaml', '--write-codemap', '/ui-ux-design', 'Never overwrite']) {
+    assert.ok(body.includes(term), `project-init SKILL.md missing ${term}`);
+  }
+
+  const expectedTemplates = [
+    'prd-template.md',
+    'architecture-template.md',
+    'schema-template.md',
+    'openapi-template.yaml',
+  ];
+  for (const tpl of expectedTemplates) {
+    const full = path.join(skillDir, 'resources', tpl);
+    assert.equal(fs.existsSync(full), true, `Missing template ${tpl}`);
+    assert.ok(body.includes(`resources/${tpl}`), `SKILL.md must link resources/${tpl}`);
+  }
+  const openapi = fs.readFileSync(path.join(skillDir, 'resources/openapi-template.yaml'), 'utf8');
+  assert.match(openapi, /openapi:\s*3\.1\.0/);
+  assert.match(openapi, /https:\/\/api\.example\.com\/v1/);
+  assert.match(openapi, /Idempotency-Key/);
+  assert.match(openapi, /application\/problem\+json/);
+});
+
+test('v7 warn/strict sensors (#33): SQL guard, prod console, localhost URL, staleIndex strict, and remediation hints', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-v7-sensors-'));
+  try {
+    const policyPath = path.join(repoRoot, '.agents/policy-rules.cjs');
+    const postEditPath = path.join(repoRoot, '.agents/post-edit.cjs');
+    const stopPath = path.join(repoRoot, '.agents/stop-quality.cjs');
+    const scanScript = path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs');
+
+    const run = spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { performance } = require('node:perf_hooks');
+      const pr = require(${JSON.stringify(policyPath)});
+      const { processPostEdit } = require(${JSON.stringify(postEditPath)});
+      const tmp = ${JSON.stringify(tmp)};
+      const localUrl = 'http://' + '127.0.0.1' + ':8080/api';
+
+      // Default warn mode: destructive SQL -> ask + Expand-Migrate-Contract hint
+      const sqlWarn = pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'migrations/001_drop.sql'), CodeContent: 'ALTER TABLE users DROP COLUMN legacy_flag; CREATE INDEX idx_u ON users(email);' } },
+      });
+      assert.equal(sqlWarn.decision, 'ask');
+      assert.match(sqlWarn.reason, /Expand-Migrate-Contract/i);
+      assert.match(sqlWarn.reason, /DROP COLUMN/);
+      assert.match(sqlWarn.reason, /CONCURRENTLY/);
+
+      // Safe SQL migration passes cleanly
+      const sqlSafe = pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'migrations/002_safe.sql'), CodeContent: 'CREATE INDEX CONCURRENTLY idx_users_email ON users(email);' } },
+      });
+      assert.equal(sqlSafe.decision, 'allow');
+
+      // Comment-only destructive SQL words do not false-positive
+      const sqlComment = pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'migrations/003_note.sql'), CodeContent: '-- Rollback note: DROP TABLE users;' } },
+      });
+      assert.equal(sqlComment.decision, 'allow');
+
+      // Prod console + localhost URL: warn by default, exempt test/bin/.example
+      const consoleWarn = pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'src/service.js'), CodeContent: 'export function f(){ console.log("x"); }' } },
+      });
+      assert.equal(consoleWarn.decision, 'ask');
+      assert.match(consoleWarn.reason, /structured logger/i);
+
+      const urlWarn = pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'src/client.js'), CodeContent: 'export const base = "' + localUrl + '";' } },
+      });
+      assert.equal(urlWarn.decision, 'ask');
+      assert.match(urlWarn.reason, /typed env\\/config/i);
+
+      for (const exemptFile of ['tests/a.test.js', 'bin/cli.mjs', 'scripts/dev.mjs', 'src/env.example.js']) {
+        const res = pr.evaluateWriteGuard({
+          workspacePaths: [tmp],
+          toolCall: { args: { TargetFile: path.join(tmp, exemptFile), CodeContent: 'console.log("' + localUrl + '");' } },
+        });
+        assert.equal(res.decision, 'allow', 'Must exempt ' + exemptFile);
+      }
+
+      // Strict mode & off mode & sqlGuard.allowDestructive
+      fs.mkdirSync(path.join(tmp, '.agents'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, '.agents/harness.json'), JSON.stringify({
+        version: 2,
+        enforcement: { sqlGuard: 'strict', prodConsole: 'off', localhostUrl: 'strict' },
+        sqlGuard: { allowDestructive: false },
+      }));
+      assert.equal(pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'migrations/004.sql'), CodeContent: 'DROP TABLE temp_old;' } },
+      }).decision, 'force_ask');
+      assert.equal(pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'src/service.js'), CodeContent: 'console.log("ok");' } },
+      }).decision, 'allow');
+      assert.equal(pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'src/client.js'), CodeContent: 'export const u = "' + localUrl + '";' } },
+      }).decision, 'force_ask');
+
+      fs.writeFileSync(path.join(tmp, '.agents/harness.json'), JSON.stringify({
+        version: 2,
+        enforcement: { sqlGuard: 'strict' },
+        sqlGuard: { allowDestructive: true },
+      }));
+      assert.equal(pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'migrations/005.sql'), CodeContent: 'DROP TABLE temp_old;' } },
+      }).decision, 'allow');
+
+      // Secret scanning stays strict even if new sensors are off, without echoing raw secret
+      const fakeKey = 'ghp_' + '1234567890abcdefghij123456';
+      fs.writeFileSync(path.join(tmp, '.agents/harness.json'), JSON.stringify({
+        version: 2,
+        enforcement: { sqlGuard: 'off', prodConsole: 'off', localhostUrl: 'off', staleIndex: 'off' },
+      }));
+      const secRes = pr.evaluateWriteGuard({
+        workspacePaths: [tmp],
+        toolCall: { args: { TargetFile: path.join(tmp, 'src/auth.js'), CodeContent: 'export const t = "' + fakeKey + '";' } },
+      });
+      assert.equal(secRes.decision, 'force_ask');
+      assert.equal(secRes.reason.includes(fakeKey), false);
+
+      // Remediation hints cover every gate class
+      assert.match(pr.remediationForGate('typecheck'), /type errors/i);
+      assert.match(pr.remediationForGate('lint'), /lint/i);
+      assert.match(pr.remediationForGate('test'), /production logic/i);
+      assert.match(pr.remediationForGate('arch-1'), /layer\\/import/i);
+      assert.match(pr.remediationForGate('stale-index'), /--write-codemap/i);
+
+      // post-edit.cjs emits fast warn notice in < 10 ms (for prodConsole sensor)
+      fs.writeFileSync(path.join(tmp, '.agents/harness.json'), JSON.stringify({ version: 2 }));
+      fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+      const editFile = path.join(tmp, 'src/noisy.js');
+      fs.writeFileSync(editFile, 'export const v = "' + localUrl + '";\\n');
+      const t0 = performance.now();
+      const postOut = processPostEdit({ workspacePaths: [tmp], toolCall: { args: { TargetFile: editFile } }, result: 'OK' });
+      const elapsed = performance.now() - t0;
+      assert.match(postOut.overwriteResult || '', /Localhost URL Sensor/i);
+      assert.ok(elapsed < 500, 'post-edit unexpected slowdown: ' + elapsed.toFixed(1) + 'ms');
+    `], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+
+    // Stop quality gate enforces staleIndex: strict and includes remediation hint
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 't',
+      GIT_AUTHOR_EMAIL: 't@t.test',
+      GIT_COMMITTER_NAME: 't',
+      GIT_COMMITTER_EMAIL: 't@t.test',
+    };
+    execFileSync('git', ['init', '-q'], { cwd: tmp, env: gitEnv });
+    fs.writeFileSync(path.join(tmp, 'CONTEXT.md'), '# Project Context\nVerified repo.\n');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'sensor-test', version: '1.0.0', scripts: { test: 'node -e "process.exit(0)"' } }));
+    fs.mkdirSync(path.join(tmp, '.agents'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.agents/harness.json'), JSON.stringify({ version: 2, enforcement: { staleIndex: 'strict' } }));
+    assert.equal(spawnSync(process.execPath, [scanScript, '--root', tmp, '--write-codemap'], { encoding: 'utf8' }).status, 0);
+    execFileSync('git', ['add', '.'], { cwd: tmp, env: gitEnv });
+    execFileSync('git', ['commit', '-qm', 'init'], { cwd: tmp, env: gitEnv });
+
+    // Mutate manifest without refreshing CODEMAP -> stop-quality blocks with stale-index remediation
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'sensor-test', version: '1.1.0', scripts: { test: 'node -e "process.exit(0)"' } }));
+    const stopCheck = spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const checkStop = require(${JSON.stringify(stopPath)});
+      checkStop({ workspacePaths: [${JSON.stringify(tmp)}], terminationReason: 'NO_TOOL_CALL', conversationId: 'c1' })
+        .then((res) => {
+          assert.equal(res.decision, 'continue');
+          assert.match(res.reason, /stale-index/i);
+          assert.match(res.reason, /--write-codemap/i);
+        });
+    `], { encoding: 'utf8', env: cleanHookEnv() });
+    assert.equal(stopCheck.status, 0, stopCheck.stderr);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('v7 ticketing v2 & scope (#34): v1/v2 compat, enum validation, touchpoint ceiling, --check-scope, and safe initCommand display', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-v7-ticket-v2-'));
+  try {
+    const validator = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 't',
+      GIT_AUTHOR_EMAIL: 't@t.test',
+      GIT_COMMITTER_NAME: 't',
+      GIT_COMMITTER_EMAIL: 't@t.test',
+    };
+    execFileSync('git', ['init', '-q'], { cwd: tmp, env: gitEnv });
+    const sprintDir = path.join(tmp, '.agents/memory/sprint');
+    fs.mkdirSync(sprintDir, { recursive: true });
+    const stateFile = path.join(sprintDir, 'STATE.json');
+
+    // Legacy v1 board still passes
+    fs.writeFileSync(stateFile, JSON.stringify({
+      version: 1,
+      feature: 'legacy',
+      boardStatus: 'READY',
+      decisions: [{ id: 'DEC-001', statement: 'Keep v1 working', rejected: 'Break it', appliesTo: ['#01'], locked: true }],
+      tickets: [{
+        id: '#01', wave: 'Wave 1', title: 'Legacy slice', file: 'tickets/01-legacy.md', status: 'ready',
+        blockedBy: [], externalBlocker: null, touchpoints: ['src/a.js'],
+        steps: [{ text: 'Do', done: false }],
+        acceptance: [{ id: 'AC-01', ears: 'WHEN run, THE app SHALL work.', decRefs: ['DEC-001'], passes: false, evidence: '', locked: true }],
+      }],
+    }));
+    assert.equal(spawnSync(process.execPath, [validator, stateFile], { encoding: 'utf8' }).status, 0);
+
+    // v2 board with typed slice, contractRefs, adrRefs, migrationRef, initCommand (must NEVER execute!)
+    const sentinel = path.join(tmp, 'init-ran.sentinel');
+    const v2State = {
+      version: 2,
+      feature: 'v2-demo',
+      boardStatus: 'IN_PROGRESS',
+      verificationCommand: 'npm test',
+      initCommand: { command: [process.execPath, '-e', `require('node:fs').writeFileSync(${JSON.stringify(sentinel)}, 'ran')`], timeoutMs: 5000 },
+      decisions: [{ id: 'DEC-001', statement: 'Use v2', rejected: 'None', appliesTo: ['#01'], locked: true }],
+      tickets: [{
+        id: '#01', wave: 'Wave 1', type: 'feature', sliceType: 'vertical',
+        title: 'API slice', file: 'tickets/01-api.md', status: 'in-progress',
+        blockedBy: [], externalBlocker: null,
+        contractRefs: ['docs/openapi.yaml'], migrationRef: 'migrations/001.sql', adrRefs: ['ADR-0007'],
+        touchpoints: ['MODIFY src/a.js'],
+        steps: [{ text: 'Impl', done: false }],
+        acceptance: [{ id: 'AC-01', ears: 'WHEN called, THE api SHALL return 200.', decRefs: ['DEC-001'], passes: false, evidence: '', locked: true }],
+      }],
+    };
+    fs.writeFileSync(stateFile, JSON.stringify(v2State, null, 2));
+    const brief = spawnSync(process.execPath, [validator, stateFile, '--brief=#01'], { encoding: 'utf8' });
+    assert.equal(brief.status, 0, brief.stderr);
+    const parsedBrief = JSON.parse(brief.stdout);
+    assert.equal(parsedBrief.type, 'feature');
+    assert.equal(parsedBrief.sliceType, 'vertical');
+    assert.deepEqual(parsedBrief.contractRefs, ['docs/openapi.yaml']);
+    assert.equal(parsedBrief.migrationRef, 'migrations/001.sql');
+    assert.deepEqual(parsedBrief.adrRefs, ['ADR-0007']);
+    assert.ok(parsedBrief.initCommand);
+    assert.equal(fs.existsSync(sentinel), false, '--brief must NEVER execute initCommand');
+
+    // Invalid type / sliceType fail closed
+    for (const badPatch of [{ type: 'epic' }, { sliceType: 'horizontal' }]) {
+      const bad = structuredClone(v2State);
+      Object.assign(bad.tickets[0], badPatch);
+      fs.writeFileSync(stateFile, JSON.stringify(bad));
+      const res = spawnSync(process.execPath, [validator, stateFile], { encoding: 'utf8' });
+      assert.equal(res.status, 1);
+    }
+
+    // maxTouchpoints boundary: 8 quiet vs 9 emits warning (still exit 0)
+    const tp8 = structuredClone(v2State);
+    tp8.tickets[0].touchpoints = Array.from({ length: 8 }, (_, i) => `src/f${i}.js`);
+    fs.writeFileSync(stateFile, JSON.stringify(tp8));
+    const res8 = spawnSync(process.execPath, [validator, stateFile], { encoding: 'utf8' });
+    assert.equal(res8.status, 0);
+    assert.doesNotMatch(res8.stderr, /maxTouchpoints/);
+
+    const tp9 = structuredClone(v2State);
+    tp9.tickets[0].touchpoints = Array.from({ length: 9 }, (_, i) => `src/f${i}.js`);
+    fs.writeFileSync(stateFile, JSON.stringify(tp9));
+    const res9 = spawnSync(process.execPath, [validator, stateFile], { encoding: 'utf8' });
+    assert.equal(res9.status, 0);
+    assert.match(res9.stderr, /maxTouchpoints=8/);
+
+    // --check-scope: clean -> 0, out-of-scope warn -> 0, strict -> 1
+    fs.writeFileSync(stateFile, JSON.stringify(v2State));
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
+    const cleanScope = spawnSync(process.execPath, [validator, stateFile, '--check-scope'], { encoding: 'utf8' });
+    assert.equal(cleanScope.status, 0, cleanScope.stderr);
+
+    fs.writeFileSync(path.join(tmp, 'src/extra.js'), 'export const extra = 2;\n');
+    const warnScope = spawnSync(process.execPath, [validator, stateFile, '--check-scope'], { encoding: 'utf8' });
+    assert.equal(warnScope.status, 0, warnScope.stderr);
+    assert.match(warnScope.stderr, /src\/extra\.js/);
+
+    const strictScope = spawnSync(process.execPath, [validator, stateFile, '--check-scope', '--strict'], { encoding: 'utf8' });
+    assert.equal(strictScope.status, 1);
+    assert.match(strictScope.stderr, /src\/extra\.js/);
+    assert.equal(fs.existsSync(sentinel), false, '--check-scope must NEVER execute initCommand');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

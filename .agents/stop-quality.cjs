@@ -4,11 +4,18 @@ const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const readBounded = require('./bounded-file.cjs');
-const { isTestFile, diffTamperingRe, redactText, appendAuditLog, inspectSprintState } = require('./policy-rules.cjs');
+const { isTestFile, diffTamperingRe, redactText, appendAuditLog, inspectSprintState, remediationForGate } = require('./policy-rules.cjs');
 
 let harnessConfig = null;
 try {
   harnessConfig = require('./harness-config.cjs');
+} catch (err) {
+  if (err?.code !== 'MODULE_NOT_FOUND') throw err;
+}
+
+let sessionStart = null;
+try {
+  sessionStart = require('./session-start.cjs');
 } catch (err) {
   if (err?.code !== 'MODULE_NOT_FOUND') throw err;
 }
@@ -455,9 +462,10 @@ module.exports = async function checkStop(payload) {
     const pivotHint = maxRetries >= 2 && attempt === maxRetries - 1
       ? ` PIVOT REQUIRED (attempt ${attempt}/${maxRetries}): stop repeating the same fix; re-check root cause, callers, or environment.`
       : '';
+    const remediation = remediationForGate(gate);
     return finishWithAudit(
       scope,
-      fail(`${gate} (${command} ${args.join(' ')}) ${error}. Inspect the workspace check directly for details.${logHint}${pivotHint}`),
+      fail(`${gate} (${command} ${args.join(' ')}) ${error}. Remediation: ${remediation}${logHint}${pivotHint}`),
       `gate:${gate}`,
     );
   };
@@ -505,6 +513,13 @@ module.exports = async function checkStop(payload) {
     const plan = buildPlan(root, scope, git, options);
     if (!plan) continue;
     if (plan.tampered) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
+    if (cfg?.enforcement?.staleIndex === 'strict' && sessionStart) {
+      const driftHints = sessionStart.checkIndexDrift(scope);
+      const staleHint = driftHints.find((h) => /Stale CODEMAP\.md|Missing CONTEXT\.md|Unindexed CONTEXT\.md/i.test(h));
+      if (staleHint) {
+        return handleFailureWithBreaker(scope, 'stale-index', 'scan-repo.mjs', ['--check-stale'], staleHint, '', maxRetries, plan.fingerprint);
+      }
+    }
     const preSprintErr = checkSprintTransition(scope, plan.changedPaths, false);
     if (preSprintErr) {
       return handleFailureWithBreaker(scope, 'sprint-state', 'STATE.json', [], preSprintErr, '', maxRetries, plan.fingerprint);

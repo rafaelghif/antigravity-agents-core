@@ -1,10 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "feature": "<feature-slug>",
   "spec": ".agents/memory/specs/<feature-slug>.md",
   "ddr": ".agents/memory/discovery/<feature-slug>.md",
   "goal": "<one-sentence end-to-end outcome>",
   "verificationCommand": "<exact runnable command from CONTEXT.md>",
+  "initCommand": null,
   "boardStatus": "READY",
   "decisions": [
     {
@@ -19,11 +20,16 @@
     {
       "id": "#01",
       "wave": "Wave 1",
+      "type": "feature",
+      "sliceType": "vertical",
       "title": "<outcome-oriented title>",
       "file": "tickets/01-<slug>.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": ["docs/openapi.yaml"],
+      "migrationRef": null,
+      "adrRefs": [],
       "outOfScope": ["<file or behavior this ticket must NOT touch>"],
       "doNotInvent": ["<assumption forbidden without ask_question>"],
       "touchpoints": ["CREATE <exact/path>"],

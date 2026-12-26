@@ -1,7 +1,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
-const { redactText, inspectSprintState } = require('./policy-rules.cjs');
+const {
+  redactText,
+  inspectSprintState,
+  evaluateSqlMigration,
+  evaluateProdConsole,
+  evaluateLocalhostUrl,
+} = require('./policy-rules.cjs');
 
 let harnessConfig = null;
 try {
@@ -9,6 +15,16 @@ try {
 } catch {
   // Optional standalone fallback when harness-config.cjs is absent.
 }
+
+let sessionStart = null;
+try {
+  sessionStart = require('./session-start.cjs');
+} catch {
+  // Optional standalone fallback when session-start.cjs is absent.
+}
+
+const MAX_SENSOR_FILE_BYTES = 262144;
+const MANIFEST_BASENAME_RE = /^(?:package\.json|pubspec\.yaml|go\.mod|go\.work|Cargo\.toml|pyproject\.toml|requirements\.txt|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|mix\.exs)$|\.(?:csproj|sln)$/i;
 
 const MAX_STDIN_BYTES = 262144;
 const MAX_FILE_BYTES = 1048576;
@@ -183,24 +199,65 @@ function sprintStatusNotice(rootDir, target) {
   }
 }
 
+function sensorNotices(rootDir, target, ext, cfg) {
+  const notices = [];
+  const base = path.basename(target);
+  const rel = path.relative(rootDir, target).replace(/\\/g, '/');
+  const staleMode = cfg?.enforcement?.staleIndex || 'warn';
+
+  if (staleMode !== 'off' && sessionStart) {
+    try {
+      if (MANIFEST_BASENAME_RE.test(base)) {
+        const drift = sessionStart.checkIndexDrift(rootDir)
+          .filter((h) => /Stale CODEMAP\.md/i.test(h));
+        if (drift.length) notices.push(...drift);
+      } else if (ext === '.sql' && fs.existsSync(path.join(rootDir, '.agents', 'memory', 'CODEMAP.md'))) {
+        notices.push('SQL schema edited: refresh CODEMAP.md via node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap if tables/columns changed.');
+      }
+    } catch {
+      // Keep post-edit non-blocking and fast on unexpected filesystem errors.
+    }
+  }
+
+  if (rel.startsWith('.agents/memory/') || rel.startsWith('.scratch/') || ext === '.md') return notices;
+  if (harnessConfig && cfg && harnessConfig.isExemptFromConfig(target, rootDir, cfg)) return notices;
+
+  try {
+    const st = fs.lstatSync(target);
+    if (!st.isFile() || st.size > MAX_SENSOR_FILE_BYTES) return notices;
+    const text = fs.readFileSync(target, 'utf8');
+    for (const check of [evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl]) {
+      const finding = check(text, target, cfg);
+      if (finding && finding.mode === 'warn') notices.push(finding.reason);
+    }
+  } catch {
+    // Unreadable files stay quiet in post-edit.
+  }
+  return notices;
+}
+
 function processPostEdit(payload) {
   const target = resolveTargetFile(payload);
   if (!target) return {};
   const ext = path.extname(target).toLowerCase();
   const rootDir = resolveRoot(payload, target);
 
+  let cfg = null;
   let customSyntax = {};
   if (harnessConfig) {
     try {
-      customSyntax = harnessConfig.loadHarnessConfig(rootDir).syntax || {};
+      cfg = harnessConfig.loadHarnessConfig(rootDir);
+      customSyntax = cfg.syntax || {};
     } catch {
       // Malformed config is enforced fail-closed by PreToolUse/Stop; keep post-edit quiet.
+      cfg = null;
       customSyntax = {};
     }
   }
 
   const messages = [
     checkSyntaxDiagnostic(target, ext, customSyntax),
+    ...sensorNotices(rootDir, target, ext, cfg),
     sprintStatusNotice(rootDir, target),
   ].filter(Boolean);
   if (!messages.length) return {};

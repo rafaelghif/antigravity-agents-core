@@ -1,7 +1,7 @@
 # Ticket #34: Ticketing v2 (Typed Slices, Contract/ADR Refs, `--check-scope` & `initCommand`)
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#30` | **Unblocks**: `#35, #37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -26,10 +26,10 @@
 - **Happy Path Flow**: Developer creates a `v2` sprint board with typed `feature` (`vertical`) and `migration` (`enabler`) tickets referencing `docs/openapi.yaml` and `ADR-0007` → runs `--brief=#01` (sees contracts & `initCommand`) → implements within `touchpoints[]` → runs `--check-scope` → clean exit `0`.
 - **Edge & Failure Flows**: Legacy `v1` board with none of the new fields passes unchanged; invalid `type` (`"epic"`) or invalid `sliceType` fails validation; editing a file outside `touchpoints[]` emits a clear warning (exit `0`) in `warn` mode or fails (exit `1`) when `harness.json` sets `enforcement.scopeDrift: "strict"` (or `--strict` flag passed); ticket with `> 8` touchpoints emits a split warning without breaking valid boards.
 - **Execution Checklist**:
-  - [ ] Step 1: Extend `validate-board.mjs` for optional `v2` fields (`type`, `sliceType`, `contractRefs`, `migrationRef`, `adrRefs`, `initCommand`), `maxTouchpoints` warning, `--brief` output enrichment, and `--check-scope [--base=<ref>] [--strict]`.
-  - [ ] Step 2: Update `.agents/skills/to-tickets/resources/state-template.json`, `ticket-template.md`, and `SKILL.md` (keeping `to-tickets` desc `<= 180` chars).
-  - [ ] Step 3: Add `v7 ticketing v2 & scope` tests in `tests/aac.test.mjs` covering v1 compat, v2 valid/invalid enums, `maxTouchpoints` boundary (`8` vs `9`), `--check-scope` clean/warn/strict, and `--brief` contract surfacing (never executing `initCommand`).
-  - [ ] Step 4: Run Verification Command, `audit-diff.mjs`, and `/code-review`.
+  - [x] Step 1: Extend `validate-board.mjs` for optional `v2` fields (`type`, `sliceType`, `contractRefs`, `migrationRef`, `adrRefs`, `initCommand`), `maxTouchpoints` warning, `--brief` output enrichment, and `--check-scope [--base=<ref>] [--strict]`.
+  - [x] Step 2: Update `.agents/skills/to-tickets/resources/state-template.json`, `ticket-template.md`, and `SKILL.md` (keeping `to-tickets` desc `<= 180` chars).
+  - [x] Step 3: Add `v7 ticketing v2 & scope` tests in `tests/aac.test.mjs` covering v1 compat, v2 valid/invalid enums, `maxTouchpoints` boundary (`8` vs `9`), `--check-scope` clean/warn/strict, and `--brief` contract surfacing (never executing `initCommand`).
+  - [x] Step 4: Run Verification Command, `audit-diff.mjs`, and `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -63,12 +63,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT reject existing v1 `STATE.json` boards missing `type`/`sliceType`/`contractRefs`. Do NOT remove or weaken `--check-locks`, DAG cycle checks, or wave monotonicity checks.
 - **Verification Command**: `npm test`
-- [ ] `AC-01`: **WHEN** `validate-board.mjs` validates a legacy `v1` board and a typed `v2` board, **THE** validator **SHALL** pass both, reject invalid `type`/`sliceType` enums, and emit a split warning when `touchpoints.length > maxTouchpoints` (`REQ-006`, `INV-013`).
-- [ ] `AC-02`: **WHEN** `--check-scope` runs with edits outside the active ticket's `touchpoints[]`, **THE** validator **SHALL** warn (`exit 0`) in `warn` mode and fail (`exit 1`) in `strict` mode, listing each out-of-scope path (`REQ-006`, `ERR-003`).
-- [ ] `AC-03` (**Security**): **WHEN** `--brief=#<ID>` renders a ticket declaring `initCommand` and `contractRefs`, **THE** validator **SHALL** display them as data without ever executing `initCommand` (`INV-014`).
+- [x] `AC-01`: **WHEN** `validate-board.mjs` validates a legacy `v1` board and a typed `v2` board, **THE** validator **SHALL** pass both, reject invalid `type`/`sliceType` enums, and emit a split warning when `touchpoints.length > maxTouchpoints` (`REQ-006`, `INV-013`).
+- [x] `AC-02`: **WHEN** `--check-scope` runs with edits outside the active ticket's `touchpoints[]`, **THE** validator **SHALL** warn (`exit 0`) in `warn` mode and fail (`exit 1`) in `strict` mode, listing each out-of-scope path (`REQ-006`, `ERR-003`).
+- [x] `AC-03` (**Security**): **WHEN** `--brief=#<ID>` renders a ticket declaring `initCommand` and `contractRefs`, **THE** validator **SHALL** display them as data without ever executing `initCommand` (`INV-014`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: `validate-board.mjs` supporting `v1`/`v2` `STATE.json`, `--check-scope`, `--strict`, and enriched `--brief`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `Tier 1 APPROVE` (nit: optional prototype-key guard on `STATE.json` `initCommand` can share helper with `harness-config.cjs`) | **Commit SHA**: `pending (uncommitted)`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs && validate-board.mjs --check-scope` -> `exit 0` (`29/29 pass`, live `--check-scope` clean on `#32, #33, #34; 13 file(s) in scope` and `WARN` emitted on `#30` `10 > 8`).
+- **Downstream Contracts**: `validate-board.mjs` supporting `v1`/`v2` `STATE.json`, `--check-scope`, `--base=<ref>`, `--strict`, and enriched `--brief`; `state-template.json` (`version: 2`), `ticket-template.md`, and `to-tickets/SKILL.md`.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

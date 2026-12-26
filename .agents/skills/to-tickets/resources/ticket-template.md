@@ -1,10 +1,11 @@
 # Ticket #<NN>: <Outcome-Oriented Title>
 
-- **Wave**: `Wave 1` | **Size**: `S` \| `M` | **Risk Tier**: `Tier 0` \| `Tier 1` \| `Tier 2` | **Quality Tier**: `production`
+- **Wave**: `Wave 1` | **Type**: `feature` \| `bug` \| `spike` \| `migration` \| `refactor` \| `chore` | **Slice**: `vertical` \| `enabler` | **Size**: `S` \| `M` | **Risk Tier**: `Tier 0` \| `Tier 1` \| `Tier 2` | **Quality Tier**: `production`
 - **Status**: `ready` \| `in-progress` \| `in-review` \| `done` \| `blocked`
 - **Blocked by**: `None` (or unique comma-separated IDs, e.g. `#01, #02`) | **Unblocks**: `None` (or `#03`)
 - **External blocker**: `None` (or owner + exact condition to unblock; keeps ticket `blocked` even when `Blocked by` tickets are `done`)
 - **Spec / DDR**: `.agents/memory/specs/<feature-slug>.md`, `.agents/memory/discovery/<feature-slug>.md`
+- **Contracts / Migration / ADR**: `<docs/openapi.yaml, docs/SCHEMA.md | None>` · `<migration ref | None>` · `<ADR-#### | None>`
 - **Source Requirements**: `REQ-###`, `NFR-###` | **Source Decisions**: `DEC-###` | **Traceability**: `INV-###`, `SEC-###`, `ERR-###`
 
 ## 1. Outcome, Scope & Settled Decisions (Verbatim From `/grill-me` / DDR)

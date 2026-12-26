@@ -359,7 +359,7 @@
       "wave": "Wave 2",
       "title": "Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates",
       "file": "tickets/32-project-init-skill.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#29",
         "#31"
@@ -384,19 +384,19 @@
       "steps": [
         {
           "text": "Step 1: Create .agents/skills/project-init/SKILL.md (desc <= 180 chars, Greenfield/Brownfield/Bugfix decision tree)",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Create prd, architecture, schema, and openapi 3.1 templates under resources/",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Update P1-6 skill count if hardcoded to 21 and add v7 project-init test",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -406,8 +406,8 @@
           "decRefs": [
             "DEC-004"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (task-1037 exit 0; P1-6 22 skills, P1-7 0 broken links, v7 project-init #32 pass)",
           "locked": true
         },
         {
@@ -417,8 +417,8 @@
             "DEC-001",
             "DEC-004"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 project-init #32 (task-1037 exit 0; docs/ placement, --write-codemap, /ui-ux-design verified)",
           "locked": true
         },
         {
@@ -427,13 +427,17 @@
           "decRefs": [
             "DEC-001"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "audit-diff.mjs (task-1037 exit 0; 18 files clean, RFC 2606 api.example.com only)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/skills/project-init/SKILL.md (168-char desc, negative triggers, Greenfield/Brownfield/Bugfix router)",
+        ".agents/skills/project-init/resources/{prd-template.md,architecture-template.md,schema-template.md,openapi-template.yaml}",
+        "tests/aac.test.mjs P1-6 skill catalog synced 21 -> 22"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -441,7 +445,7 @@
       "wave": "Wave 2",
       "title": "Warn-First / Strict Enterprise Sensors & Remediation Hints",
       "file": "tickets/33-warn-strict-sensors.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#29",
         "#30"
@@ -464,19 +468,19 @@
       "steps": [
         {
           "text": "Step 1: Extend policy-rules.cjs with evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl, and remediationForGate",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Update post-edit.cjs with warn-mode sensor notices and < 10 ms stale-index drift notices",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Update stop-quality.cjs with strict staleIndex enforcement and gate remediation hints",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Add v7 warn/strict sensors tests, run npm test, audit-diff.mjs, and /code-review",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -486,8 +490,8 @@
           "decRefs": [
             "DEC-002"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 warn/strict sensors #33 (task-1037 exit 0; warn->ask, strict->force_ask, allowDestructive->allow, Expand-Migrate-Contract hint)",
           "locked": true
         },
         {
@@ -496,8 +500,8 @@
           "decRefs": [
             "DEC-002"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 warn/strict sensors #33 (task-1037 exit 0; prod flagged warn/strict/off, test/bin/scripts/.example exempt)",
           "locked": true
         },
         {
@@ -506,13 +510,17 @@
           "decRefs": [
             "DEC-002"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 warn/strict sensors #33 (task-1037 exit 0; staleIndex strict -> continue + remediation, secret non-echoing verified) & live Stop remediation observed",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/policy-rules.cjs exports evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl, remediationForGate, prodConsoleRe (inspectSprintState supports STATE.json version 1|2)",
+        ".agents/post-edit.cjs emits warn-mode sensor & staleIndex drift notices",
+        ".agents/stop-quality.cjs enforces enforcement.staleIndex === strict and appends remediationForGate(gate)"
+      ],
+      "reviewVerdict": "APPROVE WITH NITS",
       "commitSha": null
     },
     {
@@ -520,7 +528,7 @@
       "wave": "Wave 2",
       "title": "Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand)",
       "file": "tickets/34-ticketing-v2-and-scope.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#30"
       ],
@@ -543,19 +551,19 @@
       "steps": [
         {
           "text": "Step 1: Extend validate-board.mjs with optional v2 fields, maxTouchpoints warning, enriched --brief, and --check-scope",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Update state-template.json, ticket-template.md, and to-tickets/SKILL.md",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Add v7 ticketing v2 & scope tests in tests/aac.test.mjs",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -565,8 +573,8 @@
           "decRefs": [
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 ticketing v2 & scope #34 (task-1037 exit 0; v1 & v2 pass, invalid enums rejected, 8 vs 9 maxTouchpoints warning verified)",
           "locked": true
         },
         {
@@ -576,8 +584,8 @@
             "DEC-002",
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 ticketing v2 & scope #34 & live --check-scope (task-1037 exit 0; clean 0, warn 0, strict 1, live 13 files in scope)",
           "locked": true
         },
         {
@@ -586,13 +594,16 @@
           "decRefs": [
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test v7 ticketing v2 & scope #34 (task-1037 exit 0; sentinel absent proving initCommand never executed)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        ".agents/skills/to-tickets/scripts/validate-board.mjs (v1|v2 STATE.json, type/sliceType/contractRefs/migrationRef/adrRefs, initCommand display-only, maxTouchpoints warn, --check-scope/--base/--strict, enriched --brief)",
+        ".agents/skills/to-tickets/resources/state-template.json (version: 2), ticket-template.md, and to-tickets/SKILL.md"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -600,7 +611,7 @@
       "wave": "Wave 3",
       "title": "Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md",
       "file": "tickets/35-align-workflow-skills.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#29",
         "#31",

@@ -1,7 +1,7 @@
 # Ticket #35: Align Workflow Skills & Review Rubric to v7.0 Lifecycle & `CODEMAP.md`
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#29, #31, #32, #33, #34` | **Unblocks**: `#37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`

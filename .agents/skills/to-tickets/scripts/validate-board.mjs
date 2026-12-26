@@ -4,12 +4,24 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import readBounded from '../../../bounded-file.cjs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let harnessConfig = null;
+try {
+  harnessConfig = require('../../../harness-config.cjs');
+} catch {
+  // Standalone fixture fallback when harness-config.cjs is not adjacent.
+}
 
 const args = process.argv.slice(2);
 const emitNext = args.includes('--next');
 const emitResume = args.includes('--resume');
 const syncBoard = args.includes('--sync');
 const checkLocks = args.includes('--check-locks');
+const checkScope = args.includes('--check-scope');
+const strictFlag = args.includes('--strict');
+const baseArgs = args.filter((a) => a.startsWith('--base='));
 const briefArgs = args.filter((a) => a.startsWith('--brief='));
 const specArgs = args.filter((a) => a.startsWith('--spec='));
 const positional = args.filter((a) => !a.startsWith('-'));
@@ -18,13 +30,16 @@ if (args.includes('--help') || args.includes('-h') || positional.length === 0) {
   console.log(`validate-board.mjs - Validates Sprint Board (STATE.json or SPRINT.md) and ticket files.
 
 Usage:
-  node .agents/skills/to-tickets/scripts/validate-board.mjs <STATE.json|SPRINT.md> [--sync] [--next | --resume | --brief=#<ID> | --spec=<ready-spec-path>] [--check-locks]
+  node .agents/skills/to-tickets/scripts/validate-board.mjs <STATE.json|SPRINT.md> [--sync] [--next | --resume | --brief=#<ID> | --spec=<ready-spec-path> | --check-scope [--base=<ref>] [--strict]] [--check-locks]
 
 Options:
   --sync         Unblock eligible 'blocked' tickets (all blockers 'done', no externalBlocker), recompute boardStatus, and sync STATE.json + SPRINT.md + ticket status lines
   --next         Validate DAG and emit the deterministically sorted queue as JSON (including unblocks[])
   --resume       Validate DAG and emit counts and up to three next candidates as JSON
-  --brief        Emit compact anti-drift execution brief for one ticket (includes locked decisions, EARS acceptance, upstream contracts & unblocks[])
+  --brief        Emit compact anti-drift execution brief for one ticket (includes locked decisions, EARS acceptance, upstream contracts, v2 refs, initCommand & unblocks[])
+  --check-scope  Compare changed files against active ticket(s) touchpoints[] (warn exit 0, strict exit 1)
+  --base=<ref>   Optional git base ref for --check-scope (also checks <ref>...HEAD)
+  --strict       Force strict exit 1 for --check-scope regardless of harness.json enforcement.scopeDrift
   --check-locks  Verify locked decisions and EARS acceptance criteria in STATE.json match Git HEAD (blocks silent softening/deletion)
   --spec         Verify explicit board traceability against a ready spec and its tickets
 
@@ -41,9 +56,11 @@ Checks:
   process.exit(args.includes('--help') || args.includes('-h') ? 0 : 1);
 }
 
-if (Number(emitResume) + Number(emitNext) + briefArgs.length + specArgs.length > 1 || positional.length !== 1
-    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume', '--sync', '--check-locks'].includes(arg) && !arg.startsWith('--spec=') && !arg.startsWith('--brief='))) {
-  console.error('FAIL: Use one board path and at most one of --next, --resume, --brief=#<ID>, or --spec=<ready-spec-path> (plus optional --sync / --check-locks).');
+if (Number(emitResume) + Number(emitNext) + Number(checkScope) + briefArgs.length + specArgs.length > 1 || positional.length !== 1
+    || baseArgs.length > 1
+    || (!checkScope && (baseArgs.length > 0 || strictFlag))
+    || args.some((arg) => arg.startsWith('-') && !['--next', '--resume', '--sync', '--check-locks', '--check-scope', '--strict'].includes(arg) && !arg.startsWith('--spec=') && !arg.startsWith('--brief=') && !arg.startsWith('--base='))) {
+  console.error('FAIL: Use one board path and at most one of --next, --resume, --brief=#<ID>, --spec=<ready-spec-path>, or --check-scope [--base=<ref>] [--strict] (plus optional --sync / --check-locks).');
   process.exit(1);
 }
 
@@ -132,13 +149,41 @@ function validateAndHandleStateJson(stateFilePath) {
     process.exit(1);
   }
   const stErrors = [];
+  const stWarnings = [];
   const allowedStatuses = new Set(['blocked', 'ready', 'in-progress', 'in-review', 'done']);
   const allowedVerdicts = new Set(['PASS', 'APPROVE', 'APPROVE WITH NITS']);
+  const allowedTicketTypes = new Set(['feature', 'bug', 'spike', 'migration', 'refactor', 'chore']);
+  const allowedSliceTypes = new Set(['vertical', 'enabler']);
   const isPlaceholder = (v) => !String(v || '').trim() || /^(?:pending|tbd|todo|none|n\/a|-|looks good)$/i.test(String(v).trim());
   const normId = (raw) => String(raw || '').trim().replace(/^#/, '');
 
-  if (!state || typeof state !== 'object' || Array.isArray(state) || state.version !== 1) {
-    stErrors.push('STATE.json must be an object with version: 1.');
+  let loadedCfg = null;
+  try {
+    const dir = fs.realpathSync.native(path.dirname(stateFilePath));
+    let repoRoot = dir;
+    try {
+      repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || dir;
+    } catch {
+      repoRoot = dir;
+    }
+    loadedCfg = harnessConfig ? harnessConfig.loadHarnessConfig(repoRoot) : null;
+  } catch (err) {
+    stErrors.push(`Invalid harness.json: ${err.message}`);
+  }
+  const maxTouchpoints = loadedCfg?.ticketScope?.maxTouchpoints ?? 8;
+
+  if (!state || typeof state !== 'object' || Array.isArray(state) || (state.version !== 1 && state.version !== 2)) {
+    stErrors.push('STATE.json must be an object with version: 1 or 2.');
+  }
+  if (state?.initCommand !== undefined && state?.initCommand !== null) {
+    const ic = state.initCommand;
+    if (!ic || typeof ic !== 'object' || Array.isArray(ic)
+        || !Array.isArray(ic.command) || ic.command.length === 0 || ic.command.length > 16
+        || ic.command.some((c) => typeof c !== 'string' || !c.trim() || c.includes('\0'))) {
+      stErrors.push('STATE.json initCommand must be { command: string[1..16], timeoutMs?: number } (never a shell string).');
+    } else if (ic.timeoutMs !== undefined && (!Number.isInteger(ic.timeoutMs) || ic.timeoutMs < 1000 || ic.timeoutMs > 60000)) {
+      stErrors.push('STATE.json initCommand.timeoutMs must be an integer between 1000 and 60000.');
+    }
   }
   const decisions = Array.isArray(state?.decisions) ? state.decisions : [];
   const tickets = Array.isArray(state?.tickets) ? state.tickets : [];
@@ -164,6 +209,27 @@ function validateAndHandleStateJson(stateFilePath) {
     byId.set(id, t);
     const st = String(t?.status || '').toLowerCase();
     if (!allowedStatuses.has(st)) stErrors.push(`Ticket #${id} has invalid status '${st}'.`);
+    if (t?.type !== undefined && !allowedTicketTypes.has(String(t.type))) {
+      stErrors.push(`Ticket #${id} has invalid type '${String(t.type)}'. Allowed: ${[...allowedTicketTypes].join(', ')}.`);
+    }
+    if (t?.sliceType !== undefined && !allowedSliceTypes.has(String(t.sliceType))) {
+      stErrors.push(`Ticket #${id} has invalid sliceType '${String(t.sliceType)}'. Allowed: ${[...allowedSliceTypes].join(', ')}.`);
+    }
+    if (t?.contractRefs !== undefined && (!Array.isArray(t.contractRefs) || t.contractRefs.some((r) => typeof r !== 'string' || !r.trim()))) {
+      stErrors.push(`Ticket #${id} contractRefs must be an array of non-empty strings.`);
+    }
+    if (t?.adrRefs !== undefined && (!Array.isArray(t.adrRefs) || t.adrRefs.some((r) => typeof r !== 'string' || !r.trim()))) {
+      stErrors.push(`Ticket #${id} adrRefs must be an array of non-empty strings.`);
+    }
+    if (t?.migrationRef !== undefined && t?.migrationRef !== null && (typeof t.migrationRef !== 'string' || !t.migrationRef.trim())) {
+      stErrors.push(`Ticket #${id} migrationRef must be a non-empty string or null.`);
+    }
+    if (Array.isArray(t?.touchpoints) && t.touchpoints.length > maxTouchpoints) {
+      stWarnings.push(`WARN: Ticket #${id} declares ${t.touchpoints.length} touchpoints (maxTouchpoints=${maxTouchpoints}). Consider splitting into smaller vertical slices.`);
+    }
+    if (t?.type === 'feature' && t?.sliceType === 'enabler' && !String(t?.sliceJustification || '').trim()) {
+      stWarnings.push(`WARN: Ticket #${id} is type 'feature' with sliceType 'enabler' without sliceJustification.`);
+    }
     if (st === 'done') {
       const steps = Array.isArray(t.steps) ? t.steps : [];
       if (steps.some((s) => s?.done !== true)) stErrors.push(`Ticket #${id} is 'done' with unfinished steps.`);
@@ -341,9 +407,94 @@ function validateAndHandleStateJson(stateFilePath) {
     for (const e of (emitResume ? stErrors.slice(0, 8) : stErrors)) console.error(`- ${e}`);
     process.exit(1);
   }
+  for (const w of stWarnings) console.error(w);
 
   const ordered = [...byId.keys()].sort((a, b) => (parseWaveOrder(byId.get(a)?.wave) - parseWaveOrder(byId.get(b)?.wave))
     || ((topo.get(a) ?? 9999) - (topo.get(b) ?? 9999)) || (Number(a) - Number(b)));
+
+  if (checkScope) {
+    const mode = strictFlag ? 'strict' : (loadedCfg?.enforcement?.scopeDrift || 'warn');
+    if (mode === 'off') {
+      console.log('SKIP: scopeDrift enforcement is off.');
+      process.exit(0);
+    }
+    const active = [...byId.entries()].filter(([, t]) => ['in-progress', 'in-review'].includes(String(t.status || '').toLowerCase()));
+    if (active.length === 0) {
+      console.log('PASS: No active in-progress/in-review ticket for scope check.');
+      process.exit(0);
+    }
+    const normPath = (raw) => String(raw || '')
+      .replace(/^(?:CREATE|MODIFY|DELETE|UPDATE|ADD|REMOVE)\s+/i, '')
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '');
+    const allowedExact = new Set();
+    const allowedPrefixes = [];
+    for (const [, t] of active) {
+      for (const tp of Array.isArray(t.touchpoints) ? t.touchpoints : []) {
+        const clean = normPath(tp);
+        if (!clean) continue;
+        if (clean.endsWith('/')) allowedPrefixes.push(clean);
+        else allowedExact.add(clean);
+      }
+    }
+    const isIgnoredScopePath = (rel) =>
+      rel.startsWith('.agents/memory/sprint/')
+      || rel.startsWith('.scratch/')
+      || rel === '.agents/memory/CODEMAP.md';
+
+    let repoRoot;
+    try {
+      const dir = fs.realpathSync.native(path.dirname(stateFilePath));
+      repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      console.error('FAIL: --check-scope requires a Git repository.');
+      process.exit(1);
+    }
+    const changed = new Set();
+    try {
+      const rawStatus = execFileSync('git', ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'], {
+        cwd: repoRoot,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).toString('utf8');
+      for (const entry of rawStatus.split('\0').filter(Boolean)) {
+        const rel = entry.slice(3).replace(/\\/g, '/').replace(/^\.\//, '');
+        if (rel && !isIgnoredScopePath(rel)) changed.add(rel);
+      }
+      if (baseArgs.length) {
+        const baseRef = baseArgs[0].slice('--base='.length).trim();
+        if (!baseRef || baseRef.startsWith('-') || baseRef.includes('\0')) {
+          console.error('FAIL: Invalid --base ref for --check-scope.');
+          process.exit(1);
+        }
+        const rawDiff = execFileSync('git', ['diff', '--name-only', '-z', `${baseRef}...HEAD`], {
+          cwd: repoRoot,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }).toString('utf8');
+        for (const entry of rawDiff.split('\0').filter(Boolean)) {
+          const rel = entry.replace(/\\/g, '/').replace(/^\.\//, '');
+          if (rel && !isIgnoredScopePath(rel)) changed.add(rel);
+        }
+      }
+    } catch (err) {
+      console.error(`FAIL: --check-scope git inspection failed: ${err.message}`);
+      process.exit(1);
+    }
+
+    const outOfScope = [...changed]
+      .filter((f) => !allowedExact.has(f) && !allowedPrefixes.some((p) => f.startsWith(p)))
+      .sort();
+    const activeIds = active.map(([id]) => `#${id}`);
+    if (outOfScope.length === 0) {
+      console.log(`PASS: Scope check clean (${activeIds.join(', ')}; ${changed.size} file(s) in scope).`);
+      process.exit(0);
+    }
+    const prefix = mode === 'strict' ? 'FAIL' : 'WARN';
+    console.error(`${prefix}: Scope drift detected for ${activeIds.join(', ')} (${outOfScope.length} out-of-scope file(s)):`);
+    for (const f of outOfScope) console.error(`- ${f}`);
+    console.error('Update the active ticket touchpoints[] or revert unintended edits (or run with strict mode in CI).');
+    process.exit(mode === 'strict' ? 1 : 0);
+  }
 
   if (briefArgs.length) {
     const tid = normId(briefArgs[0].slice('--brief='.length));
@@ -362,6 +513,12 @@ function validateAndHandleStateJson(stateFilePath) {
       title: t.title,
       file: t.file,
       status: t.status,
+      ...(t.type ? { type: t.type } : {}),
+      ...(t.sliceType ? { sliceType: t.sliceType } : {}),
+      ...(Array.isArray(t.contractRefs) && t.contractRefs.length ? { contractRefs: t.contractRefs } : {}),
+      ...(t.migrationRef ? { migrationRef: t.migrationRef } : {}),
+      ...(Array.isArray(t.adrRefs) && t.adrRefs.length ? { adrRefs: t.adrRefs } : {}),
+      ...(state.initCommand ? { initCommand: state.initCommand } : {}),
       outOfScope: t.outOfScope || [],
       doNotInvent: t.doNotInvent || [],
       touchpoints: t.touchpoints || [],

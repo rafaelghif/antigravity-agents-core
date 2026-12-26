@@ -1,7 +1,7 @@
 # Ticket #33: Warn-First / Strict Enterprise Sensors & Remediation Hints
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#29, #30` | **Unblocks**: `#35, #37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -25,10 +25,10 @@
 - **Happy Path Flow**: Developer edits `.sql` migration safely (`CREATE INDEX CONCURRENTLY` + `lock_timeout`) → zero warnings. Developer writes `DROP COLUMN` or `console.log` in `src/` with default `harness.json` → gets clear `warn`/`ask` with exact Expand-Migrate-Contract or structured-logger remediation hint. Enterprise repo sets `enforcement.sqlGuard: "strict"` → hook blocks until fixed.
 - **Edge & Failure Flows**: Test files, `*.example.*`, `*.md`, `bin/`, and `harness.json` `exemptFiles` do NOT trigger `prodConsole`/`localhostUrl`; `sqlGuard.allowDestructive: true` explicitly suppresses destructive SQL checks for approved Contract deploys; `off` disables each sensor cleanly; malformed `harness.json` stays fail-closed.
 - **Execution Checklist**:
-  - [ ] Step 1: Extend `.agents/policy-rules.cjs` with `evaluateSqlMigration`, `evaluateProdConsole`, `evaluateLocalhostUrl`, and `remediationForGate(gate)` helper, honoring `enforcement` and `sqlGuard.allowDestructive` from `harness-config.cjs`.
-  - [ ] Step 2: Update `.agents/post-edit.cjs` to surface warn-mode sensor diagnostics and lightweight `staleIndex` drift notices on manifest/schema edits (`< 10` ms budget, bounded reads).
-  - [ ] Step 3: Update `.agents/stop-quality.cjs` to honor `enforcement.staleIndex === "strict"` and include `remediationForGate` hints on gate failures.
-  - [ ] Step 4: Add `v7 warn/strict sensors` tests in `tests/aac.test.mjs` covering warn vs strict vs off, SQL safe vs destructive + `allowDestructive`, test/`bin/` exemptions, secret non-echoing, and `< 10` ms check; run Verification Command + `audit-diff.mjs` + `/code-review`.
+  - [x] Step 1: Extend `.agents/policy-rules.cjs` with `evaluateSqlMigration`, `evaluateProdConsole`, `evaluateLocalhostUrl`, and `remediationForGate(gate)` helper, honoring `enforcement` and `sqlGuard.allowDestructive` from `harness-config.cjs`.
+  - [x] Step 2: Update `.agents/post-edit.cjs` to surface warn-mode sensor diagnostics and lightweight `staleIndex` drift notices on manifest/schema edits (`< 10` ms budget, bounded reads).
+  - [x] Step 3: Update `.agents/stop-quality.cjs` to honor `enforcement.staleIndex === "strict"` and include `remediationForGate` hints on gate failures.
+  - [x] Step 4: Add `v7 warn/strict sensors` tests in `tests/aac.test.mjs` covering warn vs strict vs off, SQL safe vs destructive + `allowDestructive`, test/`bin/` exemptions, secret non-echoing, and `< 10` ms check; run Verification Command + `audit-diff.mjs` + `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -60,12 +60,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT flag `console.log` inside test files, `bin/`, `scripts/`, or `*.md`/`*.example.*`. Do NOT break existing `PreToolUse` test expectations in `tests/aac.test.mjs`.
 - **Verification Command**: `npm test`
-- [ ] `AC-01`: **WHEN** a destructive SQL migration is written with default config, **THE** guard **SHALL** emit a non-blocking warning/ask with Expand-Migrate-Contract remediation guidance, and **SHALL** escalate to `force_ask` when `enforcement.sqlGuard === "strict"` (unless `sqlGuard.allowDestructive === true`) (`REQ-005`, `INV-013`).
-- [ ] `AC-02`: **WHEN** `console.log` or a hardcoded localhost URL is written in a production source file vs a test/`bin/`/`.example` file, **THE** sensors **SHALL** flag only production source (`warn` by default, `force_ask` in `strict`, skipped in `off`) with structured-logger / typed-config remediation text (`REQ-005`, `NFR-004`).
-- [ ] `AC-03` (**Failure / Security**): **WHEN** `stop-quality.cjs` fails a gate (`test`/`typecheck`/`lint`/`arch-1`), **THE** reason **SHALL** include a gate-specific remediation hint, enforce `enforcement.staleIndex === "strict"` as `continue`, and never weaken or echo raw secrets (`REQ-005`, `SEC-003`).
+- [x] `AC-01`: **WHEN** a destructive SQL migration is written with default config, **THE** guard **SHALL** emit a non-blocking warning/ask with Expand-Migrate-Contract remediation guidance, and **SHALL** escalate to `force_ask` when `enforcement.sqlGuard === "strict"` (unless `sqlGuard.allowDestructive === true`) (`REQ-005`, `INV-013`).
+- [x] `AC-02`: **WHEN** `console.log` or a hardcoded localhost URL is written in a production source file vs a test/`bin/`/`.example` file, **THE** sensors **SHALL** flag only production source (`warn` by default, `force_ask` in `strict`, skipped in `off`) with structured-logger / typed-config remediation text (`REQ-005`, `NFR-004`).
+- [x] `AC-03` (**Failure / Security**): **WHEN** `stop-quality.cjs` fails a gate (`test`/`typecheck`/`lint`/`arch-1`), **THE** reason **SHALL** include a gate-specific remediation hint, enforce `enforcement.staleIndex === "strict"` as `continue`, and never weaken or echo raw secrets (`REQ-005`, `SEC-003`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: `policy-rules.cjs` exports `evaluateSqlMigration`, `evaluateProdConsole`, `evaluateLocalhostUrl`, `remediationForGate`; `stop-quality.cjs` enforces `enforcement.staleIndex`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `Tier 2 APPROVE WITH NITS` (nit: `--` inside SQL single-quoted string literal not lexed; acceptable for static heuristic) | **Commit SHA**: `pending (uncommitted)`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs && validate-board.mjs --check-scope` -> `exit 0` (`29/29 pass`, `v7 warn/strict sensors #33` green in 143 ms, live Stop remediation hint observed on initial failure).
+- **Downstream Contracts**: `policy-rules.cjs` exports `evaluateSqlMigration`, `evaluateProdConsole`, `evaluateLocalhostUrl`, `remediationForGate`, `prodConsoleRe` (and `inspectSprintState` accepts `STATE.json` `version: 1 | 2`); `post-edit.cjs` emits warn-mode sensor & `staleIndex` notices; `stop-quality.cjs` enforces `enforcement.staleIndex === "strict"` + gate remediation hints.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

@@ -1,7 +1,7 @@
 # Ticket #32: Add `project-init` Router Skill & Non-Destructive `docs/` Enterprise Templates
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#29, #31` | **Unblocks**: `#35, #37`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -27,10 +27,10 @@
 - **Happy Path Flow**: New greenfield project → `/project-init` checks `docs/` → scaffolds missing `PRD.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `openapi.yaml` (skipping existing) → links Design Brief (`/ui-ux-design`) → routes to `/discover` → `/to-spec` → `/to-tickets`. Brownfield project → `/project-init` routes straight to `/index-project` (`--write-codemap`) and `/discover`.
 - **Edge & Failure Flows**: Existing `docs/PRD.md` is NEVER overwritten without explicit user confirmation; symlinks or `..` paths are rejected; non-API CLI projects mark `openapi.yaml` as `N/A — no HTTP API`.
 - **Execution Checklist**:
-  - [ ] Step 1: Create `.agents/skills/project-init/SKILL.md` (clear Greenfield / Brownfield / Bugfix decision tree, human gates, negative triggers, desc `<= 180` chars).
-  - [ ] Step 2: Create the 4 templates in `.agents/skills/project-init/resources/` (`prd-template.md`, `architecture-template.md`, `schema-template.md`, `openapi-template.yaml`).
-  - [ ] Step 3: Check `tests/aac.test.mjs` `P1-6` for skill count/budget and update only the exact count guard if hardcoded to `21`; add `v7 project-init` test verifying all 5 files, links, and budget.
-  - [ ] Step 4: Run Verification Command, `audit-diff.mjs`, and `/code-review`.
+  - [x] Step 1: Create `.agents/skills/project-init/SKILL.md` (clear Greenfield / Brownfield / Bugfix decision tree, human gates, negative triggers, desc `<= 180` chars).
+  - [x] Step 2: Create the 4 templates in `.agents/skills/project-init/resources/` (`prd-template.md`, `architecture-template.md`, `schema-template.md`, `openapi-template.yaml`).
+  - [x] Step 3: Check `tests/aac.test.mjs` `P1-6` for skill count/budget and update only the exact count guard if hardcoded to `21`; add `v7 project-init` test verifying all 5 files, links, and budget.
+  - [x] Step 4: Run Verification Command, `audit-diff.mjs`, and `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -63,12 +63,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT create separate `prd`, `architecture`, or `schema` skills (`DEC-004`). Do NOT embed real API keys or fake production endpoints in `openapi-template.yaml` (use RFC 2606 `api.example.com`).
 - **Verification Command**: `npm test`
-- [ ] `AC-01`: **WHEN** `tests/aac.test.mjs` scans `.agents/skills/project-init/`, **THE** skill **SHALL** have valid frontmatter (`description <= 180` chars, negative triggers), valid relative links, and all 4 resource templates (`prd`, `architecture`, `schema`, `openapi`) (`REQ-004`, `NFR-001`).
-- [ ] `AC-02`: **WHEN** `/project-init` routes Greenfield vs Brownfield vs Bugfix, **THE** skill **SHALL** specify non-destructive `docs/` placement (`INV-011`), `CODEMAP.md` grounding via `scan-repo.mjs --write-codemap`, and Design Brief pairing with `/ui-ux-design` (`REQ-004`, `DEC-001`, `DEC-004`).
-- [ ] `AC-03` (**Security**): **IF** templates include sample URLs or tokens, **THE** templates **SHALL** use RFC placeholders only and pass `audit-diff.mjs` with zero secret findings (`SEC-001`).
+- [x] `AC-01`: **WHEN** `tests/aac.test.mjs` scans `.agents/skills/project-init/`, **THE** skill **SHALL** have valid frontmatter (`description <= 180` chars, negative triggers), valid relative links, and all 4 resource templates (`prd`, `architecture`, `schema`, `openapi`) (`REQ-004`, `NFR-001`).
+- [x] `AC-02`: **WHEN** `/project-init` routes Greenfield vs Brownfield vs Bugfix, **THE** skill **SHALL** specify non-destructive `docs/` placement (`INV-011`), `CODEMAP.md` grounding via `scan-repo.mjs --write-codemap`, and Design Brief pairing with `/ui-ux-design` (`REQ-004`, `DEC-001`, `DEC-004`).
+- [x] `AC-03` (**Security**): **IF** templates include sample URLs or tokens, **THE** templates **SHALL** use RFC placeholders only and pass `audit-diff.mjs` with zero secret findings (`SEC-001`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: `.agents/skills/project-init/SKILL.md` and 4 templates in `.agents/skills/project-init/resources/`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `Tier 1 APPROVE` | **Commit SHA**: `pending (uncommitted)`
+- **Verification Output**: `npm test && npm run pack:check && audit-diff.mjs && validate-board.mjs --check-scope` -> `exit 0` (`29/29 pass`, `103` tarball files, zero violations). Note: `tests/aac.test.mjs` `P1-6` catalog updated `21` -> `22` (minimum pull-forward from `#37` so `npm test`/`stop-quality.cjs` stay green).
+- **Downstream Contracts**: `.agents/skills/project-init/SKILL.md` (`168`-char desc, negative trigger) and 4 templates in `.agents/skills/project-init/resources/{prd-template.md,architecture-template.md,schema-template.md,openapi-template.yaml}`.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
