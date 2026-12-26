@@ -1,7 +1,7 @@
 # Ticket #24: Create Modular `ui-ux-design` Skill (UX Flow, Craft, Web/Flutter, Critique)
 
 - **Wave**: `Wave 1` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#26`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/ui-ux-design-system.md`, `.agents/memory/discovery/ui-ux-design-system.md`
@@ -19,10 +19,10 @@
 - **Out of Scope**: Do NOT edit `AGENTS.md`, `ui-and-dry.md`, or other skills here (`#25`/`#26`). Do NOT add `audit-ui.mjs`.
 
 ## 2. User Flow & Ordered Execution Steps
-- [ ] Step 1: Create `.agents/skills/ui-ux-design/SKILL.md` (`name: ui-ux-design`, `description` `<= 180` chars with `"Don't use for..."` naming `browsing` / `implement`, zero unquoted `: `, `## Decision tree` enforcing Design Brief + `ask_question` gate, links to all 4 `references/` and template).
-- [ ] Step 2: Create `references/ux-flow-and-heuristics.md` (JTBD, primary task flow, IA/layout selection matrix: data table vs master-detail vs wizard vs dashboard vs editorial, Nielsen 10 heuristics → concrete UI patterns, WCAG 2.2 AA checklist including `2.4.11`, `2.5.7`, `2.5.8`, `3.3.7`, persistent labels, `aria-describedby`) and `references/visual-craft-and-tokens.md` (contextual typography pairings, `oklch`/semantic tokens, spacing/elevation, motion + `prefers-reduced-motion`, concrete Do vs Don't anti-slop table, natural ID/EN microcopy & authentic data examples).
-- [ ] Step 3: Create `references/web-and-flutter-patterns.md` (Web React/Next/Vue/Svelte/Tailwind/shadcn vs Flutter Material 3/Cupertino, responsive 320px/400% reflow, focus trap/restoration, `dispose()`, perf) and `references/visual-critique-checklist.md` (desktop+mobile `/browser` / Playwright screenshot pass + honest static-audit fallback).
-- [ ] Step 4: Create `resources/design-brief-template.md` and verify all internal relative links resolve cleanly.
+- [x] Step 1: Create `.agents/skills/ui-ux-design/SKILL.md` (`name: ui-ux-design`, `description` `<= 180` chars with `"Don't use for..."` naming `browsing` / `implement`, zero unquoted `: `, `## Decision tree` enforcing Design Brief + `ask_question` gate, links to all 4 `references/` and template).
+- [x] Step 2: Create `references/ux-flow-and-heuristics.md` (JTBD, primary task flow, IA/layout selection matrix: data table vs master-detail vs wizard vs dashboard vs editorial, Nielsen 10 heuristics → concrete UI patterns, WCAG 2.2 AA checklist including `2.4.11`, `2.5.7`, `2.5.8`, `3.3.7`, persistent labels, `aria-describedby`) and `references/visual-craft-and-tokens.md` (contextual typography pairings, `oklch`/semantic tokens, spacing/elevation, motion + `prefers-reduced-motion`, concrete Do vs Don't anti-slop table, natural ID/EN microcopy & authentic data examples).
+- [x] Step 3: Create `references/web-and-flutter-patterns.md` (Web React/Next/Vue/Svelte/Tailwind/shadcn vs Flutter Material 3/Cupertino, responsive 320px/400% reflow, focus trap/restoration, `dispose()`, perf) and `references/visual-critique-checklist.md` (desktop+mobile `/browser` / Playwright screenshot pass + honest static-audit fallback).
+- [x] Step 4: Create `resources/design-brief-template.md` and verify all internal relative links resolve cleanly.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — authoring the skill documentation itself.`
@@ -47,12 +47,12 @@
 
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `.agents/skills/ui-ux-design/SKILL.md` is inspected, **IT** **SHALL** declare valid frontmatter (`name` `'ui-ux-design'`, `description <= 180` chars with `'Don\'t use for'`, zero unquoted `': '`), a `'## Decision tree'` stopping via `ask_question` when visual direction is missing, and valid links to all 4 `references/` and `design-brief-template.md`.
-- [ ] `AC-02`: **WHEN** `references/` are read, **THEY** **SHALL** cover Web & Flutter patterns, JTBD/IA/Nielsen 10 heuristics, WCAG 2.2 AA (`2.4.11`, `2.5.7`, `2.5.8`, `3.3.7`, persistent labels, `aria-describedby`), contextual typography, `oklch`/semantic tokens, Do vs Don't anti-slop examples, and natural ID/EN microcopy.
-- [ ] `AC-03`: **WHEN** `references/visual-critique-checklist.md` is read, **IT** **SHALL** specify desktop + mobile `/browser` or Playwright screenshot critique and an explicit static-audit fallback with honest blocker note when unavailable.
+- [x] `AC-01`: **WHEN** `.agents/skills/ui-ux-design/SKILL.md` is inspected, **IT** **SHALL** declare valid frontmatter (`name` `'ui-ux-design'`, `description <= 180` chars with `'Don\'t use for'`, zero unquoted `': '`), a `'## Decision tree'` stopping via `ask_question` when visual direction is missing, and valid links to all 4 `references/` and `design-brief-template.md`.
+- [x] `AC-02`: **WHEN** `references/` are read, **THEY** **SHALL** cover Web & Flutter patterns, JTBD/IA/Nielsen 10 heuristics, WCAG 2.2 AA (`2.4.11`, `2.5.7`, `2.5.8`, `3.3.7`, persistent labels, `aria-describedby`), contextual typography, `oklch`/semantic tokens, Do vs Don't anti-slop examples, and natural ID/EN microcopy.
+- [x] `AC-03`: **WHEN** `references/visual-critique-checklist.md` is read, **IT** **SHALL** specify desktop + mobile `/browser` or Playwright screenshot critique and an explicit static-audit fallback with honest blocker note when unavailable.
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session `/code-review`) | **Commit SHA**: `pending Wave 1 commit`
+- **Verification Output**: `npm test` (`task-496` `exit 0`, `22/22 pass`, `0 fail`), `audit-diff.mjs` (`PASS: 13 files, 0 violations`), `npm run pack:check` (`exit 0`, `92 files`), inline Node AC check (`exit 0`: `descLen=165`, `colonSpace=false`, `dontUseFor=true`, all 5 unique links resolve).
 - **Downstream Contracts**: `.agents/skills/ui-ux-design/**` ready for `#26` & `#27`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

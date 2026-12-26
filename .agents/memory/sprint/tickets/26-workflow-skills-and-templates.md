@@ -1,7 +1,7 @@
 # Ticket #26: Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#24, #25` | **Unblocks**: `#27`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/ui-ux-design-system.md`, `.agents/memory/discovery/ui-ux-design-system.md`

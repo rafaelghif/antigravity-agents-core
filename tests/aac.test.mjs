@@ -1025,7 +1025,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   const skillDirs = fs.readdirSync(skillsDir);
   assert.deepEqual(
     skillDirs.sort(),
-    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets', 'wave-execute'],
+    ['browsing', 'code-review', 'codebase-design', 'database-migration', 'diagnosing-bugs', 'discover', 'domain-modeling', 'handoff', 'implement', 'index-project', 'office', 'perf-audit', 'pr', 'research', 'safe-refactor', 'self-learn', 'tdd', 'to-spec', 'to-tickets', 'ui-ux-design', 'wave-execute'],
     'Skill set drifted from the documented catalog',
   );
   assert.equal(skillDirs.includes('grill-me'), false, 'Custom skill must not collide with built-in /grill-me slash command');
@@ -1045,6 +1045,7 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
     ['safe-refactor', /\b(?:implement|diagnosing-bugs)\b/],
     ['diagnosing-bugs', /\b(?:implement|safe-refactor)\b/],
     ['tdd', /\bbrowsing\b/],
+    ['ui-ux-design', /\b(?:browsing|implement)\b/],
   ]);
   let totalSkillDescChars = 0;
   for (const dir of skillDirs) {

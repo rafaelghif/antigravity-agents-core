@@ -19,9 +19,9 @@
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `Wave 1` | [`#24`](tickets/24-ui-ux-design-skill.md) | Create Modular ui-ux-design Skill (UX Flow, Craft, Web/Flutter, Critique) | `ready` | `None` | Tier 1 |
-| `Wave 1` | [`#25`](tickets/25-ui-rule-and-agents-pointer.md) | Upgrade ui-and-dry.md Rule & Add /ui-ux-design Pointer in AGENTS.md | `ready` | `None` | Tier 1 |
-| `Wave 2` | [`#26`](tickets/26-workflow-skills-and-templates.md) | Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills | `blocked` | `#24, #25` | Tier 1 |
+| `Wave 1` | [`#24`](tickets/24-ui-ux-design-skill.md) | Create Modular ui-ux-design Skill (UX Flow, Craft, Web/Flutter, Critique) | `done` | `None` | Tier 1 |
+| `Wave 1` | [`#25`](tickets/25-ui-rule-and-agents-pointer.md) | Upgrade ui-and-dry.md Rule & Add /ui-ux-design Pointer in AGENTS.md | `done` | `None` | Tier 1 |
+| `Wave 2` | [`#26`](tickets/26-workflow-skills-and-templates.md) | Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills | `ready` | `#24, #25` | Tier 1 |
 | `Wave 3` | [`#27`](tickets/27-tests-and-docs-parity.md) | Update P1-6 Tests (21 Skills), CONTEXT.md, README.md & Skill Directory | `blocked` | `#26` | Tier 1 |
 | `Wave 4` | [`#28`](tickets/28-version-6-8-0-and-final-audit.md) | Bump Version to 6.8.0 Lockstep, Tier 2 Audit & Sprint Handover | `blocked` | `#27` | Tier 2 |
 

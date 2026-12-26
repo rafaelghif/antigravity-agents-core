@@ -1,7 +1,7 @@
 # Ticket #25: Upgrade `ui-and-dry.md` Rule & Add `/ui-ux-design` Pointer in `AGENTS.md`
 
 - **Wave**: `Wave 1` | **Size**: `S` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None` | **Unblocks**: `#26`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/ui-ux-design-system.md`, `.agents/memory/discovery/ui-ux-design-system.md`
@@ -15,9 +15,9 @@
 - **Out of Scope**: Do NOT raise the `3,500 B` cap in `tests/aac.test.mjs`. Do NOT drop any phrase asserted by `P1-6` or `v6.7.2`.
 
 ## 2. User Flow & Ordered Execution Steps
-- [ ] Step 1: Expand `.agents/rules/ui-and-dry.md` `globs` (brace-free) and upgrade §§1–4 with WCAG 2.2 AA (`24x24`/`44x44` targets, Focus Not Obscured, Dragging alt, Redundant Entry, persistent labels, `aria-describedby`), Nielsen heuristics (Undo vs confirm modal, inline validation on blur, progressive disclosure), contextual typography, `oklch`/semantic tokens, natural ID/EN microcopy, and visual self-critique pointer to `/ui-ux-design`. Keep file `< 24,000 B`.
-- [ ] Step 2: Trim redundant wording in `AGENTS.md` (currently `3,483 B`) and add a brief `/ui-ux-design` pointer, keeping UTF-8 byte count strictly `< 3,500 B` and preserving EVERY regex checked by `P1-6` and `v6.7.2`.
-- [ ] Step 3: Verify `wc -c AGENTS.md < 3500`, `ui-and-dry.md < 24000`, zero `{}` in globs, and `npm test` passes (before `#27` updates catalog).
+- [x] Step 1: Expand `.agents/rules/ui-and-dry.md` `globs` (brace-free) and upgrade §§1–4 with WCAG 2.2 AA (`24x24`/`44x44` targets, Focus Not Obscured, Dragging alt, Redundant Entry, persistent labels, `aria-describedby`), Nielsen heuristics (Undo vs confirm modal, inline validation on blur, progressive disclosure), contextual typography, `oklch`/semantic tokens, natural ID/EN microcopy, and visual self-critique pointer to `/ui-ux-design`. Keep file `< 24,000 B`.
+- [x] Step 2: Trim redundant wording in `AGENTS.md` (currently `3,483 B`) and add a brief `/ui-ux-design` pointer, keeping UTF-8 byte count strictly `< 3,500 B` and preserving EVERY regex checked by `P1-6` and `v6.7.2`.
+- [x] Step 3: Verify `wc -c AGENTS.md < 3500`, `ui-and-dry.md < 24000`, zero `{}` in globs, and `npm test` passes (before `#27` updates catalog).
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — rule & constitution markdown.`
@@ -38,11 +38,11 @@
 
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `.agents/rules/ui-and-dry.md` is parsed, **IT** **SHALL** use trigger `'glob'`, include brace-free globs covering `*.tsx`/`*.dart`/`*.css`/`*.scss`/`app/**`/`tailwind.config.*`/`theme.*`, stay `< 24,000 B`, and include WCAG 2.2 AA, Nielsen heuristics, contextual typography, natural ID/EN microcopy, and `/ui-ux-design` pointer.
-- [ ] `AC-02`: **WHEN** `AGENTS.md` is measured, **IT** **SHALL** remain strictly `< 3,500` UTF-8 bytes, retain every invariant tested by `P1-6` and `v6.7.2`, and reference `/ui-ux-design`.
+- [x] `AC-01`: **WHEN** `.agents/rules/ui-and-dry.md` is parsed, **IT** **SHALL** use trigger `'glob'`, include brace-free globs covering `*.tsx`/`*.dart`/`*.css`/`*.scss`/`app/**`/`tailwind.config.*`/`theme.*`, stay `< 24,000 B`, and include WCAG 2.2 AA, Nielsen heuristics, contextual typography, natural ID/EN microcopy, and `/ui-ux-design` pointer.
+- [x] `AC-02`: **WHEN** `AGENTS.md` is measured, **IT** **SHALL** remain strictly `< 3,500` UTF-8 bytes, retain every invariant tested by `P1-6` and `v6.7.2`, and reference `/ui-ux-design`.
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: Updated `ui-and-dry.md` & `AGENTS.md` ready for `#26` & `#27`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session `/code-review`) | **Commit SHA**: `pending Wave 1 commit`
+- **Verification Output**: Inline Node check (`exit 0`: `agentsBytes=3470 < 3500`, `ruleBytes=6102 < 24000`, `braces=false`, `globsCovers=true`), `npm test` (`task-496` `exit 0`, `22/22 pass`, `0 fail`), `audit-diff.mjs` (`PASS: 13 files, 0 violations`).
+- **Downstream Contracts**: Updated `ui-and-dry.md` & `AGENTS.md` ready for `#26` & `#27`. Minimal `P1-6` catalog sync (`20 -> 21` + `negativeTriggerExpectations`) pulled forward to `tests/aac.test.mjs` to satisfy `stop-quality.cjs`; `#27` still owns contract test, glob assertions, and docs.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
