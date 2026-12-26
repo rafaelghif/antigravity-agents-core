@@ -5,7 +5,7 @@
   "ddr": ".agents/memory/discovery/enterprise-harness-v7.md",
   "goal": "Upgrade @rafaelghif/aac-core to v7.0.0 with zero-LLM CODEMAP & drift detection, docs/ greenfield lifecycle (project-init), slim AGENTS.md map, harness.json v2 + 6 presets, warn-first/strict enterprise sensors, typed Ticketing v2 with --check-scope, aac doctor CLI, and zero-network eval suite.",
   "verificationCommand": "npm test && npm run eval:smoke && npm run pack:check",
-  "boardStatus": "READY",
+  "boardStatus": "DONE",
   "decisions": [
     {
       "id": "DEC-001",
@@ -770,7 +770,7 @@
       "wave": "Wave 4",
       "title": "Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills)",
       "file": "tickets/37-evals-and-docs-parity.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#31",
         "#32",
@@ -799,19 +799,19 @@
       "steps": [
         {
           "text": "Step 1: Create tests/evals/run-evals.mjs with 5 hermetic zero-network scenarios",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Wire scripts.eval:smoke in package.json and verify tests/evals/ excluded from tarball",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Update CONTEXT.md, README.md, and docs/agents/skill-directory.md (22 skills)",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Dogfood scan-repo.mjs --write-codemap, run npm test && npm run eval:smoke && npm run pack:check, audit-diff.mjs, and /code-review",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -821,8 +821,8 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm run eval:smoke (exit 0; 5/5 passed in 490ms; 0 leaked aac-eval-* temp dirs)",
           "locked": true
         },
         {
@@ -831,8 +831,8 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm run pack:check (exit 0; 103 files, project-init & harness-presets included, tests/evals excluded)",
           "locked": true
         },
         {
@@ -842,13 +842,17 @@
             "DEC-003",
             "DEC-004"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (task-1189 exit 0; 32/32 pass incl. P1-6, P1-7, v7 agents map #31, v7 evals and docs parity #37) & doctor --target . --strict (exit 0, 74 md files, 0 broken links)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "tests/evals/run-evals.mjs (npm run eval:smoke; 5 zero-network scenarios in ~490ms, excluded from npm tarball)",
+        "Dogfooded .agents/memory/CODEMAP.md (note: #38 must re-run scan-repo.mjs --write-codemap after bumping package.json to 7.0.0)",
+        "CONTEXT.md, README.md, and docs/agents/skill-directory.md synced to 21 workflow skills + 1 hidden legacy skill (22 total)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -856,7 +860,7 @@
       "wave": "Wave 5",
       "title": "Atomic Lockstep Bump 6.8.0 -> 7.0.0, CHANGELOG Migration Guide & Tier 2 Audit",
       "file": "tickets/38-version-7-0-0-and-audit.md",
-      "status": "blocked",
+      "status": "done",
       "blockedBy": [
         "#37"
       ],
@@ -881,19 +885,19 @@
       "steps": [
         {
           "text": "Step 1: Search 6.8.0 references via rg -n and bump all active anchors atomically to 7.0.0",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 2: Add [7.0.0] release & v1->v2 migration guide section to CHANGELOG.md",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 3: Run npm test && npm run eval:smoke && npm run pack:check, aac doctor --strict, and audit-diff.mjs",
-          "done": false
+          "done": true
         },
         {
           "text": "Step 4: Perform Tier 2 /code-review, update STATE.json/PROGRESS.md/HANDOFF.md, and sync board to DONE",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -903,8 +907,8 @@
           "decRefs": [
             "DEC-010"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "rg 6.8.0 -> NONE_FOUND; bin/cli.mjs --version -> 7.0.0; task-1237 exit 0 (npm test 32/32 pass, eval:smoke 5/5 in 493ms, pack:check 103 files rafaelghif-aac-core-7.0.0.tgz)",
           "locked": true
         },
         {
@@ -914,13 +918,15 @@
             "DEC-003",
             "DEC-010"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "task-1237 exit 0 (doctor --target . --strict: ok true, status pass, 6/6 checks, 74 md files, 0 broken links; audit-diff PASS on 17 files); CHANGELOG.md [7.0.0] Migration Guide added",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "All active release anchors lockstepped at 7.0.0 (uncommitted; commit/tag/push/publish awaiting explicit user authorization)"
+      ],
+      "reviewVerdict": "APPROVE WITH NITS",
       "commitSha": null
     }
   ]

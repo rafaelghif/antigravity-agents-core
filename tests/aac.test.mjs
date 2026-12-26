@@ -2830,8 +2830,9 @@ test('ui-ux-design-system (#24-#27): modular skill, rule globs, AGENTS pointer, 
 
   for (const doc of ['CONTEXT.md', 'README.md', 'docs/agents/skill-directory.md']) {
     const text = read(doc);
-    assert.match(text, /20 workflow skills/, `${doc} must report 20 workflow skills`);
+    assert.match(text, /21 workflow skills/, `${doc} must report 21 workflow skills`);
     assert.match(text, /ui-ux-design/, `${doc} must document ui-ux-design`);
+    assert.match(text, /project-init/, `${doc} must document project-init`);
   }
   assert.match(read('CONTEXT.md'), /Design Brief/);
 });
@@ -3522,5 +3523,28 @@ test('v7 aac doctor (#36): clean/warn/strict/JSON, broken links, malformed confi
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('v7 evals and docs parity (#37): eval:smoke script, tarball exclusion, and docs parity', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts['eval:smoke'], 'node tests/evals/run-evals.mjs');
+  assert.equal(fs.existsSync(path.join(repoRoot, 'tests/evals/run-evals.mjs')), true);
+  assert.equal(pkg.files.some((entry) => entry.includes('tests')), false, 'tests/evals/ must stay excluded from published tarball');
+
+  const skillsDir = path.join(repoRoot, '.agents/skills');
+  assert.equal(fs.readdirSync(skillsDir).length, 22, 'Repo must expose 22 skills (21 workflow + 1 legacy)');
+  assert.ok(fs.statSync(path.join(repoRoot, 'AGENTS.md')).size < 2500);
+
+  for (const doc of ['CONTEXT.md', 'README.md', 'docs/agents/skill-directory.md']) {
+    const content = fs.readFileSync(path.join(repoRoot, doc), 'utf8');
+    assert.match(content, /project-init/, `${doc} must document project-init`);
+    assert.match(content, /CODEMAP\.md/, `${doc} must document CODEMAP.md`);
+  }
+  for (const doc of ['CONTEXT.md', 'README.md']) {
+    const content = fs.readFileSync(path.join(repoRoot, doc), 'utf8');
+    assert.match(content, /doctor/, `${doc} must document aac doctor`);
+    assert.match(content, /harness-presets/, `${doc} must document harness-presets`);
+    assert.match(content, /eval:smoke/, `${doc} must document eval:smoke`);
   }
 });

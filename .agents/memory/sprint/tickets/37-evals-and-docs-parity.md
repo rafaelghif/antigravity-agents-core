@@ -1,7 +1,7 @@
 # Ticket #37: Zero-Network Mini Eval Suite & Full Docs / Test Parity (`22` Skills)
 
 - **Wave**: `Wave 4` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#31, #32, #33, #34, #35, #36` | **Unblocks**: `#38`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/enterprise-harness-v7.md`, `.agents/memory/discovery/enterprise-harness-v7.md`
@@ -26,10 +26,10 @@
 - **Happy Path Flow**: Contributor runs `npm test && npm run eval:smoke && npm run pack:check` → all unit/contract tests + 5 golden eval scenarios pass in `< 20 s` → `pack:check` shows `.agents/harness-presets/*` and `.agents/skills/project-init/*` included, `tests/evals/` excluded.
 - **Edge & Failure Flows**: Verify every eval temp dir is cleaned up on success and failure (`try/finally`); verify `README.md` preserves calm factual tone and zero broken relative links.
 - **Execution Checklist**:
-  - [ ] Step 1: Create `tests/evals/run-evals.mjs` with 5 hermetic scenarios (`greenfield-init`, `brownfield-codemap-stale`, `sql-warn-vs-strict`, `ticket-scope-drift`, `preset-and-doctor`).
-  - [ ] Step 2: Add `"eval:smoke"` script to `package.json` (zero deps; verify `tests/evals/` absent from `npm pack --dry-run`).
-  - [ ] Step 3: Update `CONTEXT.md`, `README.md` (calm factual v7 features + `aac doctor` + `CODEMAP.md` + `project-init`), and `docs/agents/skill-directory.md` (`22` skills).
-  - [ ] Step 4: Ensure `tests/aac.test.mjs` `P1-6` passes for `22` skills; dogfood `scan-repo.mjs --write-codemap` on this repo; run Verification Command + `audit-diff.mjs` + `/code-review`.
+  - [x] Step 1: Create `tests/evals/run-evals.mjs` with 5 hermetic scenarios (`greenfield-init`, `brownfield-codemap-stale`, `sql-warn-vs-strict`, `ticket-scope-drift`, `preset-and-doctor`).
+  - [x] Step 2: Add `"eval:smoke"` script to `package.json` (zero deps; verify `tests/evals/` absent from `npm pack --dry-run`).
+  - [x] Step 3: Update `CONTEXT.md`, `README.md` (calm factual v7 features + `aac doctor` + `CODEMAP.md` + `project-init`), and `docs/agents/skill-directory.md` (`22` skills).
+  - [x] Step 4: Ensure `tests/aac.test.mjs` `P1-6` passes for `22` skills; dogfood `scan-repo.mjs --write-codemap` on this repo; run Verification Command + `audit-diff.mjs` + `/code-review`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`
@@ -62,12 +62,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do NOT bump package version yet (stays `6.8.0` until `#38`). Do NOT add hype or unverified benchmark numbers to `README.md`.
 - **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `npm run eval:smoke` runs, **THE** suite **SHALL** pass all 5 zero-network scenarios in `< 20` s and clean up all temp directories (`REQ-009`, `NFR-005`).
-- [ ] `AC-02`: **WHEN** `npm run pack:check` runs, **THE** tarball **SHALL** include `.agents/skills/project-init/*` and `.agents/harness-presets/*` while excluding `tests/evals/` (`REQ-009`, `DEC-009`).
-- [ ] `AC-03`: **WHEN** `npm test` runs, **THE** suite **SHALL** confirm `22` skills, valid relative links across `README.md`/`CONTEXT.md`/`skill-directory.md`, and `AGENTS.md < 2,500` B (`REQ-009`, `NFR-001`, `INV-010`).
+- [x] `AC-01`: **WHEN** `npm run eval:smoke` runs, **THE** suite **SHALL** pass all 5 zero-network scenarios in `< 20` s and clean up all temp directories (`REQ-009`, `NFR-005`).
+- [x] `AC-02`: **WHEN** `npm run pack:check` runs, **THE** tarball **SHALL** include `.agents/skills/project-init/*` and `.agents/harness-presets/*` while excluding `tests/evals/` (`REQ-009`, `DEC-009`).
+- [x] `AC-03`: **WHEN** `npm test` runs, **THE** suite **SHALL** confirm `22` skills, valid relative links across `README.md`/`CONTEXT.md`/`skill-directory.md`, and `AGENTS.md < 2,500` B (`REQ-009`, `NFR-001`, `INV-010`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: Passing `npm test && npm run eval:smoke && npm run pack:check`, updated docs/README/CONTEXT, dogfooded `.agents/memory/CODEMAP.md`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session; zero blocking/structural findings) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test` (`32/32 pass`, `exit 0`), `npm run eval:smoke` (`5/5 passed in 490ms`, `exit 0`, `0` leaked temp dirs), `npm run pack:check` (`103` files; `project-init` + `harness-presets` included, `tests/evals` excluded), `node bin/cli.mjs doctor --target . --strict --json` (`ok: true, status: "pass"`, `74` md files, `0` broken links), `audit-diff.mjs` (`PASS`, `10` files), `validate-board --check-scope` (`PASS`, `6` files in scope).
+- **Downstream Contracts**: Passing `npm test && npm run eval:smoke && npm run pack:check`, updated docs/README/CONTEXT, dogfooded `.agents/memory/CODEMAP.md` (regenerate after `#38` bumps `package.json`).
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

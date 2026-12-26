@@ -7,7 +7,7 @@
 Project-level rules, workflow skills, lifecycle hooks, and sprint tracking for Google Antigravity.
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-6.8.0-blue.svg?style=flat-square" alt="Version 6.8.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-7.0.0-blue.svg?style=flat-square" alt="Version 7.0.0" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/badge/npm-@rafaelghif%2Faac--core-cb3837.svg?style=flat-square" alt="npm package" /></a>
   <a href="https://antigravity.google/docs"><img src="https://img.shields.io/badge/platform-Google_Antigravity-30363d.svg?style=flat-square" alt="Google Antigravity" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-30363d.svg?style=flat-square" alt="MIT License" /></a>
@@ -43,24 +43,26 @@ AAC installs a structured `.agents/` directory and an `AGENTS.md` baseline into 
 Run from the root of the repository you open in Antigravity:
 
 ```bash
-npx @rafaelghif/aac-core@6.8.0 init
+npx @rafaelghif/aac-core@7.0.0 init
 ```
 
 Then inside Antigravity:
 
-1. Run `/index-project` to populate `CONTEXT.md` from your manifests, scripts, and shared modules.
-2. Run `/implement` for a clear task or bugfix, or `/discover` (paired with built-in `/grill-me`) when requirements still need decisions.
+1. Run `/index-project` (or `scan-repo.mjs --write-codemap`) to populate `CONTEXT.md` and `.agents/memory/CODEMAP.md` from your manifests, scripts, and shared modules.
+2. For a new app, run `/project-init` to scaffold non-destructive `docs/` starters (`PRD.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `openapi.yaml`).
+3. Run `/implement` for a clear task or bugfix, or `/discover` (paired with built-in `/grill-me`) when requirements still need decisions.
 
 ### Manage an Existing Installation
 
 ```bash
-npx @rafaelghif/aac-core@6.8.0 init --target /path/to/project
-npx @rafaelghif/aac-core@6.8.0 upgrade --dry-run
-npx @rafaelghif/aac-core@6.8.0 upgrade
-npx @rafaelghif/aac-core@6.8.0 uninstall
+npx @rafaelghif/aac-core@7.0.0 init --target /path/to/project
+npx @rafaelghif/aac-core@7.0.0 upgrade --dry-run
+npx @rafaelghif/aac-core@7.0.0 upgrade
+npx @rafaelghif/aac-core@7.0.0 doctor --target /path/to/project --strict
+npx @rafaelghif/aac-core@7.0.0 uninstall
 ```
 
-Use `--force` on `upgrade` only after reviewing `--dry-run` output if you want to overwrite locally modified managed files.
+`doctor` is read-only and checks manifest integrity, `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links under `docs/` and `.agents/memory/`, and `initCommand` readiness (never executed without explicit `--run-init`). Add `--json` for machine-readable output. Use `--force` on `upgrade` only after reviewing `--dry-run` output if you want to overwrite locally modified managed files.
 
 <details>
 <summary><strong>GitHub Packages, Shell Installers & Optional Sidecar</strong></summary>
@@ -75,23 +77,23 @@ Configure your user `.npmrc` with a classic PAT (`read:packages`) in `GITHUB_TOK
 ```
 
 ```bash
-npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@6.8.0 init
+npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@7.0.0 init
 ```
 
-#### Bash / PowerShell (pinned to `v6.8.0`)
+#### Bash / PowerShell (pinned to `v7.0.0`)
 
 Both scripts verify Node `>= 22` and delegate every file write to `bin/cli.mjs`.
 
 ```bash
 # Linux / macOS — download, inspect, then run
-curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.8.0/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.0.0/install.sh
 less install.sh
 bash install.sh
 ```
 
 ```powershell
 # Windows PowerShell — download, inspect, then run
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v6.8.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.0.0/install.ps1 -OutFile install.ps1
 notepad install.ps1
 powershell -NoProfile -File .\install.ps1
 ```
@@ -101,7 +103,7 @@ powershell -NoProfile -File .\install.ps1
 Installs `repo-health` into `~/.gemini/config/sidecars/` and updates `~/.gemini/config/config.json` on schedule `0 9,13,17 * * 1-5`. Scheduled runs consume AI credits.
 
 ```bash
-npx @rafaelghif/aac-core@6.8.0 init --with-sidecar --project-id "<your-antigravity-project-id>"
+npx @rafaelghif/aac-core@7.0.0 init --with-sidecar --project-id "<your-antigravity-project-id>"
 ```
 
 </details>
@@ -110,10 +112,10 @@ npx @rafaelghif/aac-core@6.8.0 init --with-sidecar --project-id "<your-antigravi
 
 ## How It Works
 
-1. **Small always-on baseline:** `AGENTS.md` stays under `3.5 KB`. Detailed guidance lives in 8 scoped rules (`glob` or `model_decision`) and 20 workflow skills (plus 1 hidden legacy skill) so unrelated instructions stay out of context.
-2. **Ground before editing:** `/index-project` records real dependency versions, scripts, config/logging seams, and shared modules in `CONTEXT.md`. Rules require searching existing helpers and UI primitives before creating new ones.
-3. **Locked decisions for multi-session work:** When work spans multiple tickets, settled decisions and EARS acceptance criteria are stored with `locked: true` in `.agents/memory/sprint/STATE.json`. `validate-board.mjs --sync --check-locks` checks for silent changes against Git `HEAD`, mirrors `SPRINT.md` and ticket headers, and unblocks dependents once blockers finish.
-4. **Local hooks enforce basic checks:** `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop` hooks run locally to guard destructive Git commands, redact secrets in tool output, check edited file syntax, warn on stale sprint status, and run changed-workspace verification gates before stopping.
+1. **Small always-on baseline:** `AGENTS.md` stays under `2.5 KB` as a concise routing map. Detailed guidance lives in 8 scoped rules (`glob` or `model_decision`) and 21 workflow skills (plus 1 hidden legacy skill) so unrelated instructions stay out of context.
+2. **Ground before editing:** `/index-project` records real dependency versions, scripts, config/logging seams, and shared modules in `CONTEXT.md`, while `scan-repo.mjs --write-codemap` builds a bounded `.agents/memory/CODEMAP.md` with deterministic drift hashes (`indexedAtCommit`, `manifestHash`, `schemaHash`).
+3. **Locked decisions & scope checks for multi-session work:** When work spans multiple tickets, settled decisions and EARS acceptance criteria are stored with `locked: true` in `.agents/memory/sprint/STATE.json`. `validate-board.mjs --sync --check-locks` checks for silent changes against Git `HEAD`, mirrors `SPRINT.md` and ticket headers, and unblocks dependents once blockers finish. `--check-scope` reports edits outside active ticket `touchpoints[]` (warn by default, exit `1` with `--strict`).
+4. **Local hooks enforce basic checks:** `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop` hooks run locally to guard destructive Git commands, redact secrets in tool output, check edited file syntax, surface stale `CODEMAP.md` drift, run warn-first/opt-in-strict sensors (`sqlGuard`, `prodConsole`, `localhostUrl`, `staleIndex`, `scopeDrift`), and run changed-workspace verification gates before stopping.
 
 ---
 
@@ -123,7 +125,8 @@ Full skill catalog and routing guide: [docs/agents/skill-directory.md](docs/agen
 
 | Task | Command / Sequence |
 | :--- | :--- |
-| Index a new or updated repository | `/index-project` |
+| Scaffold a new greenfield app (`docs/`) | `/project-init` → `/discover` → `/to-spec` → `/to-tickets` |
+| Index a new or updated repository | `/index-project` (`scan-repo.mjs --write-codemap`) |
 | Clarify ambiguous requirements | `/grill-me` → `/discover` → `/to-spec` → `/to-tickets` |
 | Deliver a single ticket or focused fix | `/implement` (with `/tdd` and in-session `/code-review`) |
 | Build or redesign Web / Flutter UI | `/ui-ux-design` (Design Brief, UX flow, WCAG 2.2 AA, visual critique) |
@@ -161,27 +164,29 @@ flowchart LR
 
 ```text
 your-project/
-├── AGENTS.md                   # Managed (< 3.5 KB always-on instructions)
+├── AGENTS.md                   # Managed (< 2.5 KB always-on routing map)
 ├── CONTEXT.md                  # Project-owned (created from template, kept on upgrade/uninstall)
 ├── docs/                       # Project-owned (application documentation only)
 ├── .scratch/                   # Gitignored (hook logs, backups, retry state, local handoff)
 └── .agents/
     ├── rules/                  # Managed: 8 scoped rules (glob / model_decision)
-    ├── skills/                 # Managed: 20 workflow skills + 1 hidden legacy skill (/wave-execute)
+    ├── skills/                 # Managed: 21 workflow skills + 1 hidden legacy skill (/wave-execute)
     ├── agents/                 # Managed: 6 sandboxed subagents (mainAgent: false)
+    ├── harness-presets/        # Managed: 6 v2 stack presets (node-ts, flutter, go, python-fastapi, rust, jvm)
     ├── hooks.json              # Merged with custom user hooks; cleaned on uninstall
-    ├── session-start.cjs       # SessionStart context helper
+    ├── session-start.cjs       # SessionStart context & CODEMAP drift helper
     ├── git-guard.cjs           # PreToolUse Git safety guard
-    ├── policy-rules.cjs        # PreToolUse secret, mock/stub, test-tamper, and sprint rules
+    ├── policy-rules.cjs        # PreToolUse secret, mock/stub, SQL, console/URL, test-tamper, and sprint rules
     ├── post-command.cjs        # PostToolUse secret redaction and output truncation
-    ├── post-edit.cjs           # PostToolUse syntax check and sprint status notice
-    ├── stop-quality.cjs        # Stop verification runner and retry limiter
-    ├── harness-config.cjs      # Validator for optional .agents/harness.json
-    ├── harness.example.json    # Example override file
+    ├── post-edit.cjs           # PostToolUse syntax check, sensor hints, and drift/sprint notices
+    ├── stop-quality.cjs        # Stop verification runner, remediation hints, and retry limiter
+    ├── harness-config.cjs      # Validator for optional .agents/harness.json (version 1 or 2)
+    ├── harness.example.json    # Example v2 override file
     ├── bounded-file.cjs        # Symlink-safe bounded file reader
     ├── mcp_config.example.json # Optional read-only GitHub MCP template
     ├── mcp.env.example         # Placeholder env file for local integrations
     └── memory/                 # Project-owned (excluded from npm tarball & uninstall)
+        ├── CODEMAP.md          # Generated zero-LLM codebase index & drift hashes
         ├── LESSONS.md          # Bounded tactical lessons (<= 50 entries)
         ├── adr/                # Architecture Decision Records
         ├── discovery/          # Discovery Decision Records (DEC/OQ/ASM)
@@ -211,8 +216,8 @@ your-project/
 
 | Script | Purpose |
 | :--- | :--- |
-| [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) | Detects root/sub-workspace manifests, layout mode, and available verification commands |
-| [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) | Validates `STATE.json` and `SPRINT.md`, checks locked decisions against `HEAD`, syncs status headers, and emits `--resume` / `--next` / `--brief=#<ID>` |
+| [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) | Detects root/sub-workspace manifests, layout mode, and commands; generates bounded `.agents/memory/CODEMAP.md` (`--codemap`, `--write-codemap`, `--check-stale`) |
+| [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) | Validates `STATE.json` (v1 or v2) and `SPRINT.md`, checks locked decisions against `HEAD`, syncs status headers, checks scope drift (`--check-scope`), and emits `--resume` / `--next` / `--brief=#<ID>` |
 | [`checkpoint.mjs`](.agents/skills/handoff/scripts/checkpoint.mjs) | Computes a SHA-256 snapshot of the Git worktree (excluding ephemeral hook logs and handoff files) |
 | [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) | Scans scoped Git-visible diffs for secrets, mocks/stubs, hardcoded localhost URLs, and test tampering |
 
@@ -248,11 +253,11 @@ Full threat model and trust boundaries are documented in [SECURITY.md](SECURITY.
 
 ## Configuration
 
-AAC works without a config file. To override syntax checks, gates, exemptions, or stop behavior, copy [`.agents/harness.example.json`](.agents/harness.example.json) to `.agents/harness.json` (project-owned, excluded from npm tarballs and upgrades):
+AAC works without a config file and accepts both `version: 1` (backward-compatible) and `version: 2`. Copy [`.agents/harness.example.json`](.agents/harness.example.json) or one of the 6 stack presets under `.agents/harness-presets/` (`node-ts`, `flutter`, `go`, `python-fastapi`, `rust`, `jvm`) to `.agents/harness.json` (project-owned, excluded from npm tarballs and upgrades):
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "exemptFiles": ["fixtures/synthetic-secrets.js"],
   "syntax": {
     ".proto": ["buf", "format", "--exit-code", "{file}"]
@@ -264,10 +269,18 @@ AAC works without a config file. To override syntax checks, gates, exemptions, o
     ]
   },
   "arch": [],
-  "stop": {
-    "maxRetries": 3,
-    "verifyMarkdown": false
-  }
+  "stop": { "maxRetries": 3, "verifyMarkdown": false },
+  "enforcement": {
+    "staleIndex": "warn",
+    "scopeDrift": "warn",
+    "sqlGuard": "warn",
+    "prodConsole": "warn",
+    "localhostUrl": "warn"
+  },
+  "codemap": { "maxBytes": 18000, "legacyPaths": [], "excludeGlobs": [] },
+  "sqlGuard": { "allowDestructive": false },
+  "ticketScope": { "maxTouchpoints": 8 },
+  "initCommand": null
 }
 ```
 
@@ -309,11 +322,12 @@ AAC works without a config file. To override syntax checks, gates, exemptions, o
 CI runs on **Node.js 22** (Linux, macOS, Windows) and **Node.js 24** (Linux):
 
 ```bash
-npm test            # CLI, hooks, frontmatter, budget, scripts, links, regressions
-npm run pack:check  # Dry-run tarball check (excludes .agents/memory/ and .agents/harness.json)
+npm test            # CLI, hooks, doctor, frontmatter, budget, scripts, links, regressions
+npm run eval:smoke  # 5 zero-network eval scenarios (< 20 s, excluded from npm tarball)
+npm run pack:check  # Dry-run tarball check (excludes .agents/memory/, .agents/harness.json, tests/evals/)
 ```
 
-To publish a release, create a GitHub Release tagged `v6.8.0` matching `package.json` `6.8.0`. The [publish workflow](.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@6.8.0` to npm (Trusted Publishing or `NPM_TOKEN`) and GitHub Packages (`GH_PAT` or `github.token`).
+To publish a release, create a GitHub Release tagged `v7.0.0` matching `package.json` `7.0.0`. The [publish workflow](.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@7.0.0` to npm (Trusted Publishing or `NPM_TOKEN`) and GitHub Packages (`GH_PAT` or `github.token`).
 
 ---
 

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-12-26
+
+### Added
+
+- **Zero-LLM `CODEMAP.md` & Stale-Index Drift Detection (`#29`)**: Extended `scan-repo.mjs` with `--codemap`, `--write-codemap`, and `--check-stale` (`exit 0` fresh / `2` stale or missing / `1` error), writing bounded `.agents/memory/CODEMAP.md` with `indexedAtCommit`, `manifestHash`, `schemaHash`, and `fileCount`. Added `< 50 ms` missing/unindexed/stale drift probing to `session-start.cjs`.
+- **`harness.json` v2 Schema & 6 Stack Presets (`#30`)**: Extended `harness-config.cjs` backward-compatibly (`version: 1 | 2`) with `enforcement`, `codemap`, `sqlGuard`, `ticketScope`, and display-only `initCommand`. Added 6 presets under `.agents/harness-presets/` (`node-ts`, `flutter`, `go`, `python-fastapi`, `rust`, `jvm`) managed by `bin/cli.mjs`.
+- **`project-init` Router Skill & `docs/` Starters (`#32`)**: Added `.agents/skills/project-init/SKILL.md` (22 total skills: 21 workflow + 1 hidden legacy) with non-destructive `prd`, `architecture`, `schema`, and OpenAPI 3.1 templates under `resources/`, preserving separation between application `docs/` and agent `.agents/memory/`.
+- **Warn-First / Opt-In Strict Enterprise Sensors (`#33`)**: Added `evaluateSqlMigration`, `evaluateProdConsole`, `evaluateLocalhostUrl`, and `remediationForGate` in `policy-rules.cjs` (`warn`/`ask` default, `strict`/`force_ask` opt-in, `off` supported; exempts tests, `bin/`, `scripts/`, and `.example` files), drift notices in `post-edit.cjs`, and `staleIndex: "strict"` enforcement in `stop-quality.cjs`.
+- **Ticketing v2 & Scope-Drift Check (`#34`)**: Extended `validate-board.mjs` backward-compatibly (`version: 1 | 2`) with optional `type`, `sliceType`, `contractRefs`, `migrationRef`, `adrRefs`, display-only `initCommand`, `maxTouchpoints` warning (default `8`), enriched `--brief`, and `--check-scope [--base=<ref>] [--strict]`.
+- **`aac doctor` Health & Doc-Gardening CLI (`#36`)**: Added `bin/cli.mjs doctor [--target <dir>] [--strict] [--json] [--run-init]` running 6 read-only, symlink-safe checks (`manifest`, `context`, `codemap`, `harness-config`, `markdown-links`, `init-command`). Never executes `initCommand` without explicit `--run-init` (`shell: false`, redacted output).
+- **Zero-Network Mini Eval Suite (`#37`)**: Added `tests/evals/run-evals.mjs` (`npm run eval:smoke`) covering 5 hermetic scenarios in `< 20 s`, excluded from the published npm tarball.
+
+### Changed
+
+- **Slim `AGENTS.md` Router Map (`#31`)**: Trimmed `AGENTS.md` to `< 2,500` UTF-8 bytes routing Greenfield (`/project-init`), Brownfield (`/index-project` + `CODEMAP.md`), and Bugfix workflows while indexing all 8 rules.
+- **Aligned Workflow Skills & Docs Parity (`#35`, `#37`)**: Updated `discover`, `to-spec`, `implement`, `code-review`, `review-rubric.md`, `database-migration`, `CONTEXT.md`, `README.md`, and `docs/agents/skill-directory.md` to v7.0 contracts and `22` total skills.
+
+### Migration Guide (`v6.x` → `v7.0.0`)
+
+- **`.agents/harness.json`**: Existing `version: 1` files remain valid with warn-first defaults. Migrate to `version: 2` (or copy a preset from `.agents/harness-presets/`) when opting into `enforcement`, `codemap`, `sqlGuard`, `ticketScope`, or `initCommand`.
+- **`STATE.json` boards**: Legacy `version: 1` sprint boards remain valid; new Ticketing v2 fields are optional.
+- **`CODEMAP.md`**: Run `node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap` once on existing repositories so `SessionStart` and `aac doctor --strict` report fresh status.
+- **`aac doctor` manifest check**: `doctor` reports SHA-256 hash mismatches on user-modified managed files as `fail`; `aac upgrade` continues to preserve those local edits and stage incoming updates as `*.aac-new`.
+- **`AGENTS.md`**: If you customized `AGENTS.md` locally, review `AGENTS.md.aac-new` after `upgrade` before adopting the `< 2,500` B router map.
+
 ## [6.8.0] - 2026-12-26
 
 ### Added

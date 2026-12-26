@@ -1,10 +1,10 @@
 # Master Skill Routing Directory
 
-Trigger conditions and deliverables for the 20 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated compatibility skill hidden from the `/` menu via `disable-slash-command: true`.
+Trigger conditions and deliverables for the 21 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated compatibility skill hidden from the `/` menu via `disable-slash-command: true`.
 
 Platform contract:
 - Skills load from `.agents/skills/<skill-folder>/SKILL.md` (one level deep) and `~/.gemini/config/skills/` (or `~/.agents/skills/`).
-- `name` and `description` frontmatter drive progressive disclosure; repo skill descriptions stay `<= 180` characters (total `< 6,000` chars across 21 skills, `INV-010`) with concise `"Don't use for..."` negative triggers on the 15 overlapping workflow skills. Subagent descriptions remain `<= 125` characters.
+- `name` and `description` frontmatter drive progressive disclosure; repo skill descriptions stay `<= 180` characters (total `< 6,000` chars across 22 skills, `INV-010`) with concise `"Don't use for..."` negative triggers on the 16 overlapping workflow skills. Subagent descriptions remain `<= 125` characters.
 - Rules load progressively by `glob` or `model_decision` (including `release-audit.md`, converted from `manual` so it works identically in `agy` CLI, IDE, and App).
 
 ---
@@ -24,7 +24,9 @@ Platform contract:
 ```text
 User Request / PRD / Ticket
    │
-   ├─ Unindexed repo / stale CONTEXT.md ───────────► index-project (populates CONTEXT.md)
+   ├─ New app / lifecycle setup ───────────────────► project-init (docs/ PRD, Arch, Schema, OpenAPI starters)
+   │
+   ├─ Unindexed repo / stale CONTEXT.md/CODEMAP ───► index-project (populates CONTEXT.md + CODEMAP.md)
    │
    ├─ Ambiguous requirements / architecture ───────► discover (DDR: DEC / OQ / ASM; pairs with /grill-me)
    │                                                  ├─► domain-modeling (CONTEXT.md §6-7 + ADR)
@@ -62,7 +64,8 @@ User Request / PRD / Ticket
 
 | Skill | Use when | Primary artifact |
 | :--- | :--- | :--- |
-| [`index-project`](../../.agents/skills/index-project/SKILL.md) | Repo is unindexed or `CONTEXT.md` is still a template | Grounded `CONTEXT.md` (stack, commands, shared UI, shared utils, seams) |
+| [`project-init`](../../.agents/skills/project-init/SKILL.md) | Starting a greenfield app or routing brownfield/bugfix setup into `docs/` vs `.agents/memory/` | Non-destructive `docs/{PRD,ARCHITECTURE,SCHEMA}.md` & `docs/openapi.yaml` starters |
+| [`index-project`](../../.agents/skills/index-project/SKILL.md) | Repo is unindexed, `CONTEXT.md` is still a template, or `CODEMAP.md` is stale | Grounded `CONTEXT.md` & zero-LLM `.agents/memory/CODEMAP.md` |
 | [`discover`](../../.agents/skills/discover/SKILL.md) | Requirements, PRDs, UI states, or architecture are incomplete or need stress-testing (pairs with built-in `/grill-me`) | Confirmed `.agents/memory/discovery/<slug>.md` with `DEC/OQ/ASM` IDs |
 | [`domain-modeling`](../../.agents/skills/domain-modeling/SKILL.md) | Domain terms, invariants, state machines, or 3-Gate ADRs need recording/reconciliation | `CONTEXT.md` §6–7, `.agents/memory/adr/NNNN-*.md` |
 | [`codebase-design`](../../.agents/skills/codebase-design/SKILL.md) | Module interfaces, depth, or public test seams need design | Design-It-Twice comparison |

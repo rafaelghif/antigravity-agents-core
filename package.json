@@ -1,6 +1,6 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "6.8.0",
+  "version": "7.0.0",
   "description": "Research, ticket delivery, verified handoffs, and local quality gates for Google Antigravity",
   "publishConfig": {
     "access": "public"
@@ -41,6 +41,7 @@
   },
   "scripts": {
     "test": "node --test tests/aac.test.mjs",
+    "eval:smoke": "node tests/evals/run-evals.mjs",
     "pack:check": "npm pack --dry-run"
   },
   "files": [
