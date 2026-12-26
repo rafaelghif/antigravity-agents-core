@@ -18,14 +18,14 @@
 
 | Wave | Ticket | Title | Size | Status | Source IDs | Blocked By | Unblocks | Commit SHA |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- | :--- | :--- |
-| **Wave 1** | [`#01`](../tickets/01-monorepo-scan-hub-spoke.md) | Monorepo Workspace Recon & Hub+Spoke Domain Context | `M` | `done` | `REQ-001`, `INV-008`, `NFR-004`, `ERR-004` | `None` | `#02`, `#06` | `uncommitted` |
-| **Wave 2** | [`#02`](../tickets/02-monorepo-stop-quality-gate.md) | Monorepo-Aware Stop Quality Gate (`typecheck + lint + test`) | `M` | `done` | `REQ-002`, `INV-008`, `NFR-007`, `ERR-005` | `#01` | `#04`, `#05` | `uncommitted` |
-| **Wave 2** | [`#03`](../tickets/03-enterprise-strict-git-guard.md) | Enterprise Strict Configurable `git-guard.cjs` & ADR-0005 | `S` | `done` | `REQ-003`, `INV-003`, `SEC-002` | `None` | `#05` | `uncommitted` |
-| **Wave 2** | [`#04`](../tickets/04-expanded-non-echoing-secret-scanner.md) | Expanded OWASP/Gitleaks Non-Echoing Secret Scanner | `M` | `done` | `REQ-004`, `INV-007`, `SEC-001` | `#02` | `#08` | `uncommitted` |
-| **Wave 3** | [`#05`](../tickets/05-wave-execute-readonly-subagents.md) | Parallel `/wave-execute` Skill & Read-Only Reviewer Subagents | `M` | `done` | `REQ-005`, `INV-006`, `SEC-003`, `ST-002` | `#02`, `#03` | `#08` | `uncommitted` |
-| **Wave 3** | [`#06`](../tickets/06-mandatory-mermaid-design-diagrams.md) | Mandatory Mermaid Design Diagrams Across Spec, Domain & Design | `M` | `done` | `REQ-006`, `INV-009` | `#01` | `#07` | `uncommitted` |
-| **Wave 3** | [`#07`](../tickets/07-enterprise-ops-perf-tracker-docs.md) | Enterprise Ops, Rollout, API Contract, `/perf-audit` & Tracker Docs | `M` | `done` | `REQ-007`, `NFR-006` | `#06` | `#08` | `uncommitted` |
-| **Wave 4** | [`#08`](../tickets/08-strict-validators-token-pruning-lockstep.md) | Strict Traceability Validators, Token Pruning & `v6.4.0` Lockstep | `M` | `done` | `REQ-008`, `INV-005`, `INV-009`, `INV-010`, `NFR-006`, `SEC-004`, `ERR-006`, `ERR-007` | `#04`, `#05`, `#07` | `None` | `uncommitted` |
+| **Wave 1** | [`#01`](tickets/01-monorepo-scan-hub-spoke.md) | Monorepo Workspace Recon & Hub+Spoke Domain Context | `M` | `done` | `REQ-001`, `INV-008`, `NFR-004`, `ERR-004` | `None` | `#02`, `#06` | `uncommitted` |
+| **Wave 2** | [`#02`](tickets/02-monorepo-stop-quality-gate.md) | Monorepo-Aware Stop Quality Gate (`typecheck + lint + test`) | `M` | `done` | `REQ-002`, `INV-008`, `NFR-007`, `ERR-005` | `#01` | `#04`, `#05` | `uncommitted` |
+| **Wave 2** | [`#03`](tickets/03-enterprise-strict-git-guard.md) | Enterprise Strict Configurable `git-guard.cjs` & ADR-0005 | `S` | `done` | `REQ-003`, `INV-003`, `SEC-002` | `None` | `#05` | `uncommitted` |
+| **Wave 2** | [`#04`](tickets/04-expanded-non-echoing-secret-scanner.md) | Expanded OWASP/Gitleaks Non-Echoing Secret Scanner | `M` | `done` | `REQ-004`, `INV-007`, `SEC-001` | `#02` | `#08` | `uncommitted` |
+| **Wave 3** | [`#05`](tickets/05-wave-execute-readonly-subagents.md) | Parallel `/wave-execute` Skill & Read-Only Reviewer Subagents | `M` | `done` | `REQ-005`, `INV-006`, `SEC-003`, `ST-002` | `#02`, `#03` | `#08` | `uncommitted` |
+| **Wave 3** | [`#06`](tickets/06-mandatory-mermaid-design-diagrams.md) | Mandatory Mermaid Design Diagrams Across Spec, Domain & Design | `M` | `done` | `REQ-006`, `INV-009` | `#01` | `#07` | `uncommitted` |
+| **Wave 3** | [`#07`](tickets/07-enterprise-ops-perf-tracker-docs.md) | Enterprise Ops, Rollout, API Contract, `/perf-audit` & Tracker Docs | `M` | `done` | `REQ-007`, `NFR-006` | `#06` | `#08` | `uncommitted` |
+| **Wave 4** | [`#08`](tickets/08-strict-validators-token-pruning-lockstep.md) | Strict Traceability Validators, Token Pruning & `v6.4.0` Lockstep | `M` | `done` | `REQ-008`, `INV-005`, `INV-009`, `INV-010`, `NFR-006`, `SEC-004`, `ERR-006`, `ERR-007` | `#04`, `#05`, `#07` | `None` | `uncommitted` |
 
 ## 2. Source Lineage
 
