@@ -1,6 +1,6 @@
 # Google Antigravity Platform Features & Best Practices Reference
 
-Platform guidance for AAC. Model and lifecycle guidance verified on December 21, 2026. [Antigravity changelog](https://antigravity.google/docs/changelog/)
+Platform guidance for AAC. Verified against local `agy` CLI `1.6.4` and Antigravity App `v2.43.1` (public releases through December 24, 2026). [Antigravity changelog](https://antigravity.google/docs/changelog/)
 
 ---
 
@@ -51,8 +51,13 @@ In Google Antigravity 2.0+, agents operate within **Projects** providing deep ar
 
 - **Cross-Platform Sandboxing**:
   - Native file and network terminal sandboxing across Linux, macOS, and Windows.
-- **Interactive Approval Gates**:
+- **Interactive Approval Gates & Permission Hierarchy**:
+  - Evaluate permissions strictly as **`Deny > Ask > Allow`**. Use OS-level Terminal Sandbox and project `Deny` rules ahead of `.agents/` regex guards.
   - Commands running outside the isolated terminal sandbox require explicit user confirmation.
+- **Workspace Trust Restricted Mode (App `v2.43.0+`)**:
+  - Untrusted folders open in Restricted Mode and skip workspace hooks, MCP servers, and custom agents until the developer explicitly trusts the workspace. If AAC hooks appear silent, verify trust state first.
+- **CLI Status Line Context % (CLI `1.5.30+`)**:
+  - Enable `ctx %` in `/config` (or `statusLine`) to monitor live context window consumption before running `/compact` or opening a fresh ticket session.
 - **Docked Interaction Prompts (v2.26+)**:
   - Question prompts (`ask_question`) and permission dialogs dock above the message composer instead of replacing it, allowing users to type or queue follow-up messages while review is pending.
 
@@ -81,7 +86,7 @@ Intercept and enforce guardrails at critical agent execution lifecycle stages vi
 - `PostInvocation`: Inspect or audit generated model output.
 - `Stop`: Quality gates and handoff reminders before session conclusion.
 
-Native hooks exchange camel-case JSON on stdin/stdout. Resolve workspace files through `workspacePaths`. The payload `cwd` describes the agent's command working directory. Compare `conversationId` and `rootConversationId` to skip irrelevant startup guidance in subagents when both fields are available. Injected system messages persist in the conversation, so AAC emits only actionable bootstrap hints. Execution errors in workspace hooks fail open at the host level. [Native hook contract](https://antigravity.google/docs/hooks/)
+Native hooks exchange camel-case JSON on stdin/stdout and compare active tool names verbatim (`read_file`, `write_file`, `edit_file`; retired legacy names are not rewritten). Resolve workspace files through `workspacePaths`. The payload `cwd` describes the agent's command working directory. Compare `conversationId` and `rootConversationId` to skip irrelevant startup guidance in subagents when both fields are available. Injected system messages persist in the conversation, so AAC emits only actionable bootstrap hints via `.agents/session-start.cjs`. `PreToolUse` supports `decision: "force_ask"` (ignores cached "Always Allow") — AAC uses `force_ask` on critical Git, secret, and harness-config blocks (`timeout: 10` seconds) and preserves `payload.result` in `PostToolUse` (`post-edit.cjs`). Note that **user/workspace `PreToolUse` crashes, non-zero exits, missing binaries, invalid JSON, or timeouts fail open at the host layer**; only organization-required hooks fail closed. [Native hook contract](https://antigravity.google/docs/hooks/)
 
 ---
 
@@ -156,9 +161,23 @@ Google introduced Gemini Helium in Antigravity on December 18, 2026. It is avail
 | Normal implementation and integration | Helium High plus the package's verification and risk-based review |
 | Cross-module design or high-risk review | Helium Extra High or a stronger parent model offered by your account. Keep the full security and architecture review. |
 
-The workflow runs on one Helium conversation. For explicitly requested independent review, pass the reviewer a bounded diff, acceptance criteria and check results. Custom agents use `flash`, `inherit`, and `pro` in frontmatter, and Antigravity resolves those tiers: `adversarial-reviewer`, `security-auditor`, and `architecture-planner` pin `model: pro` (so Tier 2 review is stronger than a Helium High executor), `implementation-reviewer` uses `model: inherit`, and `codebase-investigator` / `verification-runner` stay on `model: flash`. For enterprise deployments, combine `.agents/` with organization-level controls in Gemini Enterprise (MCP allowlists, sandbox presets, model allowlists, or `admin_settings.json` via MDM). [Custom subagent schema](https://antigravity.google/docs/subagents/), [Native tool contract](https://antigravity.google/docs/hooks/#agent-collaboration)
+The workflow runs on one Helium conversation (or **Antigravity Orchestrator**: Neon/Carbon read-only planner + Helium executor + automatic 2-fail re-plan when selected). For explicitly requested independent review, pass the reviewer a bounded diff, acceptance criteria and check results. On high-stakes Tier 2 diffs when explicitly requested, you may also pair a cross-model `@verifier` via `/swarm` (single-agent in-session review remains the default). Custom agents use `flash`, `inherit`, and `pro` in frontmatter: `adversarial-reviewer`, `security-auditor`, and `architecture-planner` pin `model: pro`, `implementation-reviewer` uses `model: inherit`, and `codebase-investigator` / `verification-runner` stay on `model: flash` with `excludeDefaultComponents: true` and explicit `send_message` in `tools`. For enterprise deployments, combine `.agents/` with organization-level controls in Gemini Enterprise (MCP allowlists, sandbox presets, model allowlists, or `admin_settings.json` via MDM). [Custom subagent schema](https://antigravity.google/docs/subagents/), [Native tool contract](https://antigravity.google/docs/hooks/#agent-collaboration)
 
-For comparisons, run the same task and model in fresh sessions using identical plugins and permissions. Use `agy -p ... --output-format json` and record `usage.input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`, and elapsed time. Also check acceptance criteria, security checks, and review behavior. Repeat representative tasks before generalizing from a smoke run. [Headless CLI output](https://antigravity.google/docs/cli/headless/), [Context guidance](https://antigravity.google/docs/learn/context-and-tokens/)
+### Reproducible Eval Rubric & Matched Headless Benchmarks
+
+No live benchmark score is claimed without running a matched session; measure any future `AGENTS.md`, rule, or skill change offline with:
+
+1. **Fixed Fixture & Fresh Sessions**: Run the exact same prompt, repo commit, model, plugins, and permissions in fresh sessions (`agy -p ... --output-format json`).
+2. **Core Metrics**:
+   - Task pass rate (all EARS `acceptance[]` + real test exit codes)
+   - Tool calls per completed ticket (including sprint bookkeeping calls)
+   - `usage.input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`, and elapsed time
+   - Hook false positives / bypassed critical blocks (`force_ask` vs `ask` audit)
+3. **Repeatability**: Repeat representative tasks before generalizing from a single smoke run. [Headless CLI output](https://antigravity.google/docs/cli/headless/), [Context guidance](https://antigravity.google/docs/learn/context-and-tokens/)
+
+### Manual Global Skill Hygiene (`~/.agents/skills/`)
+
+AAC never mutates files outside the target repository. Because workspace skills and global skills share the **20,000-token customization budget**, manually audit `~/.agents/skills/` for shadowed duplicates or unrelated verbose skills (e.g., overlapping workflow skills or duplicate pre-commit/guardrail packs) and note that Antigravity's official frontmatter flag to hide slash menu clutter is `disable-slash-command: true`.
 
 ---
 
@@ -175,7 +194,7 @@ For comparisons, run the same task and model in fresh sessions using identical p
 
 Nested rules or skills are ignored unless registered in a discovery manifest (`rules.json`, `skills.json`, `agents.json`, `plugins.json`) under `.agents/`. Rules are cumulative and never replace each other; skills and agents resolve conflicts by priority (personal folder → workspace → global → built-in).
 
-Rules versus skills: a **rule** states a constraint or invariant; a **skill** packages a multi-step workflow. Antigravity injects `always_on` rule bodies every turn, `model_decision` rules as path + description pointers, `glob` rules when matching files are touched, and `manual` rules only when `@`-mentioned. Keep each rule under 24 KB; the aggregate always-on budget is 20,000 tokens.
+Rules versus skills: a **rule** states a constraint or invariant; a **skill** packages a multi-step workflow. Antigravity injects `always_on` rule bodies every turn, `model_decision` rules as path + description pointers, `glob` rules when matching files are touched, and `manual` rules only when `@`-mentioned (note: `agy` CLI does not support `@`-rule mentions, so AAC ships `release-audit.md` as `trigger: model_decision`). Keep each rule under 24 KB; the aggregate always-on budget is 20,000 tokens.
 
 ---
 

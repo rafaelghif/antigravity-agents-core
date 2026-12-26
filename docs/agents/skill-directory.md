@@ -1,10 +1,11 @@
 # Master Skill Routing Directory
 
-Trigger conditions and deliverables for the 19 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated, explicit entry point for legacy boards.
+Trigger conditions and deliverables for the 19 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated compatibility skill hidden from the `/` menu via `disable-slash-command: true`.
 
 Platform contract:
-- Skills load from `.agents/skills/<skill-folder>/SKILL.md` (one level deep) and `~/.gemini/config/skills/`.
-- `name` and `description` frontmatter drive progressive disclosure; `description` must stay `<= 125` characters (`INV-010`, well below the 1,024-char platform ceiling).
+- Skills load from `.agents/skills/<skill-folder>/SKILL.md` (one level deep) and `~/.gemini/config/skills/` (or `~/.agents/skills/`).
+- `name` and `description` frontmatter drive progressive disclosure; repo skill descriptions stay `<= 180` characters (total `< 6,000` chars across 20 skills, `INV-010`) with concise `"Don't use for..."` negative triggers on the 14 overlapping workflow skills. Subagent descriptions remain `<= 125` characters.
+- Rules load progressively by `glob` or `model_decision` (including `release-audit.md`, converted from `manual` so it works identically in `agy` CLI, IDE, and App).
 
 ---
 

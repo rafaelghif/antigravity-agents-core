@@ -155,10 +155,11 @@ your-project/
 ├── docs/                       # 100% YOURS: application/system documentation (never mixed with agent state)
 ├── .scratch/                   # Gitignored: ephemeral logs, backups, hook-state.json, local handoff
 └── .agents/
-    ├── rules/                  # Managed: 8 scoped rules (glob / model_decision / manual)
-    ├── skills/                 # Managed: 19 workflow skills + 1 deprecated compatibility skill (/wave-execute)
-    ├── agents/                 # Managed: 6 sandboxed subagents (reviewers are strictly read-only)
-    ├── hooks.json              # Merged: preserves your custom hooks & enabled toggles; cleaned on uninstall
+    ├── rules/                  # Managed: 8 scoped rules (glob / model_decision)
+    ├── skills/                 # Managed: 19 workflow skills + 1 hidden legacy skill (/wave-execute)
+    ├── agents/                 # Managed: 6 sandboxed subagents (reviewers strictly read-only; flash workers lean)
+    ├── hooks.json              # Merged: preserves custom hooks & enabled toggles; cleaned on uninstall
+    ├── session-start.cjs       # Managed: OS-portable SessionStart bootstrap module
     ├── harness.example.json    # Managed: reference template for optional project overrides
     ├── harness-config.cjs      # Managed: fail-closed validator for optional .agents/harness.json
     ├── git-guard.cjs           # Managed: quote-aware branch & destructive Git guard
@@ -189,7 +190,7 @@ your-project/
 | [`security-and-auth.md`](.agents/rules/security-and-auth.md) | `model_decision` | BOLA/IDOR, fail-closed auth, constant-time secret checks, strict parsing, locking/fencing, SSRF + DNS pinning, path containment |
 | [`architecture-and-flow.md`](.agents/rules/architecture-and-flow.md) | `model_decision` | Topology respect, deep modules, external I/O seams, timeouts/retries, caller blast radius |
 | [`git-and-context.md`](.agents/rules/git-and-context.md) | `model_decision` | Conventional Commits, consent, `CONTEXT.md`, `docs/` vs `.agents/memory/`, ADRs, DDRs, handoffs |
-| [`release-audit.md`](.agents/rules/release-audit.md) | `manual` | Pre-release production, security, and supply-chain rubric (`@`-mention only) |
+| [`release-audit.md`](.agents/rules/release-audit.md) | `model_decision` | Pre-release production, security, and supply-chain rubric (portable across App, IDE, and `agy` CLI) |
 
 ### Key Scripts (Lean Set — 4 Scripts Only)
 
@@ -219,16 +220,21 @@ All 6 subagents use `commandExecutionPolicy: sandbox` and `mainAgent: false`. Re
 
 ## Lifecycle Hooks & Guardrails
 
-Full threat model in [SECURITY.md](SECURITY.md). Hooks resolve `.agents/*.cjs` from `workspacePaths` first and run cleanly across Linux, macOS, and Windows:
+Full threat model in [SECURITY.md](SECURITY.md). Hooks resolve `.agents/*.cjs` from `workspacePaths` first and run cleanly across Linux, macOS, and Windows. Layer them behind Antigravity's native **Terminal Sandbox + `Deny > Ask > Allow`** permissions; note that user/workspace `PreToolUse` crashes or timeouts **fail open** at the Antigravity host level (only org-required hooks fail closed), so AAC scripts emit exit-`0` `force_ask` JSON on malformed/missing inputs:
 
 | Hook Event | Module | Behavior |
 | :--- | :--- | :--- |
-| `SessionStart` | inline bootstrap | Surfaces fresh `.scratch/handoff.md`, active sprint pointers, or unindexed `CONTEXT.md`. Quiet on clean indexed repos and subagent sessions. |
-| `PreToolUse` (`run_command`) | `git-guard.cjs` | Quote-aware guard blocking protected pushes, remote tag deletions, `--all`/`--mirror`, raw `--force`/`-f`, `reset --hard`/`--merge`, `clean -fd`, `branch -D`/`-df`, `restore .`, `checkout -f`/`.`, `switch --discard-changes`, `stash clear`, and shell wrappers (`sh -lc`, `powershell`, `cmd /c`, `eval`, `xargs`). `--force-with-lease` on feature branches stays allowed. |
-| `PreToolUse` (file writes) | `policy-rules.cjs` | Non-echoing `<REDACTED>` secret scanning (including active config files), polyglot mock/stub checks, and test-tampering checks (`decision: "ask"`). |
-| `PostToolUse` (`run_command`) | `post-command.cjs` | Redacts secrets before output enters context or `.scratch/last-cmd.log` (`<= 512 KB`, `0600`). Passes small clean outputs and moderate exploration commands (`find`/`ls`/`wc`, `<= 16 KB`) unchanged. Caps lines at `240` chars and never inflates output size. |
-| `PostToolUse` (file writes) | `post-edit.cjs` | Fast syntax checks (`<= 3,000 ms`, symlink-contained) for `.json`, `.js/.mjs/.cjs`, `.py` (`python3`/`python`), `.go` (`gofmt -e`), `.sh` (`bash -n`), and custom `.agents/harness.json` rules; skips absent binaries. |
+| `SessionStart` | `session-start.cjs` | OS-portable bootstrap surfacing fresh `.scratch/handoff.md`, active sprint pointers, or unindexed `CONTEXT.md`. Quiet on clean indexed repos and subagent sessions. |
+| `PreToolUse` (`run_command`, `timeout: 10`) | `git-guard.cjs` | Quote-aware guard returning **`decision: "force_ask"`** (ignores cached "Always Allow") on protected pushes, remote tag deletions, `--all`/`--mirror`, raw `--force`/`-f`, `reset --hard`/`--merge`, `clean -fd`, `branch -D`/`-df`, `restore .`, `checkout -f`/`.`, `switch --discard-changes`, `stash clear`, and shell wrappers (`sh -lc`, `powershell`, `cmd /c`, `eval`, `xargs`). `--force-with-lease` on feature branches stays allowed. |
+| `PreToolUse` (file writes, `timeout: 10`) | `policy-rules.cjs` | Non-echoing `<REDACTED>` secret scanning (including active config files) and harness config errors return **`force_ask`**; non-secret synthetic-data and test-tampering checks return **`ask`**. |
+| `PostToolUse` (`run_command`) | `post-command.cjs` | Redacts secrets unconditionally before output enters context or `.scratch/last-cmd.log` (`<= 512 KB`, `0600`). Preserves valid raw/wrapped JSON (`<= 64 KB`, `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`), small clean outputs, and read-only exploration commands (`find`/`ls`/`wc`/`curl`/`jq`/`agy`/`rg`/`cat`/`head`/`tail`, `<= 16 KB`). Caps lines at `240` chars and never inflates output size. |
+| `PostToolUse` (file writes) | `post-edit.cjs` | Preserves `payload.result` edit confirmation and appends fast syntax checks (`<= 3,000 ms`, symlink-contained) for `.json`, `.js/.mjs/.cjs`, `.py`, `.go`, `.sh`, and custom `.agents/harness.json` rules; skips absent binaries. |
 | `Stop` | `stop-quality.cjs` | Runs changed-workspace checks under one shared deadline (concurrency 2) plus optional `arch` gates. Deterministic doom-loop breaker (`AAC_STOP_MAX_RETRIES`, default `3`: `PIVOT REQUIRED` on attempt 2, halts auto-continue on attempt 3) using worktree-aware failure signatures. |
+
+### Troubleshooting: Workspace Trust & Global Skill Collisions
+
+- **Hooks/MCP/agents don't fire in Antigravity App `v2.43.0+`?** Check **Workspace Trust**: untrusted repos open in Restricted Mode, which skips workspace hooks, MCP servers, and custom agents until you explicitly trust the folder.
+- **Extra global skills consuming context budget?** AAC never modifies `~/.agents/skills/`. If you installed unrelated global skill packs (e.g., overlapping `code-review`/`implement` or verbose security packs), audit `~/.agents/skills/` manually and keep only skills you actively use so they stay well within the shared 20,000-token customization budget.
 
 ---
 
@@ -268,6 +274,7 @@ AAC works out of the box with zero configuration. To customize checks for any re
 | `AAC_STOP_RUN_BUILD` | `0` | Set `1` to include `scripts.build` in `Stop` |
 | `AAC_STOP_NO_CACHE` / `AAC_STOP_CACHE_CROSS_SESSION` | `0` | Bypass or share `Stop` fingerprint cache |
 | `AAC_CMD_COMPRESS_MIN_BYTES` / `MIN_LINES` | `4096` / `80` | `post-command.cjs` compression thresholds |
+| `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES` | `65536` | Max raw/wrapped valid JSON size passed through uncompressed (`1024..262144`) |
 | `AAC_CMD_COMPRESS_DISABLE` | `0` | Set `1` to disable compression (secret redaction stays active) |
 | `AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS` | `14` | Ignore stale `.scratch/handoff.md` in `SessionStart` (`0` disables) |
 | `AAC_HOOK_AUDIT_LOG` | `0` | Set `1` to append sanitized hook metadata to `.scratch/hook-audit.jsonl` |

@@ -25,9 +25,9 @@
 | `Wave 1` | [`#18`](tickets/18-release-audit-trigger-and-wave-execute.md) | CLI-Portable release-audit Rule & Hide Deprecated wave-execute | `done` | `None` | Tier 1 |
 | `Wave 1` | [`#19`](tickets/19-lean-subagents-and-cross-model-review.md) | Lean Worker Subagents & Optional Cross-Model Tier 2 Review | `done` | `None` | Tier 1 |
 | `Wave 2` | [`#20`](tickets/20-skill-negative-triggers.md) | Add Skill Negative Triggers & Tune INV-010 Cap (180 Chars) | `done` | `#18` | Tier 1 |
-| `Wave 3` | [`#21`](tickets/21-orchestrator-and-sprint-sync-alignment.md) | Orchestrator, Sandbox & Single-Source Sprint Sync Alignment | `ready` | `#15, #16, #17, #19, #20` | Tier 1 |
-| `Wave 3` | [`#22`](tickets/22-docs-eval-and-plugin-adr.md) | Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR | `ready` | `#15, #16, #17, #18, #19, #20` | Tier 1 |
-| `Wave 4` | [`#23`](tickets/23-final-verification-and-handover.md) | Cross-Ticket Verification, Audit & Sprint Handover | `blocked` | `#21, #22` | Tier 2 |
+| `Wave 3` | [`#21`](tickets/21-orchestrator-and-sprint-sync-alignment.md) | Orchestrator, Sandbox & Single-Source Sprint Sync Alignment | `done` | `#15, #16, #17, #19, #20` | Tier 1 |
+| `Wave 3` | [`#22`](tickets/22-docs-eval-and-plugin-adr.md) | Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR | `done` | `#15, #16, #17, #18, #19, #20` | Tier 1 |
+| `Wave 4` | [`#23`](tickets/23-final-verification-and-handover.md) | Cross-Ticket Verification, Audit & Sprint Handover | `ready` | `#21, #22` | Tier 2 |
 
 ## 3. Traceability Matrix
 

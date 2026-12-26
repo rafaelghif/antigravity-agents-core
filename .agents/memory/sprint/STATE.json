@@ -564,7 +564,7 @@
       "wave": "Wave 3",
       "title": "Orchestrator, Sandbox & Single-Source Sprint Sync Alignment",
       "file": "tickets/21-orchestrator-and-sprint-sync-alignment.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#15",
         "#16",
@@ -592,15 +592,15 @@
       "steps": [
         {
           "text": "Refine AGENTS.md wording to positive-first clarity where safe, referencing Orchestrator/Sandbox posture and STATE.json as canonical source synced via validate-board.mjs --sync, while preserving EVERY tested invariant and keeping byte size < 3,500 B.",
-          "done": false
+          "done": true
         },
         {
           "text": "Update implement/SKILL.md, to-tickets/SKILL.md, and .agents/rules/git-and-context.md so agents update STATE.json once and run validate-board.mjs --sync --check-locks to mirror SPRINT.md and ticket status headers (instead of manually editing 3 files), plus concise Orchestrator (Neon/Carbon planner + Helium executor + 2-fail re-plan) and Terminal Sandbox guidance.",
-          "done": false
+          "done": true
         },
         {
           "text": "Verify all existing P1-6, P1-8, v6.7.2, and v6.7.3 assertions pass and add focused assertions for single-source sync & Orchestrator guidance; run npm test && audit-diff.mjs.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -610,8 +610,8 @@
           "decRefs": [
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "wc -c AGENTS.md -> 3483 bytes (< 3500); npm test (exit 0, 22/22 pass including P1-6 and v6.7.2).",
           "locked": true
         },
         {
@@ -620,8 +620,8 @@
           "decRefs": [
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "tests/aac.test.mjs Wave 3 test asserts STATE.json canonical + validate-board.mjs --sync --check-locks in all 3 files; npm test exit 0 (22/22 pass).",
           "locked": true
         },
         {
@@ -630,13 +630,16 @@
           "decRefs": [
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "tests/aac.test.mjs P1-8 & Wave 3 tests verify Orchestrator, 2-fail re-plan, Terminal Sandbox + Deny > Ask > Allow, and assert.doesNotMatch(/invoke_subagent|wave-execute/); npm test exit 0.",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "AGENTS.md (3,483 B < 3,500 B) retains all P1-6 & v6.7.2 invariants",
+        "implement/SKILL.md, to-tickets/SKILL.md, and git-and-context.md designate STATE.json as canonical source synced via validate-board.mjs --sync --check-locks"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -644,7 +647,7 @@
       "wave": "Wave 3",
       "title": "Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR",
       "file": "tickets/22-docs-eval-and-plugin-adr.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#15",
         "#16",
@@ -673,19 +676,19 @@
       "steps": [
         {
           "text": "Update CONTEXT.md (§2 env var AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES, §5 .agents/session-start.cjs, §6 INV-003 host fail-open vs script fail-closed + force_ask, INV-010 180-char skill cap) and README.md (hooks, Sandbox/Deny, Workspace Trust note, manual ~/.agents/skills/ hygiene tip).",
-          "done": false
+          "done": true
         },
         {
           "text": "Update docs/agents/antigravity-platform.md and docs/agents/skill-directory.md for CLI 1.6.4 / App v2.43.1, Workspace Trust Restricted Mode, statusLine ctx %, force_ask/host fail-open semantics, release-audit model_decision, wave-execute hidden slash flag, excludeDefaultComponents, optional cross-model /swarm @verifier, and reproducible eval rubric (pass rate, tool calls, total/cache tokens, hook false positives).",
-          "done": false
+          "done": true
         },
         {
           "text": "Write .agents/memory/adr/0006-agent-plugin-packaging-evaluation.md evaluating plugin.json / portable hooks.json 1.1.0 vs bin/cli.mjs (covering force_ask, mergeHooks, SHA-256 backups, Windows, and decision to keep bin/cli.mjs canonical for now).",
-          "done": false
+          "done": true
         },
         {
           "text": "Verify relative markdown links and README/CONTEXT lockstep via npm test (P1-7) and npm run pack:check.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -697,8 +700,8 @@
             "DEC-006",
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "CONTEXT.md & README.md updated; npm test (exit 0, 22/22 pass including version lockstep 6.7.4) && npm run pack:check (exit 0, 86 files).",
           "locked": true
         },
         {
@@ -708,8 +711,8 @@
             "DEC-006",
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "docs/agents/antigravity-platform.md & skill-directory.md updated; tests/aac.test.mjs P1-7 passed (zero broken relative links), npm test exit 0.",
           "locked": true
         },
         {
@@ -718,13 +721,16 @@
           "decRefs": [
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "ADR-0006 created; tests/aac.test.mjs Wave 3 test asserts all comparison criteria and revisit triggers; npm test exit 0 (22/22 pass).",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "CONTEXT.md, README.md, docs/agents/antigravity-platform.md, and docs/agents/skill-directory.md match CLI 1.6.4 / App v2.43.1 and @rafaelghif/aac-core@6.7.4",
+        ".agents/memory/adr/0006-agent-plugin-packaging-evaluation.md records keep bin/cli.mjs canonical decision and 4 revisit triggers"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -732,7 +738,7 @@
       "wave": "Wave 4",
       "title": "Cross-Ticket Verification, Audit & Sprint Handover",
       "file": "tickets/23-final-verification-and-handover.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#21",
         "#22"

@@ -22,13 +22,14 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
    - **No** → Execute Phases 1–3.
 
 ## Phase 1: Research-First Grounding, Reuse & Simple Design
-1. **Sprint Status Flip (ready tickets only — BEFORE first source edit)**: Set `in-progress` in **all three**: `.agents/memory/sprint/STATE.json`, `.agents/memory/sprint/SPRINT.md` row, and `tickets/<NN>-<slug>.md`. (`post-edit.cjs` and `stop-quality.cjs` enforce this.)
-2. **Research-First Gate (new features, schemas, libraries/APIs, security, or scaling/perf)**:
+1. **Sprint Status Flip (ready tickets only — BEFORE first source edit)**: Update `.agents/memory/sprint/STATE.json` to `in-progress` (canonical source) and run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` to mirror `SPRINT.md` and `tickets/<NN>-<slug>.md` headers (drop `--check-locks` only during initial untracked bootstrap; `post-edit.cjs` and `stop-quality.cjs` enforce live status).
+2. **Execution Posture (Orchestrator & Sandbox)**: When running under **Antigravity Orchestrator**, let the read-only planner (Neon/Carbon) map contracts and hand implementation/verification to the executor (Helium); after 2 consecutive test/review failures, re-plan before retrying. Rely on native **Terminal Sandbox + `Deny > Ask > Allow`** ahead of `.agents/` regex hooks.
+3. **Research-First Gate (new features, schemas, libraries/APIs, security, or scaling/perf)**:
    - Verify exact installed library versions in manifests (`CONTEXT.md` + lockfile/manifest).
    - Run `/research` (`search_web` against primary docs) to confirm non-deprecated APIs, optimal schema/indexes, security defaults, scalability/perf, upgradable module seams, and simplest idiomatic code (KISS). Skip web search on pure local fixes.
    - For dependency, runtime or CI changes, use the supply-chain evidence checklist in `/research` and retain its dated result with the check evidence.
-3. **Reuse, Lessons & Callers**: Read the assigned ticket (or run `validate-board.mjs .agents/memory/sprint/STATE.json --brief=#<NN>` on resume to pull locked decisions, EARS acceptance, upstream `Downstream Contracts`, and `nextPendingStep`) and relevant index sections. For high-risk or recurring changes, check `.agents/memory/LESSONS.md` (`rg -i '<scope>'`). Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint via `/handoff` (and run native `/compact` when `/context` feels crowded) if work spans context windows.
-4. **Design Check** (invoke `/codebase-design` for non-trivial modules/seams): simple code (no premature wrappers), narrow DI seam for external I/O/SDK upgradability, O(n)/O(1) + zero N+1, disposal, typed config, `<REDACTED>` structured logs.
+4. **Reuse, Lessons & Callers**: Read the assigned ticket (or run `validate-board.mjs .agents/memory/sprint/STATE.json --brief=#<NN>` on resume to pull locked decisions, EARS acceptance, upstream `Downstream Contracts`, and `nextPendingStep`) and relevant index sections. For high-risk or recurring changes, check `.agents/memory/LESSONS.md` (`rg -i '<scope>'`). Search shared assets and callers once (**Reuse → Extend → Compose → Create**). Keep searches scoped and output bounded. Checkpoint via `/handoff` (and run native `/compact` when `/context` feels crowded) if work spans context windows.
+5. **Design Check** (invoke `/codebase-design` for non-trivial modules/seams): simple code (no premature wrappers), narrow DI seam for external I/O/SDK upgradability, O(n)/O(1) + zero N+1, disposal, typed config, `<REDACTED>` structured logs.
 
 ## Phase 2: TDD Execution
 1. Follow `/tdd`: write failing public-seam tests (happy path, boundaries, invalid/empty, auth/tenancy, idempotency, failure mode).
@@ -37,7 +38,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 
 ## Phase 3: Verification, Review, Learning & Handover
 1. **Deterministic Gate (Once After Final Edit)**:
-   - Move sprint work to `in-review` in **all three** (`STATE.json`, `SPRINT.md` row, and ticket file) before running final verification and `/code-review`. If review may span sessions, capture the `/handoff` snapshot before checks and append a pause row to `PROGRESS.md`.
+   - Update `STATE.json` to `in-review` and run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (mirrors `SPRINT.md` and ticket header) before running final verification and `/code-review`. If review may span sessions, capture the `/handoff` snapshot before checks and append a pause row to `PROGRESS.md`.
    - Confirm all acceptance criteria and edge cases are met.
    - Run `node .agents/skills/implement/scripts/audit-diff.mjs` + repo's real test, typecheck, lint, and build commands (`exit 0`). Do not re-run passing checks unless files change.
 2. **Risk-Tiered Review**. Apply `/code-review` to the diff in this session. Refresh the checkpoint if review will resume later.

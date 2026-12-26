@@ -1,7 +1,7 @@
 # Ticket #22: Docs Refresh (`CLI 1.6.4` / `App v2.43.1`), Eval Rubric & Plugin ADR
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#15, #16, #17, #18, #19, #20` | **Unblocks**: `#23`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -25,11 +25,11 @@
 - **Happy Path Flow**: Developer onboarding onto AAC reads accurate host hook limits, diagnoses App `v2.43.0` Workspace Trust Restricted Mode if hooks don't fire, cleans duplicate `~/.agents/skills/` manually if desired, enables `ctx %` in `/config`, and evaluates any future `AGENTS.md` edit using the reproducible eval rubric.
 - **Edge & Failure Flows**: Any broken relative link fails `tests/aac.test.mjs` (`P1-7`); any stray version bump fails `INV-005`.
 - **Execution Checklist**:
-  - [ ] Step 1: Update `CONTEXT.md` (§2 env var `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`; §5 `.agents/session-start.cjs`; §6 `INV-003` host fail-open vs script fail-closed + `force_ask`, `INV-010` `180`-char skill cap). Keep version `6.7.4`.
-  - [ ] Step 2: Update `README.md` (add `session-start.cjs`, `force_ask`, JSON passthrough note, `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`, Workspace Trust Restricted Mode note, Terminal Sandbox/`Deny` layering, and manual `~/.agents/skills/` collision hygiene tip). Keep version `6.7.4`.
-  - [ ] Step 3: Update `docs/agents/antigravity-platform.md` (App `v2.43.1` / CLI `1.6.4`, Workspace Trust, `statusLine ctx %`, `force_ask` / host fail-open, `excludeDefaultComponents`, `disable-slash-command`, optional cross-model `/swarm` `@verifier`, reproducible eval rubric: task pass rate, tool calls, total/cache tokens, hook false positives) and `docs/agents/skill-directory.md` (`release-audit.md` `model_decision`, `wave-execute` hidden slash, negative triggers).
-  - [ ] Step 4: Create `.agents/memory/adr/0006-agent-plugin-packaging-evaluation.md` comparing `plugin.json` + portable `hooks.json` 1.1.0 against `bin/cli.mjs` across `force_ask`, `mergeHooks`, SHA-256 conflict backups (`.aac-new`), Windows compatibility, and clear revisit triggers (decision: keep `bin/cli.mjs` canonical for now).
-  - [ ] Step 5: Run `npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs` to verify `P1-7` links, `INV-005` version lockstep, and zero extra npm runtime deps (`NFR-004`).
+  - [x] Step 1: Update `CONTEXT.md` (§2 env var `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`; §5 `.agents/session-start.cjs`; §6 `INV-003` host fail-open vs script fail-closed + `force_ask`, `INV-010` `180`-char skill cap). Keep version `6.7.4`.
+  - [x] Step 2: Update `README.md` (add `session-start.cjs`, `force_ask`, JSON passthrough note, `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`, Workspace Trust Restricted Mode note, Terminal Sandbox/`Deny` layering, and manual `~/.agents/skills/` collision hygiene tip). Keep version `6.7.4`.
+  - [x] Step 3: Update `docs/agents/antigravity-platform.md` (App `v2.43.1` / CLI `1.6.4`, Workspace Trust, `statusLine ctx %`, `force_ask` / host fail-open, `excludeDefaultComponents`, `disable-slash-command`, optional cross-model `/swarm` `@verifier`, reproducible eval rubric: task pass rate, tool calls, total/cache tokens, hook false positives) and `docs/agents/skill-directory.md` (`release-audit.md` `model_decision`, `wave-execute` hidden slash, negative triggers).
+  - [x] Step 4: Create `.agents/memory/adr/0006-agent-plugin-packaging-evaluation.md` comparing `plugin.json` + portable `hooks.json` 1.1.0 against `bin/cli.mjs` across `force_ask`, `mergeHooks`, SHA-256 conflict backups (`.aac-new`), Windows compatibility, and clear revisit triggers (decision: keep `bin/cli.mjs` canonical for now).
+  - [x] Step 5: Run `npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs` to verify `P1-7` links, `INV-005` version lockstep, and zero extra npm runtime deps (`NFR-004`).
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -61,12 +61,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Never invent benchmark scores not actually executed; cite exact measured baselines from `.agents/memory/discovery/antigravity-harness-*.md` clearly marked historical.
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `CONTEXT.md` and `README.md` are checked against code, **BOTH** **SHALL** accurately reflect `.agents/session-start.cjs`, `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`, `force_ask` vs host fail-open behavior, `180`-char skill description cap, and version `6.7.4` lockstep (`REQ-008`, `DEC-001`, `DEC-006`, `DEC-008`).
-- [ ] `AC-02`: **WHEN** `docs/agents/antigravity-platform.md` and `docs/agents/skill-directory.md` are inspected, **BOTH** **SHALL** document CLI `1.6.4` / App `v2.43.1` capabilities (Workspace Trust Restricted Mode, `statusLine ctx %`, Terminal Sandbox + `Deny > Ask > Allow`, manual `~/.agents/skills/` hygiene checklist, and reproducible eval rubric) with zero broken links (`REQ-008`, `DEC-006`, `DEC-008`).
-- [ ] `AC-03`: **WHEN** `.agents/memory/adr/0006-agent-plugin-packaging-evaluation.md` is read, **IT** **SHALL** compare `plugin.json` / portable `hooks.json` 1.1.0 against `bin/cli.mjs` across `force_ask`, `mergeHooks`, SHA-256 conflict backup, and Windows support, with clear revisit triggers (`REQ-008`, `DEC-008`).
+- [x] `AC-01`: **WHEN** `CONTEXT.md` and `README.md` are checked against code, **BOTH** **SHALL** accurately reflect `.agents/session-start.cjs`, `AAC_CMD_JSON_PASSTHROUGH_MAX_BYTES`, `force_ask` vs host fail-open behavior, `180`-char skill description cap, and version `6.7.4` lockstep (`REQ-008`, `DEC-001`, `DEC-006`, `DEC-008`).
+- [x] `AC-02`: **WHEN** `docs/agents/antigravity-platform.md` and `docs/agents/skill-directory.md` are inspected, **BOTH** **SHALL** document CLI `1.6.4` / App `v2.43.1` capabilities (Workspace Trust Restricted Mode, `statusLine ctx %`, Terminal Sandbox + `Deny > Ask > Allow`, manual `~/.agents/skills/` hygiene checklist, and reproducible eval rubric) with zero broken links (`REQ-008`, `DEC-006`, `DEC-008`).
+- [x] `AC-03`: **WHEN** `.agents/memory/adr/0006-agent-plugin-packaging-evaluation.md` is read, **IT** **SHALL** compare `plugin.json` / portable `hooks.json` 1.1.0 against `bin/cli.mjs` across `force_ask`, `mergeHooks`, SHA-256 conflict backup, and Windows support, with clear revisit triggers (`REQ-008`, `DEC-008`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: Complete updated documentation & ADR `0006` ready for `#23` final audit.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session; 0 `🔴`/`🟡` findings) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test -> exit 0 (22/22 pass, 0 fail, 0 skipped, P1-7 zero broken links, 6.7.4 lockstep); npm run pack:check -> exit 0 (86 files); audit-diff.mjs -> exit 0 (14 files)`
+- **Downstream Contracts**: Complete updated documentation & ADR `0006` (keep `bin/cli.mjs` canonical) ready for `#23` final audit.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

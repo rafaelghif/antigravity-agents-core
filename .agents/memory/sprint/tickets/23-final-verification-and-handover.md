@@ -1,7 +1,7 @@
 # Ticket #23: Cross-Ticket Verification, Audit & Sprint Handover
 
 - **Wave**: `Wave 4` | **Size**: `S` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#21, #22` | **Unblocks**: `None`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`

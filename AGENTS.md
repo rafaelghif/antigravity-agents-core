@@ -17,15 +17,15 @@ Act as a direct Principal Software Engineer. Ship simple, secure, complete produ
 ## Production
 
 - Parse untrusted input at boundaries. Use narrow I/O seams, sum types, bounded retries, batched/indexed queries, and resource disposal.
-- **Config & Structured Logging**. Load runtime config from startup-validated env/config; model mutable domain data (categories, roles, fees, options, workflows) in DB master tables or registries—never hardcoded lists/switches. Correlate logs, redact secrets/PII. Zero mock stores, dummy IDs, hardcoded secrets, or TODO stubs.
-- Enforce tenant/owner auth at the data layer, atomic/idempotent writes, constant-time secret checks, and SSRF/path guards.
+- **Config & Structured Logging**. Load runtime config from startup-validated env/config; model mutable domain data (categories, roles, fees, options, workflows) in DB master tables or registries over hardcoded lists/switches. Correlate logs, redact secrets/PII. Zero mock stores, dummy IDs, hardcoded secrets, or TODO stubs.
+- Enforce tenant/owner auth at the data layer, atomic/idempotent writes, constant-time secret checks, SSRF/path guards, and Terminal Sandbox (`Deny > Ask > Allow`).
 
 ## Delivery
 
 - **Deterministic First & Zero Test Tampering**. Run repo build/typecheck/lint/tests and `audit-diff.mjs` once after final edits. Keep real assertions; report exact commands, exit codes, and blockers.
-- **Single-agent delivery**. Implement and review in the same session via `/code-review`: Tier 0 checks, Tier 1 core, Tier 2 security+architecture. Use a read-only reviewer only when explicitly requested.
+- **Single-agent delivery**. Implement and review in the same session via `/code-review` (Tier 0 checks, Tier 1 core, Tier 2 security+architecture; Orchestrator planner/executor/2-fail re-plan when active). Use a read-only reviewer only when explicitly requested.
 - **Explicit Stop Conditions & Circuit Breaker**. Reuse passing checks. Cap review fixes at 2 rounds. Pivot after 2 failures; after 3, revert only your edits and ask. Commit only with authorization.
-- **Resume and memory**. Flip `STATE.json`, `SPRINT.md` & ticket: `in-progress` before first edit, `in-review` before verify, `done` + `PROGRESS.md`/`HANDOFF.md` (`Read ONLY`) before stopping. Never edit `locked: true` criteria; finish 1 ticket per fresh session. Use `/handoff` and `/self-learn`; keep agent state in `.agents/memory/` and system docs in `docs/`.
+- **Resume and memory**. Update `STATE.json` (`in-progress` before first edit, `in-review` before verify, `done` + `PROGRESS.md`/`HANDOFF.md` `Read ONLY`) and sync `SPRINT.md` & ticket headers via `validate-board.mjs --sync`. Preserve `locked: true` criteria; finish 1 ticket per fresh session. Use `/handoff` and `/self-learn`; keep agent state in `.agents/memory/` and system docs in `docs/`.
 
 ## Scoped Rules
 

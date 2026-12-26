@@ -2731,3 +2731,22 @@ test('antigravity-v2-alignment Wave 1 (#15-#19): hooks, force_ask, lossless JSON
   assert.match(fs.readFileSync(path.join(repoRoot, '.agents', 'skills', 'code-review', 'SKILL.md'), 'utf8'), /\/swarm.*@verifier|@verifier.*\/swarm/);
   assert.match(fs.readFileSync(path.join(repoRoot, '.agents', 'agents', 'adversarial-reviewer.md'), 'utf8'), /\/swarm.*@verifier|@verifier.*\/swarm/);
 });
+
+test('antigravity-v2-alignment Wave 3 (#21-#22): single-source sprint sync, Orchestrator posture, ADR-0006, and CLI 1.6.4 docs', () => {
+  const impl = fs.readFileSync(path.join(repoRoot, '.agents', 'skills', 'implement', 'SKILL.md'), 'utf8');
+  const toTickets = fs.readFileSync(path.join(repoRoot, '.agents', 'skills', 'to-tickets', 'SKILL.md'), 'utf8');
+  const gitRule = fs.readFileSync(path.join(repoRoot, '.agents', 'rules', 'git-and-context.md'), 'utf8');
+  for (const [label, text] of [['implement/SKILL.md', impl], ['to-tickets/SKILL.md', toTickets], ['git-and-context.md', gitRule]]) {
+    assert.match(text, /STATE\.json.*canonical/i, `${label} must designate STATE.json as canonical source`);
+    assert.match(text, /validate-board\.mjs .*--sync --check-locks/, `${label} must sync via validate-board.mjs --sync --check-locks`);
+  }
+  assert.match(impl, /Antigravity Orchestrator/i);
+  assert.match(impl, /Terminal Sandbox.*Deny > Ask > Allow/i);
+  assert.match(impl, /2 consecutive test\/review failures/i);
+  assert.doesNotMatch(impl, /invoke_subagent|wave-execute/);
+
+  const adr6 = fs.readFileSync(path.join(repoRoot, '.agents', 'memory', 'adr', '0006-agent-plugin-packaging-evaluation.md'), 'utf8');
+  for (const term of ['plugin.json', '1.1.0', 'bin/cli.mjs', 'force_ask', 'mergeHooks', 'SHA-256', 'Windows', 'Revisit']) {
+    assert.ok(adr6.includes(term), `ADR-0006 missing expected evaluation term: ${term}`);
+  }
+});

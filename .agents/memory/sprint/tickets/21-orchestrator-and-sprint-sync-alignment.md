@@ -1,7 +1,7 @@
 # Ticket #21: Orchestrator, Sandbox & Single-Source Sprint Sync Alignment
 
 - **Wave**: `Wave 3` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#15, #16, #17, #19, #20` | **Unblocks**: `#23`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -26,10 +26,10 @@
 - **Happy Path Flow**: Agent starting a ticket updates status in `STATE.json` → runs `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` → `SPRINT.md` and ticket `**Status**:` headers mirror automatically (no 3-file manual editing!). Orchestrator runs read-only planning (Neon/Carbon) → executes edits/tests (Helium) → re-plans automatically after 2 failures.
 - **Edge & Failure Flows**: If `STATE.json` is not yet tracked in Git (initial bootstrap), drop `--check-locks` on first sync; once tracked, keep `--check-locks`.
 - **Execution Checklist**:
-  - [ ] Step 1: Check `tests/aac.test.mjs` lines 967–980 & 1190–1205 before editing `AGENTS.md` / `implement/SKILL.md` so zero regex assertions break.
-  - [ ] Step 2: Refine `AGENTS.md` (shift avoidable negations to positive targets, note `STATE.json` → `--sync` and Orchestrator/Sandbox posture, keep ALL tested phrases and `< 3,500 B`).
-  - [ ] Step 3: Update `.agents/skills/implement/SKILL.md`, `.agents/skills/to-tickets/SKILL.md`, and `.agents/rules/git-and-context.md` to establish `STATE.json` as canonical write target synced via `validate-board.mjs --sync --check-locks` (preserving legacy `SPRINT.md` compatibility), plus concise Orchestrator (Neon/Carbon planner, Helium executor, 2-fail re-plan) & Terminal Sandbox (`Deny > Ask > Allow`) note in `implement/SKILL.md`.
-  - [ ] Step 4: Add assertions in `tests/aac.test.mjs` confirming single-source `STATE.json` sync across all 3 files and Orchestrator/Sandbox phrasing in `implement/SKILL.md`. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
+  - [x] Step 1: Check `tests/aac.test.mjs` lines 967–980 & 1190–1205 before editing `AGENTS.md` / `implement/SKILL.md` so zero regex assertions break.
+  - [x] Step 2: Refine `AGENTS.md` (shift avoidable negations to positive targets, note `STATE.json` → `--sync` and Orchestrator/Sandbox posture, keep ALL tested phrases and `< 3,500 B`).
+  - [x] Step 3: Update `.agents/skills/implement/SKILL.md`, `.agents/skills/to-tickets/SKILL.md`, and `.agents/rules/git-and-context.md` to establish `STATE.json` as canonical write target synced via `validate-board.mjs --sync --check-locks` (preserving legacy `SPRINT.md` compatibility), plus concise Orchestrator (Neon/Carbon planner, Helium executor, 2-fail re-plan) & Terminal Sandbox (`Deny > Ask > Allow`) note in `implement/SKILL.md`.
+  - [x] Step 4: Add assertions in `tests/aac.test.mjs` confirming single-source `STATE.json` sync across all 3 files and Orchestrator/Sandbox phrasing in `implement/SKILL.md`. Run `npm test && node .agents/skills/implement/scripts/audit-diff.mjs`.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -61,12 +61,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Do not invent undocumented Orchestrator CLI flags or model names outside `docs/models.md`. Do not weaken security, zero-hardcoding, or verification standards.
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `AGENTS.md` is measured, **THE** file **SHALL** be strictly `< 3,500` UTF-8 bytes and retain every invariant checked by `P1-6` and `v6.7.2` tests (`REQ-007`, `NFR-003`, `DEC-007`).
-- [ ] `AC-02`: **WHEN** `implement/SKILL.md`, `to-tickets/SKILL.md`, and `git-and-context.md` describe sprint status transitions, **ALL THREE** **SHALL** designate `STATE.json` as canonical source synced to `SPRINT.md` and ticket headers via `validate-board.mjs --sync --check-locks` (`REQ-007`, `DEC-007`).
-- [ ] `AC-03`: **WHEN** `implement/SKILL.md` is read, **IT** **SHALL** align multi-step execution with Antigravity Orchestrator (planner/executor/2-fail re-plan) and Terminal Sandbox + `Deny > Ask > Allow` layering without referencing `wave-execute` or `invoke_subagent` (`REQ-007`, `DEC-007`).
+- [x] `AC-01`: **WHEN** `AGENTS.md` is measured, **THE** file **SHALL** be strictly `< 3,500` UTF-8 bytes and retain every invariant checked by `P1-6` and `v6.7.2` tests (`REQ-007`, `NFR-003`, `DEC-007`).
+- [x] `AC-02`: **WHEN** `implement/SKILL.md`, `to-tickets/SKILL.md`, and `git-and-context.md` describe sprint status transitions, **ALL THREE** **SHALL** designate `STATE.json` as canonical source synced to `SPRINT.md` and ticket headers via `validate-board.mjs --sync --check-locks` (`REQ-007`, `DEC-007`).
+- [x] `AC-03`: **WHEN** `implement/SKILL.md` is read, **IT** **SHALL** align multi-step execution with Antigravity Orchestrator (planner/executor/2-fail re-plan) and Terminal Sandbox + `Deny > Ask > Allow` layering without referencing `wave-execute` or `invoke_subagent` (`REQ-007`, `DEC-007`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: Finalized `AGENTS.md` and single-source sprint workflow verified in `#23`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session; `🟢` nit: `AGENTS.md` has `17 B` headroom under `3,500 B`) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `wc -c AGENTS.md -> 3483; npm test -> exit 0 (22/22 pass, 0 fail, 0 skipped); npm run pack:check -> exit 0 (86 files); audit-diff.mjs -> exit 0 (14 files)`
+- **Downstream Contracts**: Finalized `AGENTS.md` (`3,483 B`) and single-source `STATE.json` → `validate-board.mjs --sync --check-locks` workflow ready for `#23` final audit.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
