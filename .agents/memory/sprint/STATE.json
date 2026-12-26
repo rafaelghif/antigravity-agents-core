@@ -5,7 +5,7 @@
   "ddr": ".agents/memory/discovery/antigravity-v2-alignment.md",
   "goal": "Align @rafaelghif/aac-core (6.7.4) hooks, skills, rules, subagents, workflows, and docs with live Antigravity App v2.43.1 / CLI 1.6.4 contracts without reducing quality, security, or verification rigor.",
   "verificationCommand": "npm test && npm run pack:check",
-  "boardStatus": "READY",
+  "boardStatus": "DONE",
   "decisions": [
     {
       "id": "DEC-001",
@@ -738,7 +738,7 @@
       "wave": "Wave 4",
       "title": "Cross-Ticket Verification, Audit & Sprint Handover",
       "file": "tickets/23-final-verification-and-handover.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#21",
         "#22"
@@ -760,19 +760,19 @@
       "steps": [
         {
           "text": "Run npm test && npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs and confirm exit 0 with zero secrets, mocks, stubs, or test tampering.",
-          "done": false
+          "done": true
         },
         {
           "text": "Confirm version lockstep remains 6.7.4, AGENTS.md < 3,500 B, all relative markdown links resolve, and all Tickets #15-#22 have filled §7 proofs.",
-          "done": false
+          "done": true
         },
         {
           "text": "Perform a final Tier 2 cross-ticket /code-review of git diff focusing on hook security (force_ask, redaction), CLI manifest parity (session-start.cjs), and zero quality regression.",
-          "done": false
+          "done": true
         },
         {
           "text": "Run validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks (or without --check-locks if baseline untracked), update PROGRESS.md and HANDOFF.md to complete, and report exact commands + exit codes + deferred OQ-001/OQ-002 to the user.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -782,8 +782,8 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (exit 0, 22/22 pass, 0 fail, 0 skipped), npm run pack:check (exit 0, 86 files, session-start.cjs 7.4kB), audit-diff.mjs (exit 0, 3 files audited, 0 violations).",
           "locked": true
         },
         {
@@ -792,8 +792,8 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks && validate-board.mjs SPRINT.md --spec=... -> exit 0, boardStatus DONE, 0 locked diffs.",
           "locked": true
         },
         {
@@ -802,13 +802,15 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "pkg.version=6.7.4, runtimeDeps=0, AGENTS.md=3483B, #15-#22 §7 proofs complete, #23 uncommitted awaiting user authorization, HANDOFF.md lists OQ-001 & OQ-002.",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "All tickets #15-#23 done; antigravity-v2-alignment sprint verified at version 6.7.4"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     }
   ]

@@ -1,7 +1,7 @@
 # Ticket #23: Cross-Ticket Verification, Audit & Sprint Handover
 
 - **Wave**: `Wave 4` | **Size**: `S` | **Risk Tier**: `Tier 2` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#21, #22` | **Unblocks**: `None`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/antigravity-v2-alignment.md`, `.agents/memory/discovery/antigravity-v2-alignment.md`
@@ -23,10 +23,10 @@
 - **Happy Path Flow**: Run all verification gates once on final working tree → Tier 2 review passes (`APPROVE` or `APPROVE WITH NITS`) → mark `#23` `done` and `boardStatus: "DONE"` via `validate-board.mjs --sync` → update `PROGRESS.md` and `HANDOFF.md` → present concise final summary + deferred `OQ-001` (manual `~/.agents/skills/` cleanup) & `OQ-002` (optional version bump `6.8.0` / commit authorization).
 - **Edge & Failure Flows**: If any check fails (`ERR-004`), fix root cause cleanly (never weaken assertions), re-run only impacted checks + final gate, and stop if 3 attempts fail.
 - **Execution Checklist**:
-  - [ ] Step 1: Run `npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs` and verify exit `0`. Confirm `package.json` version is still `6.7.4` and `AGENTS.md` is `< 3,500` bytes.
-  - [ ] Step 2: Run a Tier 2 cross-ticket `/code-review` across `git status -sb` and `git diff` verifying hook security (`force_ask`, unconditional secret redaction), CLI manifest parity (`.agents/session-start.cjs` packed & cleaned), `INV-006` subagent isolation (`send_message`), and zero quality reduction.
-  - [ ] Step 3: Populate §7 in `#23`, set `#23` `done` + `acceptance[].passes: true` + concrete `evidence` + `reviewVerdict` in `STATE.json`, run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (drop `--check-locks` only if `STATE.json` is untracked) and `validate-board.mjs .agents/memory/sprint/SPRINT.md --spec=.agents/memory/specs/antigravity-v2-alignment.md`.
-  - [ ] Step 4: Append final row to `PROGRESS.md`, update `HANDOFF.md` to `complete`, and report exact commands, exit codes, and deferred `OQ-001`/`OQ-002` (asking before any commit or version bump).
+  - [x] Step 1: Run `npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs` and verify exit `0`. Confirm `package.json` version is still `6.7.4` and `AGENTS.md` is `< 3,500` bytes.
+  - [x] Step 2: Run a Tier 2 cross-ticket `/code-review` across `git status -sb` and `git diff` verifying hook security (`force_ask`, unconditional secret redaction), CLI manifest parity (`.agents/session-start.cjs` packed & cleaned), `INV-006` subagent isolation (`send_message`), and zero quality reduction.
+  - [x] Step 3: Populate §7 in `#23`, set `#23` `done` + `acceptance[].passes: true` + concrete `evidence` + `reviewVerdict` in `STATE.json`, run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (drop `--check-locks` only if `STATE.json` is untracked) and `validate-board.mjs .agents/memory/sprint/SPRINT.md --spec=.agents/memory/specs/antigravity-v2-alignment.md`.
+  - [x] Step 4: Append final row to `PROGRESS.md`, update `HANDOFF.md` to `complete`, and report exact commands, exit codes, and deferred `OQ-001`/`OQ-002` (asking before any commit or version bump).
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — no UI`.
@@ -58,12 +58,12 @@
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Do-Not-Invent**: Never mark `DONE` with failing tests, skipped assertions, or placeholder evidence. Never commit/push/bump version unrequested.
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `npm test && npm run pack:check` and `node .agents/skills/implement/scripts/audit-diff.mjs` run on the final working tree, **ALL** commands **SHALL** exit `0` with zero secret, mock, or test-tampering findings (`REQ-009`, `INV-005`, `DEC-009`).
-- [ ] `AC-02`: **WHEN** `validate-board.mjs` validates `STATE.json` and `SPRINT.md --spec=.agents/memory/specs/antigravity-v2-alignment.md`, **THE** validator **SHALL** exit `0` with `boardStatus: 'DONE'` and zero unresolved locked-decision diffs (`REQ-009`, `ERR-004`, `DEC-009`).
-- [ ] `AC-03`: **WHEN** the sprint completes, `package.json` version **SHALL** remain `'6.7.4'`, no unrequested git commit/push **SHALL** occur, and `HANDOFF.md` **SHALL** summarize exact evidence plus deferred `OQ-001`/`OQ-002` (`REQ-009`, `INV-005`, `DEC-009`).
+- [x] `AC-01`: **WHEN** `npm test && npm run pack:check` and `node .agents/skills/implement/scripts/audit-diff.mjs` run on the final working tree, **ALL** commands **SHALL** exit `0` with zero secret, mock, or test-tampering findings (`REQ-009`, `INV-005`, `DEC-009`).
+- [x] `AC-02`: **WHEN** `validate-board.mjs` validates `STATE.json` and `SPRINT.md --spec=.agents/memory/specs/antigravity-v2-alignment.md`, **THE** validator **SHALL** exit `0` with `boardStatus: 'DONE'` and zero unresolved locked-decision diffs (`REQ-009`, `ERR-004`, `DEC-009`).
+- [x] `AC-03`: **WHEN** the sprint completes, `package.json` version **SHALL** remain `'6.7.4'`, no unrequested git commit/push **SHALL** occur, and `HANDOFF.md` **SHALL** summarize exact evidence plus deferred `OQ-001`/`OQ-002` (`REQ-009`, `INV-005`, `DEC-009`).
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: `None` (terminal sprint ticket).
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 2 cross-ticket review of `5d12cd62..HEAD`; 0 `🔴`/`🟡`, 2 `🟢` nits: `STATUS_RANK` own-key check and `AGENTS.md` `17 B` headroom; `ASM-001` optional live subagent smoke noted) | **Commit SHA**: `uncommitted`
+- **Verification Output**: `npm test -> exit 0 (22/22 pass, 0 fail, 0 skipped); npm run pack:check -> exit 0 (86 files, session-start.cjs 7.4kB); audit-diff.mjs -> exit 0 (3 files); pkg.version=6.7.4; runtimeDeps=0; AGENTS.md=3483B; #15-#22 §7_filled_and_done=true`
+- **Downstream Contracts**: `None` (terminal sprint ticket — sprint `antigravity-v2-alignment` `DONE`).
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

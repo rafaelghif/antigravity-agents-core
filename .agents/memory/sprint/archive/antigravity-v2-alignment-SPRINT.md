@@ -2,7 +2,7 @@
 
 - **Feature**: `antigravity-v2-alignment` | **Spec**: `.agents/memory/specs/antigravity-v2-alignment.md` (`READY FOR TICKETS`) | **State**: `.agents/memory/sprint/STATE.json` (canonical) | **Handover**: `.agents/memory/sprint/HANDOFF.md`
 - **Sprint Goal**: Align `@rafaelghif/aac-core` (`6.7.4`) hooks, skills, rules, subagents, workflows, and docs with live Antigravity App `v2.43.1` / CLI `1.6.4` contracts without reducing quality, security, or verification rigor.
-- **Board Status**: `READY`
+- **Board Status**: `DONE`
 - **Verification Command**: `npm test && npm run pack:check`
 - **Sync & Unblock**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
 - **Quick Resume Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --resume`
@@ -27,7 +27,7 @@
 | `Wave 2` | [`#20`](tickets/20-skill-negative-triggers.md) | Add Skill Negative Triggers & Tune INV-010 Cap (180 Chars) | `done` | `#18` | Tier 1 |
 | `Wave 3` | [`#21`](tickets/21-orchestrator-and-sprint-sync-alignment.md) | Orchestrator, Sandbox & Single-Source Sprint Sync Alignment | `done` | `#15, #16, #17, #19, #20` | Tier 1 |
 | `Wave 3` | [`#22`](tickets/22-docs-eval-and-plugin-adr.md) | Docs Refresh (CLI 1.6.4 / App v2.43.1), Eval Rubric & Plugin ADR | `done` | `#15, #16, #17, #18, #19, #20` | Tier 1 |
-| `Wave 4` | [`#23`](tickets/23-final-verification-and-handover.md) | Cross-Ticket Verification, Audit & Sprint Handover | `ready` | `#21, #22` | Tier 2 |
+| `Wave 4` | [`#23`](tickets/23-final-verification-and-handover.md) | Cross-Ticket Verification, Audit & Sprint Handover | `done` | `#21, #22` | Tier 2 |
 
 ## 3. Traceability Matrix
 
