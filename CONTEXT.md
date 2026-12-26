@@ -1,12 +1,12 @@
 # Project Context, Codebase Index & Domain Map
 
-> **Living Codebase Index** for `@rafaelghif/aac-core@6.7.4`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
+> **Living Codebase Index** for `@rafaelghif/aac-core@6.8.0`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
 
 ---
 
 ## 1. Stack, Tooling & Exact Verification Commands
 
-- **Primary Purpose**: `@rafaelghif/aac-core` v6.7.4 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (19 workflow skills, one legacy compatibility skill, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
+- **Primary Purpose**: `@rafaelghif/aac-core` v6.8.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (20 workflow skills including `/ui-ux-design`, one legacy compatibility skill, scoped rules, lifecycle hooks and 6 optional sandboxed specialists).
 - **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`). CI resolves patched Node 22 across platforms and also verifies Node 24 on Linux.
 - **Frameworks & Core Libraries**: Zero third-party runtime npm dependencies (`node:test`, `node:assert/strict`, `node:fs`, `node:path`, `node:crypto`, `node:child_process`, `node:os`, `node:url`).
 - **UI Kit, Styling & Icon Library**: `N/A — CLI and markdown/hook governance package with no UI layer`.
@@ -25,7 +25,7 @@
 - **Configuration Entry Point**: `bin/cli.mjs` CLI flags (`--target`, `--force`, `--dry-run`, `--with-sidecar`, `--project-id`) and environment variables read at runtime in hooks/CLI/installers.
 - **Required Env / Build Variables** (names only, never values):
   - `AAC_PROJECT_ID` (required only when `--with-sidecar` is enabled; `bin/cli.mjs:17,113`)
-  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v6.7.4`)
+  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v6.8.0`)
   - `AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS` (optional integer days before `SessionStart` ignores stale `.scratch/handoff.md`; default `14`, `0` disables)
   - `AAC_HOOK_AUDIT_LOG` (`"0"` default | `"1"`/`"true"` to append sanitized hook metadata JSONL to `.scratch/hook-audit.jsonl`)
   - `AAC_STOP_CACHE_CROSS_SESSION` (`"0"` default | `"1"`/`"true"` to allow `Stop` fingerprint reuse across conversations on identical state)
@@ -51,7 +51,7 @@
 | `bin/` | Non-destructive CLI installer, upgrader, uninstaller | `bin/cli.mjs` (`runInstallOrUpgrade`, `runUninstall`, `mergeHooks`, `resolveManagedPath`) | Single canonical write path; `install.sh` & `install.ps1` delegate here |
 | `.agents/` | Runtime hooks, git guard, MCP templates, sidecar | `.agents/hooks.json`, `.agents/session-start.cjs`, `.agents/git-guard.cjs`, `.agents/mcp_config.example.json` | Installed into target projects under `.agents/.aac-manifest.json` |
 | `.agents/rules/` | 8 progressive-disclosure engineering rules | `coding-standards.md`, `ui-and-dry.md`, `security-and-auth.md`, `testing.md`, `database-migrations.md`, `architecture-and-flow.md`, `git-and-context.md`, `release-audit.md` | Triggers: `glob`, `model_decision` (CLI-portable); each `< 24 KB` |
-| `.agents/skills/` | 19 workflow skills, one legacy compatibility skill (`disable-slash-command: true`), and 4 lean Node scripts | `scan-repo.mjs`, `validate-board.mjs`, `checkpoint.mjs`, `audit-diff.mjs` | Verified by `tests/aac.test.mjs` |
+| `.agents/skills/` | 20 workflow skills (incl. `ui-ux-design`), one legacy compatibility skill (`disable-slash-command: true`), and 4 lean Node scripts | `scan-repo.mjs`, `validate-board.mjs`, `checkpoint.mjs`, `audit-diff.mjs` | Verified by `tests/aac.test.mjs` |
 | `.agents/agents/` | 6 sandboxed subagent definitions | `implementation-reviewer.md` (Tier 1), `adversarial-reviewer.md` (Tier 2), `security-auditor.md`, `architecture-planner.md`, `codebase-investigator.md`, `verification-runner.md` | Reviewers use read-only tools/commands (`INV-006`); flash workers use `excludeDefaultComponents: true` + `send_message`; `mainAgent: false` |
 | `.agents/memory/` | Project-owned agent workspace (excluded from npm package & CLI overwrite/uninstall) | `LESSONS.md`, `adr/0001..0006`, `discovery/*.md`, `specs/*.md`, `sprint/*` | Keeps `docs/` 100% exclusive to application/system documentation |
 | `docs/` | System/platform reference documentation (application/system docs namespace) | `docs/agents/*.md` | Relative links verified by `tests/aac.test.mjs` |
@@ -64,6 +64,7 @@
 `N/A — @rafaelghif/aac-core is a Node.js CLI and agent-governance package without a frontend/UI layer.`
 
 - **Design Tokens / Theme Entry**: `N/A — no UI layer`
+- **Design Brief** (populated via `/ui-ux-design` in UI consumer repos): `N/A — no UI layer`
 - **Icon Library**: `N/A — no UI layer`
 - **Layout, Async & Feedback Patterns**: `N/A — CLI stdout/stderr and hook JSON stdout only`
 
@@ -106,12 +107,12 @@
 | `INV-002` | User-Edit & `CONTEXT.md` Preservation | `upgrade` must never overwrite user-modified managed files (writes `*.aac-new` instead) and `init`/`upgrade`/`uninstall` must never overwrite/delete `CONTEXT.md` without `--force`. | `bin/cli.mjs` |
 | `INV-003` | Script Fail-Closed vs Host Fail-Open Guardrails | Malformed stdin or missing/corrupt hook wrappers in `PreToolUse` return exit `0` with `decision: "force_ask"` (never silent `allow`), while malformed `.aac-manifest.json` / `hooks.json` abort. At the platform host layer, user/workspace `PreToolUse` crashes, non-zero exits, or timeouts **fail open** (only org-required hooks fail closed). | `bin/cli.mjs`, `.agents/hooks.json`, `.agents/git-guard.cjs`, `.agents/policy-rules.cjs` |
 | `INV-004` | Constitution & Rule Size Ceiling | `AGENTS.md` must stay `< 3,500` bytes and every rule file `< 24,000` bytes. | `tests/aac.test.mjs` |
-| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, and `SECURITY.md` must reference `6.7.4`. | `tests/aac.test.mjs` |
+| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, and `SECURITY.md` must reference `6.8.0`. | `tests/aac.test.mjs` |
 | `INV-006` | Reviewer Separation of Duty | `implementation-reviewer`, `adversarial-reviewer`, `security-auditor`, and `architecture-planner` must exclude `write_file` and `edit_file` from frontmatter `tools`. | `.agents/agents/*.md`, `tests/aac.test.mjs` |
 | `INV-007` | Secret Non-Echoing Redaction | Secret scanners (`production-no-mock-guard`, `audit-diff.mjs`) report `file:line` + rule category only, never echoing raw secret substrings. | `.agents/hooks.json`, `audit-diff.mjs` |
 | `INV-008` | Monorepo Scan Boundedness | Workspace discovery skips `IGNORE_DIRS` and caps depth (`<= 5`) and workspace count (`<= 100`). | `scan-repo.mjs`, `.agents/hooks.json` |
 | `INV-009` | Spec-to-Board Completeness | Ready specs cover every declared obligation with a public seam and check. `--spec` verifies board/ticket ownership. Ready, active and done tickets require done blockers. | `validate-board.mjs` |
-| `INV-010` | Token Deduplication Budget | Shared review criteria live in `review-rubric.md`. Repo skill descriptions stay `<= 180` chars (with negative triggers on overlapping skills; total `< 6,000` chars across 20 skills); subagent descriptions stay `<= 125` chars. | `AGENTS.md`, `tests/aac.test.mjs` |
+| `INV-010` | Token Deduplication Budget | Shared review criteria live in `review-rubric.md`. Repo skill descriptions stay `<= 180` chars (with negative triggers on overlapping skills; total `< 6,000` chars across 21 skills); subagent descriptions stay `<= 125` chars. | `AGENTS.md`, `tests/aac.test.mjs` |
 
 | ID | State Machine | State | Allowed Next States | Forbidden Transitions | Trigger / Guard |
 | :--- | :--- | :--- | :--- | :--- | :--- |

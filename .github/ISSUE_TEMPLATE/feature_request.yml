@@ -1,0 +1,23 @@
+name: Feature or rule/skill proposal
+description: Suggest an improvement to AAC hooks, rules, skills, scripts, or docs.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or gap
+      description: What real workflow or failure mode is missing or broken today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Smallest practical change (CLI, rule, skill, hook, doc, or test).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Any trade-offs or simpler options you already ruled out.

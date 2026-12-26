@@ -12,8 +12,8 @@ Expand a confirmed Discovery Decision Record (`.agents/memory/discovery/<slug>.m
 1. **Does a confirmed DDR or clear PRD exist?**
    - **No** → Run `/discover` (or built-in `/grill-me`) first.
    - **Yes** → Proceed to step 2.
-2. **Are any behavior-changing requirements, UI states, auth/tenancy rules, config keys, performance targets, or contracts ambiguous or conflicting with `CONTEXT.md`?**
-   - **Yes** → **STOP (Anti-Yes-Man Gate).** Cite gaps (`PRD/DDR` vs `path:line`) and call `ask_question`.
+2. **Are any behavior-changing requirements, UI states, Design Brief / UX Flow, auth/tenancy rules, config keys, performance targets, or contracts ambiguous or conflicting with `CONTEXT.md`?**
+   - **Yes** → **STOP (Anti-Yes-Man Gate).** Cite gaps (`PRD/DDR` vs `path:line`) and call `ask_question` (for UI without visual direction, offer 2–3 concrete product-appropriate directions via `/ui-ux-design`).
    - **No** → Proceed to step 3.
 3. **Are reusable assets in `CONTEXT.md` and any unfamiliar external APIs (`search_web`) verified?**
    - **No** → Run `/index-project` or `/research` first.
@@ -24,7 +24,7 @@ Expand a confirmed Discovery Decision Record (`.agents/memory/discovery/<slug>.m
 1. **Ground Against Repo**: Read DDR/PRD and `CONTEXT.md` once; cite verified `path:symbol` reusable assets, config loaders, and loggers.
 2. **Classify Facts (`KNOWN` / `OPEN` / `ASSUMED` / `N/A`)**: Copy schemas, numbers, and commands verbatim; mark inapplicable sections `N/A — <reason>`.
 3. **Specify Contracts**. Keep the smallest complete contract and include diagrams and operational details where the change applies.
-   - Functional `REQ-###` (Given/When/Then), `INV-###`/`ST-###`, and UI state matrix.
+   - Functional `REQ-###` (Given/When/Then), `INV-###`/`ST-###`, and (when UI applies) **UI/UX Brief & Flow** via `/ui-ux-design` (product archetype, primary JTBD flow, WCAG 2.2 AA targets, natural ID/EN microcopy, authentic sample data, and all 6 UI states).
    - **Mermaid Diagrams**: `C4Context`/`C4Container`, `erDiagram` (`PK`/`FK`), `sequenceDiagram`, and `stateDiagram-v2` (from `[*]`), or `N/A — <reason>`.
    - Security (`SEC-###`), startup-validated config, structured logging (`<REDACTED>`), API Contract (`OpenAPI`/`AsyncAPI`), Rollout/Canary & Rollback SOP, Observability SLI/SLO & Runbook, and measured performance or lifecycle budgets (`NFR-###`, `/perf-audit`).
    - Use §9 to map every declared `REQ`, `INV`, `NFR`, `SEC`, and `ERR` ID to a public seam and concrete verification. Put supporting IDs in the related column only when that same seam and verification cover them. Use the board as the source of ticket ownership once split.

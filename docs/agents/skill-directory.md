@@ -1,10 +1,10 @@
 # Master Skill Routing Directory
 
-Trigger conditions and deliverables for the 19 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated compatibility skill hidden from the `/` menu via `disable-slash-command: true`.
+Trigger conditions and deliverables for the 20 workflow skills. [`/wave-execute`](../../.agents/skills/wave-execute/SKILL.md) is a deprecated compatibility skill hidden from the `/` menu via `disable-slash-command: true`.
 
 Platform contract:
 - Skills load from `.agents/skills/<skill-folder>/SKILL.md` (one level deep) and `~/.gemini/config/skills/` (or `~/.agents/skills/`).
-- `name` and `description` frontmatter drive progressive disclosure; repo skill descriptions stay `<= 180` characters (total `< 6,000` chars across 20 skills, `INV-010`) with concise `"Don't use for..."` negative triggers on the 14 overlapping workflow skills. Subagent descriptions remain `<= 125` characters.
+- `name` and `description` frontmatter drive progressive disclosure; repo skill descriptions stay `<= 180` characters (total `< 6,000` chars across 21 skills, `INV-010`) with concise `"Don't use for..."` negative triggers on the 15 overlapping workflow skills. Subagent descriptions remain `<= 125` characters.
 - Rules load progressively by `glob` or `model_decision` (including `release-audit.md`, converted from `manual` so it works identically in `agy` CLI, IDE, and App).
 
 ---
@@ -41,6 +41,8 @@ User Request / PRD / Ticket
    │
    ├─ Schema or API contract change ───────────────► database-migration
    │
+   ├─ UI screen / redesign / component system ────► ui-ux-design (Design Brief -> UX Flow -> WCAG 2.2 AA -> critique)
+   │
    ├─ Web automation / live UI verification ───────► browsing
    │
    ├─ Office doc / spreadsheet / PDF processing ───► office
@@ -76,6 +78,7 @@ User Request / PRD / Ticket
 | [`tdd`](../../.agents/skills/tdd/SKILL.md) | Behavioral increment built test-first at a public seam | Failing test → complete production code → refactor |
 | [`safe-refactor`](../../.agents/skills/safe-refactor/SKILL.md) | Deduplicating or restructuring code without changing behavior | Characterization tests + atomic steps |
 | [`database-migration`](../../.agents/skills/database-migration/SKILL.md) | Zero-downtime schema, index, or contract migrations | Expand → Migrate → Contract with rollback check |
+| [`ui-ux-design`](../../.agents/skills/ui-ux-design/SKILL.md) | New Web/Flutter screens, redesigns, component systems, or visual polish | Design Brief, UX flow, WCAG 2.2 AA craft, `1440×900` + `390×844` critique |
 | [`office`](../../.agents/skills/office/SKILL.md) | Processing or generating `.docx`, `.xlsx`, `.pptx`, or `.pdf` | Extracted dataset / formatted document |
 
 ### Verification & Continuity

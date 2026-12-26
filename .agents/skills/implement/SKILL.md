@@ -10,7 +10,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 ## Decision tree
 
 1. **Pre-Code Understanding & Anti-Shortcut Check (`AGENTS.md` §1)?**
-   Check before editing: *(a) exact user flow & edge cases, (b) exact auth/data/error behavior, (c) existing files/master tables/registries to reuse, (d) for UI: visual direction, layout density, copy & all states, (e) **Zero-Hardcoding / Long-Term Check**: does any requested list, category, role, fee, status, option, or rule belong in a DB master table or config registry instead of hardcoded code/band-aid?*
+   Check before editing: *(a) exact user flow & edge cases, (b) exact auth/data/error behavior, (c) existing files/master tables/registries to reuse, (d) for UI: invoke `/ui-ux-design` to verify Design Brief, product archetype, visual direction, typography/tokens, density, natural ID/EN copy & all 6 states, (e) **Zero-Hardcoding / Long-Term Check**: does any requested list, category, role, fee, status, option, or rule belong in a DB master table or config registry instead of hardcoded code/band-aid?*
    - **Yes / Unsure** → **STOP immediately.** Read existing reality first, cite exact gaps (`ticket/DDR` vs `file:line`), and call `ask_question` with `(Recommended)` enterprise long-term options. **Never guess or ship hasty shortcuts/hardcoding.**
    - **No** → Step 2.
 2. **Sprint ticket?** Reconcile the ticket with `.agents/memory/sprint/SPRINT.md`.
@@ -39,7 +39,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 ## Phase 3: Verification, Review, Learning & Handover
 1. **Deterministic Gate (Once After Final Edit)**:
    - Update `STATE.json` to `in-review` and run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (mirrors `SPRINT.md` and ticket header) before running final verification and `/code-review`. If review may span sessions, capture the `/handoff` snapshot before checks and append a pause row to `PROGRESS.md`.
-   - Confirm all acceptance criteria and edge cases are met.
+   - Confirm all acceptance criteria and edge cases are met. For UI edits, run visual self-critique via `/browser` or Playwright desktop (`1440×900`) + mobile (`390×844`) screenshots using `/ui-ux-design` (`references/visual-critique-checklist.md`); if no dev server or browser exists, run the static-audit checklist and record an honest blocker note in review evidence.
    - Run `node .agents/skills/implement/scripts/audit-diff.mjs` + repo's real test, typecheck, lint, and build commands (`exit 0`). Do not re-run passing checks unless files change.
 2. **Risk-Tiered Review**. Apply `/code-review` to the diff in this session. Refresh the checkpoint if review will resume later.
 3. **Closed-Loop Self-Learning**: If user feedback, `🔴`/`🟡` review findings, research pitfalls, or bug root causes uncovered a repeatable rule, distill `<= 2` lines to `.agents/memory/LESSONS.md` (`/self-learn`) or promote it into a deterministic test/hook.

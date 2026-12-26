@@ -12,8 +12,8 @@ Resolve behavior-changing gaps before editing. Use [the discovery checklist](ref
 1. **Is the missing fact already answered in the repository (`CONTEXT.md`, manifests, code)?**
    - **Yes** → Read the smallest relevant section and cite `path:line`.
    - **No** → Proceed to step 2.
-2. **Are you proposing an external library, auth pattern, DB design, or framework best practice?**
-   - **Yes** → **Mandatory Live Research Gate**: Use `/research` for the installed version and current primary docs before recommending an option.
+2. **Are you proposing an external library, auth pattern, DB design, UI system, or framework best practice?**
+   - **Yes** → **Mandatory Live Research Gate**: Use `/research` for the installed version and current primary docs before recommending an option. For UI/UX screens or redesigns, pair with `/ui-ux-design` to settle the **Design Brief** (product archetype, 2–3 concrete visual/layout directions via `ask_question`, typography pairing, information density, palette/tokens, ID/EN language & tone, and primary UX task flow).
    - **No** → Proceed to step 3.
 3. **Does the premise violate security, scalability, maintainability, configurability, or YAGNI?**
    - **Yes** → Push back (`[Premise Flaw] -> [Production Failure Mode] -> [Concrete Alternative]`).
@@ -24,6 +24,6 @@ Resolve behavior-changing gaps before editing. Use [the discovery checklist](ref
 
 ## Anti-hallucination, verbatim carry-through & routing
 
-- **Zero Summarization Loss**: Record **every** settled answer from `/grill-me` or `ask_question` individually as `DEC-###` with the **exact user decision, rejected option(s), and edge/UI/copy specifics**—never collapse multiple answers into one vague summary sentence.
+- **Zero Summarization Loss**: Record **every** settled answer from `/grill-me` or `ask_question` individually as `DEC-###` with the **exact user decision, rejected option(s), and edge/UI/copy specifics** (including Design Brief, WCAG 2.2 AA expectations, and natural ID/EN microcopy when UI applies)—never collapse multiple answers into one vague summary sentence.
 - Track blocking unknowns as `OQ-###` (`OPEN`), and user-approved assumptions as `ASM-###` with a validation check. Reuse answers from an approved native `/grill-me` plan. Move non-blocking unknowns to follow-ups with an owner or trigger. Start the spec or ticket only when its blocking questions are closed.
 - **Route next**: After `/grill-me`, `/discover`, or any multi-item audit (`> 1` slice), **immediately** persist `.agents/memory/discovery/<slug>.md` (DDR) and run `/to-spec` → `/to-tickets` (`STATE.json` + `SPRINT.md` + `PROGRESS.md` + `tickets/`) before editing code (skip only if the user explicitly requests a single inline edit or declines tickets). Invariants/ADRs → `/domain-modeling`; module seams → `/codebase-design`; single slice → `/implement`.

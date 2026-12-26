@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a bug in the CLI, lifecycle hooks, rules, skills, or docs.
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Commands, hook payload, or prompt that triggered the issue.
+      placeholder: |
+        1. Run `npx @rafaelghif/aac-core@6.8.0 init`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Node version (`node -v`), AAC version, and Antigravity surface (App / IDE / CLI).
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Logs or output (redact secrets)
+      render: text

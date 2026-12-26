@@ -992,7 +992,14 @@ test('P1-6 & §11.3: Frontmatter, Antigravity skill spec, subagent policy, and p
   }
 
   const uiRule = fs.readFileSync(path.join(rulesDir, 'ui-and-dry.md'), 'utf8');
+  const uiRuleFm = readFrontmatter(path.join(rulesDir, 'ui-and-dry.md'));
+  const uiGlobs = frontmatterValue(uiRuleFm, 'globs') || '';
+  assert.doesNotMatch(uiGlobs, /[{}]/, 'ui-and-dry.md globs must stay brace-free for Antigravity compatibility');
+  for (const pattern of ['*.tsx', '*.dart', '*.css', '*.scss', 'app/**', 'tailwind.config.*', 'theme.*']) {
+    assert.ok(uiGlobs.includes(pattern), `ui-and-dry.md globs missing expected pattern: ${pattern}`);
+  }
   assert.match(uiRule, /\*\.dart/);
+  assert.match(uiRule, /\/ui-ux-design/);
   assert.match(uiRule, /Reuse First/i);
   assert.match(uiRule, /Anti-AI-Slop Design Craft/i);
   assert.match(uiRule, /tabular-nums/i);
@@ -2750,4 +2757,80 @@ test('antigravity-v2-alignment Wave 3 (#21-#22): single-source sprint sync, Orch
   for (const term of ['plugin.json', '1.1.0', 'bin/cli.mjs', 'force_ask', 'mergeHooks', 'SHA-256', 'Windows', 'Revisit']) {
     assert.ok(adr6.includes(term), `ADR-0006 missing expected evaluation term: ${term}`);
   }
+});
+
+test('ui-ux-design-system (#24-#27): modular skill, rule globs, AGENTS pointer, workflow templates, visual critique, and docs parity', () => {
+  const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  const skillRoot = path.join(repoRoot, '.agents', 'skills', 'ui-ux-design');
+  for (const rel of [
+    'SKILL.md',
+    'references/ux-flow-and-heuristics.md',
+    'references/visual-craft-and-tokens.md',
+    'references/web-and-flutter-patterns.md',
+    'references/visual-critique-checklist.md',
+    'resources/design-brief-template.md',
+  ]) {
+    assert.equal(fs.existsSync(path.join(skillRoot, rel)), true, `Missing ui-ux-design file: ${rel}`);
+  }
+  assert.equal(fs.existsSync(path.join(skillRoot, 'scripts', 'audit-ui.mjs')), false, 'audit-ui.mjs must not be added (DEC-007)');
+
+  const skillMd = read('.agents/skills/ui-ux-design/SKILL.md');
+  assert.match(skillMd, /## Decision tree/);
+  assert.match(skillMd, /ask_question/);
+
+  const uxRef = read('.agents/skills/ui-ux-design/references/ux-flow-and-heuristics.md');
+  for (const term of ['2.4.11', '2.5.7', '2.5.8', '3.3.7', 'aria-describedby', 'persistent visible labels']) {
+    assert.ok(uxRef.toLowerCase().includes(term.toLowerCase()), `ux-flow-and-heuristics.md missing: ${term}`);
+  }
+  const vcRef = read('.agents/skills/ui-ux-design/references/visual-craft-and-tokens.md');
+  for (const term of ['oklch(', 'Selamat datang', 'Elevate']) {
+    assert.ok(vcRef.includes(term), `visual-craft-and-tokens.md missing: ${term}`);
+  }
+  const wfRef = read('.agents/skills/ui-ux-design/references/web-and-flutter-patterns.md');
+  assert.match(wfRef, /Flutter/);
+  assert.match(wfRef, /dispose\(\)/);
+  const critRef = read('.agents/skills/ui-ux-design/references/visual-critique-checklist.md');
+  assert.match(critRef, /1440×900/);
+  assert.match(critRef, /390×844/);
+  assert.match(critRef, /Static Audit/i);
+
+  const agentsMd = read('AGENTS.md');
+  assert.ok(Buffer.byteLength(agentsMd, 'utf8') < 3500, 'AGENTS.md must stay strictly < 3,500 UTF-8 bytes');
+  assert.match(agentsMd, /\/ui-ux-design/);
+
+  for (const rel of [
+    '.agents/skills/discover/SKILL.md',
+    '.agents/skills/to-spec/SKILL.md',
+    '.agents/skills/to-tickets/SKILL.md',
+    '.agents/skills/index-project/SKILL.md',
+    '.agents/skills/index-project/resources/context-template.md',
+    '.agents/skills/to-spec/resources/spec-template.md',
+    '.agents/skills/to-tickets/resources/ticket-template.md',
+  ]) {
+    const text = read(rel);
+    assert.match(text, /\/ui-ux-design/, `${rel} must reference /ui-ux-design`);
+    assert.match(text, /Design Brief/i, `${rel} must reference Design Brief`);
+  }
+
+  const impl = read('.agents/skills/implement/SKILL.md');
+  assert.match(impl, /\/ui-ux-design/);
+  assert.match(impl, /1440×900/);
+  assert.match(impl, /390×844/);
+  assert.doesNotMatch(impl, /invoke_subagent|wave-execute/);
+
+  const codeReview = read('.agents/skills/code-review/SKILL.md');
+  const rubric = read('.agents/skills/code-review/references/review-rubric.md');
+  const browsing = read('.agents/skills/browsing/SKILL.md');
+  assert.match(codeReview, /visual self-critique/i);
+  assert.match(rubric, /visual-critique-checklist\.md/);
+  assert.match(rubric, /WCAG 2\.2 AA/);
+  assert.match(browsing, /visual-critique-checklist\.md/);
+  assert.match(browsing, /allowlist/i);
+
+  for (const doc of ['CONTEXT.md', 'README.md', 'docs/agents/skill-directory.md']) {
+    const text = read(doc);
+    assert.match(text, /20 workflow skills/, `${doc} must report 20 workflow skills`);
+    assert.match(text, /ui-ux-design/, `${doc} must document ui-ux-design`);
+  }
+  assert.match(read('CONTEXT.md'), /Design Brief/);
 });

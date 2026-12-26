@@ -5,7 +5,7 @@
   "ddr": ".agents/memory/discovery/ui-ux-design-system.md",
   "goal": "Add a modular ui-ux-design skill and upgrade AGENTS.md, ui-and-dry.md, workflow skills/templates, docs, tests, and lockstep version 6.8.0 to eliminate AI-slop and enforce modern UX, WCAG 2.2 AA, Nielsen heuristics, bilingual copy, and visual self-critique across Web and Flutter.",
   "verificationCommand": "npm test && npm run pack:check",
-  "boardStatus": "READY",
+  "boardStatus": "DONE",
   "decisions": [
     {
       "id": "DEC-001",
@@ -262,7 +262,7 @@
       "wave": "Wave 2",
       "title": "Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills",
       "file": "tickets/26-workflow-skills-and-templates.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#24",
         "#25"
@@ -291,15 +291,15 @@
       "steps": [
         {
           "text": "Update discover, to-spec, to-tickets, index-project, context-template.md, spec-template.md, and ticket-template.md to carry Design Brief (product archetype, visual direction, typography, density, palette), UX Flow, UI states, WCAG 2.2 AA, and natural ID/EN copy.",
-          "done": false
+          "done": true
         },
         {
           "text": "Update implement/SKILL.md (preserving P1-8 ban on invoke_subagent/wave-execute), code-review/SKILL.md, review-rubric.md, and browsing/SKILL.md to invoke /ui-ux-design before UI edits and run desktop+mobile visual self-critique (or static audit + honest blocker note).",
-          "done": false
+          "done": true
         },
         {
           "text": "Confirm every modified skill's YAML description stays <= 180 chars with zero unquoted ': ' and all /slash references resolve.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -311,8 +311,8 @@
             "DEC-003",
             "DEC-008"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test P1-6/P1-7/P1-8 (task-567 exit 0, 22/22 pass) & inline Node check (badDesc=[], badSlash=[]) across discover, to-spec, to-tickets, index-project, and all 3 templates",
           "locked": true
         },
         {
@@ -322,13 +322,16 @@
             "DEC-001",
             "DEC-004"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "Inline Node check (task-567 exit 0: implHasForbidden=false, implHasUiCritique=true, browseHasAllowlist=true, rubricHasLink=true), npm run pack:check (92 files), audit-diff.mjs PASS (14 files, 0 violations)",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "discover/to-spec/to-tickets/index-project + 3 templates carry Design Brief, UX Flow, WCAG 2.2 AA, and natural ID/EN copy",
+        "implement/code-review/review-rubric.md/browsing enforce 1440x900 + 390x844 visual critique or honest static-audit fallback (browsing allowlist intact, implement free of invoke_subagent/wave-execute)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -336,7 +339,7 @@
       "wave": "Wave 3",
       "title": "Update P1-6 Tests (21 Skills), CONTEXT.md, README.md & Skill Directory",
       "file": "tickets/27-tests-and-docs-parity.md",
-      "status": "blocked",
+      "status": "done",
       "blockedBy": [
         "#26"
       ],
@@ -356,15 +359,15 @@
       "steps": [
         {
           "text": "Update tests/aac.test.mjs P1-6 catalog to 21 skills (adding ui-ux-design + negative trigger expectation), update ui-and-dry glob assertions, and add focused ui-ux-design-system contract test covering skill files, AGENTS.md pointer, templates, visual critique, and WCAG 2.2 AA.",
-          "done": false
+          "done": true
         },
         {
           "text": "Update CONTEXT.md (§1/§3/§4/§6 21 skills + design-brief guidance), README.md (ui-ux-design workflow & updated skill count), and docs/agents/skill-directory.md (ui-ux-design routing row & diagram).",
-          "done": false
+          "done": true
         },
         {
           "text": "Run npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs and confirm exit 0.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -376,8 +379,8 @@
             "DEC-005",
             "DEC-007"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm test (task-618 exit 0, 23/23 pass, 0 fail, incl. P1-6 21-skill catalog, ui-and-dry brace-free glob assertions, P1-7 zero broken links, and new ui-ux-design-system contract test) & audit-diff.mjs PASS (21 files)",
           "locked": true
         },
         {
@@ -386,13 +389,16 @@
           "decRefs": [
             "DEC-001"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "Verified by ui-ux-design-system contract test (task-618 exit 0): CONTEXT.md, README.md, docs/agents/skill-directory.md report 20 workflow skills + 1 hidden legacy (21 total), ui-ux-design, and Design Brief §4; version lockstep kept at 6.7.4",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "tests/aac.test.mjs 23/23 pass incl. ui-and-dry brace-free glob checks and ui-ux-design-system contract test",
+        "CONTEXT.md, README.md, docs/agents/skill-directory.md synced to 21 skills (20 workflow + 1 hidden legacy) at version 6.7.4"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -400,7 +406,7 @@
       "wave": "Wave 4",
       "title": "Bump Version to 6.8.0 Lockstep, Tier 2 Audit & Sprint Handover",
       "file": "tickets/28-version-6-8-0-and-final-audit.md",
-      "status": "blocked",
+      "status": "done",
       "blockedBy": [
         "#27"
       ],
@@ -428,15 +434,15 @@
       "steps": [
         {
           "text": "Bump version 6.7.4 -> 6.8.0 in lockstep across package.json, bin/cli.mjs, install.sh, install.ps1, README.md, SECURITY.md, CONTEXT.md, and add concise 6.8.0 entry in CHANGELOG.md (documenting both antigravity-v2-alignment and ui-ux-design-system).",
-          "done": false
+          "done": true
         },
         {
           "text": "Run npm test && npm run pack:check && node .agents/skills/implement/scripts/audit-diff.mjs confirming exit 0, 86+ packed files including .agents/skills/ui-ux-design/**, and zero runtime deps.",
-          "done": false
+          "done": true
         },
         {
           "text": "Run Tier 2 cross-ticket /code-review of full diff; mark #28 done and boardStatus DONE via validate-board.mjs --sync --check-locks, update PROGRESS.md and HANDOFF.md, and report exact evidence + deferred OQ-001 (awaiting user auth for commit/tag/push).",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -446,8 +452,8 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "ZERO_STALE_6_7_4=OK & npm test (task-657 exit 0, 23/23 pass, 0 fail) across package.json, bin/cli.mjs, install.sh, install.ps1, README.md, CHANGELOG.md, SECURITY.md, and CONTEXT.md",
           "locked": true
         },
         {
@@ -456,13 +462,15 @@
           "decRefs": [
             "DEC-009"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "npm run pack:check (task-657 exit 0, 92 files, all 6 .agents/skills/ui-ux-design/** files packed, deps=0, devDeps=0), audit-diff.mjs PASS (28 files, 0 violations), NO_UNSAFE_HTML_EXAMPLES=OK, validate-board.mjs --sync --check-locks -> boardStatus DONE",
           "locked": true
         }
       ],
-      "downstreamContracts": [],
-      "reviewVerdict": null,
+      "downstreamContracts": [
+        "@rafaelghif/aac-core@6.8.0 release-ready in working tree (no commit/tag/push performed without user authorization)"
+      ],
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     }
   ]

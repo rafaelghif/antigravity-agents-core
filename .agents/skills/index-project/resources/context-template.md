@@ -43,6 +43,12 @@
 
 - **Design Tokens / Theme Entry**: _[To be indexed or `N/A`]_
 - **Icon Library**: _[To be indexed or `N/A`]_
+- **Design Brief** *(populated via `/ui-ux-design` for UI repos, or `N/A`)*:
+  - **Product Archetype & Audience**: _[e.g., compact B2B operational tool / consumer mobile / editorial marketing]_
+  - **Visual Direction & Density**: _[e.g., crisp neutral + 1 muted accent, compact / balanced / airy]_
+  - **Typography Pairing & Scale**: _[display + body + mono, `tabular-nums` usage]_
+  - **Palette / Token Strategy**: _[`oklch()` / CSS vars / Tailwind semantic tokens / Flutter `ColorScheme`, light/dark]_
+  - **Language & Copy Tone**: _[e.g., natural Bahasa Indonesia / English — zero stiff AI clichés]_
 
 | Component / Widget | File Path | Exported Symbols & Props/Variants | Reuse / Extend Guidance |
 | :--- | :--- | :--- | :--- |

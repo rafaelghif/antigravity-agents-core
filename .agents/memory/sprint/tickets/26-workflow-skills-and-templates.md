@@ -1,7 +1,7 @@
 # Ticket #26: Integrate UI/UX Flow, Templates & Visual Critique Across Workflow Skills
 
 - **Wave**: `Wave 2` | **Size**: `M` | **Risk Tier**: `Tier 1` | **Quality Tier**: `production`
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `#24, #25` | **Unblocks**: `#27`
 - **External blocker**: `None`
 - **Spec / DDR**: `.agents/memory/specs/ui-ux-design-system.md`, `.agents/memory/discovery/ui-ux-design-system.md`
@@ -17,9 +17,9 @@
 - **Out of Scope**: Do NOT mention `invoke_subagent` or `wave-execute` in `implement/SKILL.md` (`P1-8`). Keep all YAML descriptions `<= 180` chars with zero unquoted `: `.
 
 ## 2. User Flow & Ordered Execution Steps
-- [ ] Step 1: Update `discover/SKILL.md`, `to-spec/SKILL.md`, `to-tickets/SKILL.md`, `index-project/SKILL.md`, `index-project/resources/context-template.md` (§4 Design Brief fields), `to-spec/resources/spec-template.md` (UI/UX Flow + WCAG 2.2 AA + states), and `to-tickets/resources/ticket-template.md` (§3 bilingual copy + layout/archetype + WCAG 2.2 AA + visual critique check).
-- [ ] Step 2: Update `implement/SKILL.md` (invoke `/ui-ux-design` before UI edits; visual self-critique in Phase 3; NO `invoke_subagent`/`wave-execute`), `code-review/SKILL.md`, `code-review/references/review-rubric.md` (expand item #5 with UX heuristics, WCAG 2.2 AA, bilingual copy, visual critique evidence or honest blocker note), and `browsing/SKILL.md` (add visual self-critique mode referencing `ui-ux-design/references/visual-critique-checklist.md`, keeping domain allowlist intact `SEC-002`).
-- [ ] Step 3: Verify all `/slash` refs resolve, descriptions `<= 180` chars, zero unquoted `: `, and all `P1-8` phrases preserved.
+- [x] Step 1: Update `discover/SKILL.md`, `to-spec/SKILL.md`, `to-tickets/SKILL.md`, `index-project/SKILL.md`, `index-project/resources/context-template.md` (§4 Design Brief fields), `to-spec/resources/spec-template.md` (UI/UX Flow + WCAG 2.2 AA + states), and `to-tickets/resources/ticket-template.md` (§3 bilingual copy + layout/archetype + WCAG 2.2 AA + visual critique check).
+- [x] Step 2: Update `implement/SKILL.md` (invoke `/ui-ux-design` before UI edits; visual self-critique in Phase 3; NO `invoke_subagent`/`wave-execute`), `code-review/SKILL.md`, `code-review/references/review-rubric.md` (expand item #5 with UX heuristics, WCAG 2.2 AA, bilingual copy, visual critique evidence or honest blocker note), and `browsing/SKILL.md` (add visual self-critique mode referencing `ui-ux-design/references/visual-critique-checklist.md`, keeping domain allowlist intact `SEC-002`).
+- [x] Step 3: Verify all `/slash` refs resolve, descriptions `<= 180` chars, zero unquoted `: `, and all `P1-8` phrases preserved.
 
 ## 3. UI / UX & Anti-Slop Visual Spec
 `N/A — workflow markdown & templates.`
@@ -43,11 +43,11 @@
 
 ## 6. Do-Not-Invent Guards & Acceptance Criteria
 - **Verification Command**: `npm test && npm run pack:check`
-- [ ] `AC-01`: **WHEN** `discover`, `to-spec`, `to-tickets`, `index-project`, and their 3 templates are read, **EACH** **SHALL** integrate Design Brief / UX Flow / real copy / WCAG 2.2 AA while preserving all `P1-8` contract phrases.
-- [ ] `AC-02`: **WHEN** `implement`, `code-review`, `review-rubric.md`, and `browsing` are read, **EACH** **SHALL** enforce visual self-critique via `/browser` or Playwright desktop+mobile screenshots (or static audit + honest blocker note), with `implement/SKILL.md` free of `invoke_subagent`/`wave-execute`.
+- [x] `AC-01`: **WHEN** `discover`, `to-spec`, `to-tickets`, `index-project`, and their 3 templates are read, **EACH** **SHALL** integrate Design Brief / UX Flow / real copy / WCAG 2.2 AA while preserving all `P1-8` contract phrases.
+- [x] `AC-02`: **WHEN** `implement`, `code-review`, `review-rubric.md`, and `browsing` are read, **EACH** **SHALL** enforce visual self-critique via `/browser` or Playwright desktop+mobile screenshots (or static audit + honest blocker note), with `implement/SKILL.md` free of `invoke_subagent`/`wave-execute`.
 
 ## 7. Completion Proof & Downstream Contracts
-- **Post-Ticket Review**: `pending` | **Commit SHA**: `pending`
-- **Verification Output**: `pending`
-- **Downstream Contracts**: All workflow skills & templates updated for `#27`.
-- [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
+- **Post-Ticket Review**: `APPROVE` (Tier 1 in-session `/code-review`) | **Commit SHA**: `uncommitted (awaiting user auth)`
+- **Verification Output**: `npm test` (`task-567` `exit 0`, `22/22 pass`, `0 fail`, `18.5s`), `npm run pack:check` (`exit 0`, `92 files`, `172.4 kB`), `audit-diff.mjs` (`PASS: 14 files, 0 violations`), inline Node check (`badDesc=[]`, `badSlash=[]`, `implHasForbidden=false`, `implHasUiCritique=true`, `browseHasAllowlist=true`, `rubricHasLink=true`).
+- **Downstream Contracts**: All 11 workflow skills, rubric, and templates updated and ready for `#27`.
+- [x] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`

@@ -59,7 +59,11 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- |
 | `<state>` | `<next states>` | `<illegal states>` | `<guard>` (`Source: ST-###`) |
 
-- **UI States (if UI)**: loading, empty, validation error, server/offline error, disabled/in-flight, responsive, controller disposal (`N/A — no UI`).
+- **UI / UX Flow, Brief & States (if UI, via `/ui-ux-design`; else `N/A — no UI`)**:
+  - **Design Brief & Archetype**: <product archetype, visual direction, typography pairing, density, semantic palette/tokens> (`Source: DEC-###`)
+  - **Primary UX Task Flow**: <entry -> core action -> feedback/recovery path; layout pattern matching task>
+  - **WCAG 2.2 AA & Microcopy**: <`2.4.11` Focus Not Obscured, `2.5.7` Dragging alt, `2.5.8` Target Size, `3.3.7` Redundant Entry, persistent labels + `aria-describedby`, natural ID/EN copy, domain-authentic sample data>
+  - **6-State Matrix**: loading (layout skeleton), empty (+ 1 primary CTA), validation error (inline on blur), server/offline error (retry keeping input), disabled/in-flight lock, `320px`/`400%` responsive reflow + controller disposal.
 
 ## 4. Functional Requirements & Acceptance Criteria
 

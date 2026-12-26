@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.8.0] - 2026-12-26
+
+### Added
+
+- **Modular `ui-ux-design` Skill (`.agents/skills/ui-ux-design/`)**: Progressive-disclosure skill (21 total skills: 20 workflow + 1 hidden legacy) covering Web (React/Next/Vue/Svelte/Astro/HTML/CSS/Tailwind/shadcn) and Mobile (Flutter Material 3/Cupertino), Design Brief gate (`ask_question`), JTBD/IA/layout selection, Nielsen's 10 heuristics, WCAG 2.2 AA (`2.4.11`, `2.5.7`, `2.5.8`, `3.3.7`, persistent visible labels, `aria-describedby`), contextual typography, `oklch()` semantic tokens, Do vs Don't anti-slop rules, natural ID/EN microcopy & authentic sample data, and desktop (`1440×900`) + mobile (`390×844`) visual self-critique with honest static-audit fallback.
+- **UI/UX Lifecycle Integration & Rule Upgrade**: Added `/ui-ux-design` pointer to `AGENTS.md` (kept `< 3,500 B`), expanded brace-free `ui-and-dry.md` globs (`*.css`, `*.scss`, `app/**`, `tailwind.config.*`, `theme.*`), integrated Design Brief / UX Flow / WCAG 2.2 AA / visual critique across `discover`, `to-spec`, `to-tickets`, `index-project`, `implement`, `code-review`, `review-rubric.md`, `browsing`, and all 3 templates, and synced `CONTEXT.md`, `README.md`, `docs/agents/skill-directory.md`, and `tests/aac.test.mjs`.
+- **Antigravity v2 Alignment (`#15`–`#23`)**: Aligned lifecycle hooks with `force_ask`, lossless JSON `post-command.cjs` passthrough, append-mode `post-edit.cjs`, CLI-portable `release-audit.md` (`model_decision`), hidden legacy `/wave-execute` (`disable-slash-command: true`), lean `flash` subagents (`excludeDefaultComponents` + `send_message`), single-source `STATE.json` sprint sync, Orchestrator posture, skill negative triggers (`15` overlapping skills), and ADR-0006 plugin packaging evaluation.
+
+### Changed
+
+- Updated `INV-010` skill description budget documentation across `CONTEXT.md` and `docs/agents/skill-directory.md` for 21 total skills (`< 6,000` total chars, `<= 180` chars each).
+
 ## [6.7.4] - 2026-12-25
 
 ### Changed
