@@ -359,7 +359,7 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   const securityBody = fs.readFileSync(path.join(repoRoot, 'SECURITY.md'), 'utf8');
   const readmeBody = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
   const changelogBody = fs.readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
-  const workflowBody = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'publish-package.yml'), 'utf8');
+  const workflowBody = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'verify.yml'), 'utf8');
 
   const contributingBody = fs.readFileSync(path.join(repoRoot, 'CONTRIBUTING.md'), 'utf8');
   const bugTemplateBody = fs.readFileSync(path.join(repoRoot, '.github', 'ISSUE_TEMPLATE', 'bug_report.yml'), 'utf8');
@@ -376,7 +376,7 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   const readmeNpx = [...readmeBody.matchAll(/^npx .*?@rafaelghif\/aac-core(@[^ \n]+)? /gm)];
   assert.ok(readmeNpx.length > 1, 'README must document npm and GitHub Packages installation');
   assert.ok(readmeNpx.every(([, version]) => version === `@${pkg.version}`), 'Every README npx command must pin the current package version');
-  assert.match(changelogBody, new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\]`), `CHANGELOG.md must include [${pkg.version}]`);
+  assert.ok(changelogBody.includes(`## [${pkg.version}]`), `CHANGELOG.md must include [${pkg.version}]`);
   assert.ok(Array.isArray(pkg.files) && pkg.files.includes('!.agents/memory/**'), 'package.json files must exclude .agents/memory/** from published tarballs');
   assert.match(workflowBody, /npm test/, 'CI workflow must run npm test');
   assert.match(workflowBody, /npm run eval:smoke/, 'CI workflow must run npm run eval:smoke');
@@ -3802,5 +3802,5 @@ test('Open-source & SEO metadata consistency: package.json, LICENSE, CODE_OF_CON
   assert.match(readme, /img\.shields\.io\/npm\/v\/@rafaelghif\/aac-core/);
   assert.match(readme, /img\.shields\.io\/npm\/dm\/@rafaelghif\/aac-core/);
   assert.match(readme, /img\.shields\.io\/github\/stars\/rafaelghif\/antigravity-agents-core/);
-  assert.match(readme, /img\.shields\.io\/github\/actions\/workflow\/status\/rafaelghif\/antigravity-agents-core\/publish-package\.yml/);
+  assert.match(readme, /img\.shields\.io\/github\/actions\/workflow\/status\/rafaelghif\/antigravity-agents-core\/verify\.yml/);
 });

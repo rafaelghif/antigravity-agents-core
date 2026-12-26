@@ -11,7 +11,7 @@ Zero-dependency AI agent harness for Google Antigravity — rules, workflow skil
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/npm/v/@rafaelghif/aac-core?style=flat-square&amp;color=cb3837" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/npm/dm/@rafaelghif/aac-core?style=flat-square&amp;color=cb3837" alt="npm monthly downloads" /></a>
   <a href="https://github.com/rafaelghif/antigravity-agents-core/stargazers"><img src="https://img.shields.io/github/stars/rafaelghif/antigravity-agents-core?style=flat-square" alt="GitHub stars" /></a>
-  <a href="https://github.com/rafaelghif/antigravity-agents-core/actions/workflows/publish-package.yml"><img src="https://img.shields.io/github/actions/workflow/status/rafaelghif/antigravity-agents-core/publish-package.yml?branch=main&amp;style=flat-square" alt="CI status" /></a>
+  <a href="https://github.com/rafaelghif/antigravity-agents-core/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/rafaelghif/antigravity-agents-core/verify.yml?branch=main&amp;style=flat-square" alt="CI status" /></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/@rafaelghif/aac-core?style=flat-square&amp;color=339933" alt="Supported Node.js version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-30363d.svg?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -352,7 +352,7 @@ npm run eval:smoke  # 5 zero-network eval scenarios (< 20 s, excluded from npm t
 npm run pack:check  # Dry-run tarball check (excludes .agents/memory/, .agents/harness.json, tests/evals/)
 ```
 
-To publish a release, tag `v7.0.0` matching `package.json` `7.0.0`, create the GitHub Release, and publish the verified packed tarball (`npm pack`) to npm (`https://registry.npmjs.org`) and GitHub Packages (`https://npm.pkg.github.com`) with short-lived scoped tokens (revoked after publish). CI ([`publish-package.yml`](.github/workflows/publish-package.yml)) runs verification checks only and requires zero repository secrets.
+To publish a release, tag `v7.0.0` matching `package.json` `7.0.0`, create the GitHub Release, and publish the verified packed tarball (`npm pack`) to npm (`https://registry.npmjs.org`) and GitHub Packages (`https://npm.pkg.github.com`) with short-lived scoped tokens (revoked after publish). CI ([`verify.yml`](.github/workflows/verify.yml)) runs verification checks only and requires zero repository secrets.
 
 ---
 
