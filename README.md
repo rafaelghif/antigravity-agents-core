@@ -352,7 +352,7 @@ npm run eval:smoke  # 5 zero-network eval scenarios (< 20 s, excluded from npm t
 npm run pack:check  # Dry-run tarball check (excludes .agents/memory/, .agents/harness.json, tests/evals/)
 ```
 
-To publish a release, create a GitHub Release tagged `v7.0.0` matching `package.json` `7.0.0`. The [publish workflow](.github/workflows/publish-package.yml) publishes `@rafaelghif/aac-core@7.0.0` to npm (Trusted Publishing OIDC or `NPM_TOKEN`) and GitHub Packages (`github.token` with `packages: write`).
+To publish a release, tag `v7.0.0` matching `package.json` `7.0.0`, create the GitHub Release, and publish the verified packed tarball (`npm pack`) to npm (`https://registry.npmjs.org`) and GitHub Packages (`https://npm.pkg.github.com`) with short-lived scoped tokens (revoked after publish). CI ([`publish-package.yml`](.github/workflows/publish-package.yml)) runs verification checks only and requires zero repository secrets.
 
 ---
 

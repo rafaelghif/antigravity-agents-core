@@ -1,18 +1,16 @@
-name: Verify & Publish Packages
+name: Verify
 
 on:
   push:
     branches: [main]
   pull_request:
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -74,136 +72,3 @@ jobs:
           [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'install.ps1').Path, [ref]$null, [ref]$errs) | Out-Null
           if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_ }; exit 1 }
           Write-Host 'install.ps1 syntax OK'
-
-  pack-artifact:
-    name: Build Verified Release Tarball
-    needs: verify
-    if: startsWith(github.ref, 'refs/tags/') && ((github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout Source Code (Full History for Lineage Check)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup Node.js 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          check-latest: true
-          package-manager-cache: false
-
-      - name: Verify Tag Matches Version & Lineage on main, Then Pack Once
-        run: |
-          CURRENT_VER=$(node -p "require('./package.json').version")
-          if ! [[ "$CURRENT_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "${GITHUB_REF_NAME}" != "v${CURRENT_VER}" ]; then
-            echo "Release tag ${GITHUB_REF_NAME} does not match v${CURRENT_VER}" >&2
-            exit 1
-          fi
-          git fetch origin main --depth=200
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "Tagged commit $(git rev-parse HEAD) is not reachable from origin/main." >&2
-            exit 1
-          fi
-          mkdir -p dist-release
-          TGZ=$(npm pack --pack-destination dist-release | tail -n 1)
-          (cd dist-release && sha256sum "$TGZ" > SHA256SUMS)
-          echo "Packed verified release artifact: $TGZ"
-          cat dist-release/SHA256SUMS
-
-      - name: Upload Verified Release Tarball
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-tarball
-          path: dist-release/
-          if-no-files-found: error
-          retention-days: 7
-
-  publish-npm:
-    name: Publish to npm Registry
-    needs: pack-artifact
-    if: startsWith(github.ref, 'refs/tags/') && ((github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Configure a protected 'release-publish' Environment in GitHub Settings with required reviewers + v* tag policy.
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Download Verified Release Tarball
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-tarball
-          path: dist-release
-
-      - name: Setup Node.js 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          check-latest: true
-          package-manager-cache: false
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Verify Checksum & Publish Verified Tarball to npm
-        run: |
-          CURRENT_VER="${GITHUB_REF_NAME#v}"
-          (cd dist-release && sha256sum -c SHA256SUMS)
-          TGZ="./$(ls dist-release/rafaelghif-aac-core-"${CURRENT_VER}".tgz)"
-          if result=$(npm view "@rafaelghif/aac-core@$CURRENT_VER" version --registry=https://registry.npmjs.org --prefer-online --loglevel=error --no-update-notifier 2>&1); then
-            [ "$result" = "$CURRENT_VER" ] || { echo "Unexpected npm version response." >&2; exit 1; }
-            echo "Version $CURRENT_VER is already published to npm registry. Skipping."
-          elif grep -Eq '(^|[[:space:]])E404([[:space:]]|$)' <<< "$result"; then
-            # Supports npm Trusted Publishing (OIDC) when NPM_TOKEN is unset, or granular NPM_TOKEN fallback.
-            npm publish "$TGZ" --registry=https://registry.npmjs.org --provenance --access public --tag latest
-          else
-            echo "Unable to check npm for version $CURRENT_VER. Check registry access before retrying." >&2
-            exit 1
-          fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-  publish-gpr:
-    name: Publish to GitHub Packages Registry
-    needs: pack-artifact
-    if: startsWith(github.ref, 'refs/tags/') && ((github.event_name == 'release' && github.event.release.prerelease == false) || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Download Verified Release Tarball
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-tarball
-          path: dist-release
-
-      - name: Setup Node.js 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          check-latest: true
-          package-manager-cache: false
-          registry-url: 'https://npm.pkg.github.com'
-          scope: '@rafaelghif'
-
-      - name: Verify Checksum & Publish Verified Tarball to GitHub Packages
-        run: |
-          CURRENT_VER="${GITHUB_REF_NAME#v}"
-          (cd dist-release && sha256sum -c SHA256SUMS)
-          TGZ="./$(ls dist-release/rafaelghif-aac-core-"${CURRENT_VER}".tgz)"
-          if result=$(npm view "@rafaelghif/aac-core@$CURRENT_VER" version --registry=https://npm.pkg.github.com --prefer-online --loglevel=error --no-update-notifier 2>&1); then
-            [ "$result" = "$CURRENT_VER" ] || { echo "Unexpected GitHub Packages version response." >&2; exit 1; }
-            echo "Version $CURRENT_VER is already published to GitHub Packages. Skipping."
-          elif grep -Eq '(^|[[:space:]])E404([[:space:]]|$)' <<< "$result"; then
-            npm publish "$TGZ" --registry=https://npm.pkg.github.com --tag latest
-          else
-            echo "Unable to check GitHub Packages for version $CURRENT_VER. Check registry access before retrying." >&2
-            exit 1
-          fi
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}

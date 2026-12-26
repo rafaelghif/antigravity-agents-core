@@ -378,8 +378,9 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   assert.ok(readmeNpx.every(([, version]) => version === `@${pkg.version}`), 'Every README npx command must pin the current package version');
   assert.match(changelogBody, new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\]`), `CHANGELOG.md must include [${pkg.version}]`);
   assert.ok(Array.isArray(pkg.files) && pkg.files.includes('!.agents/memory/**'), 'package.json files must exclude .agents/memory/** from published tarballs');
-  assert.equal((workflowBody.match(/Release tag \$\{GITHUB_REF_NAME\} does not match v\$\{CURRENT_VER\}/g) || []).length, 1, 'pack-artifact CI job must enforce release tag version matching once before publishing');
-  assert.equal((workflowBody.match(/startsWith\(github\.ref, 'refs\/tags\/'\)/g) || []).length, 3, 'Pack and both publish CI jobs must be scoped to tags');
+  assert.match(workflowBody, /npm test/, 'CI workflow must run npm test');
+  assert.match(workflowBody, /npm run eval:smoke/, 'CI workflow must run npm run eval:smoke');
+  assert.match(workflowBody, /npm run pack:check/, 'CI workflow must run npm run pack:check');
 
   // `bash` on Windows is the WSL relay, which cannot run a Windows-path script; syntax-check on POSIX only.
   if (process.platform !== 'win32' && canRun('bash', ['-c', 'exit 0'])) {
