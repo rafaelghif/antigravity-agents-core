@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.png" alt="Antigravity Agent Core — Project-level rules, skills, lifecycle hooks, and sprint state for Google Antigravity" width="100%" />
+<img src="assets/banner.png" alt="Antigravity Agent Core — Rules, skills, AGENTS.md, and lifecycle guardrails for Google Antigravity" width="100%" />
 
 # Antigravity Agent Core (AAC)
 
-Zero-dependency AI agent harness for Google Antigravity — rules, workflow skills, lifecycle hooks, CODEMAP indexing, and quality gates.
+Rules, skills, AGENTS.md, and lifecycle guardrails for Google Antigravity — stop AI hallucinations, prevent destructive Git, and enforce tests.
 
 <p>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-7.0.0-blue.svg?style=flat-square" alt="Version 7.0.0" /></a>
@@ -18,12 +18,12 @@ Zero-dependency AI agent harness for Google Antigravity — rules, workflow skil
 
 <p>
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#why-use-aac">Why Use AAC</a> ·
+  <a href="#before-vs-after">Before vs After</a> ·
   <a href="#workflows">Workflows</a> ·
   <a href="#cli-reference">CLI</a> ·
   <a href="#lifecycle-hooks">Hooks</a> ·
   <a href="#configuration">Configuration</a> ·
-  <a href="#limitations--troubleshooting">Troubleshooting</a> ·
+  <a href="docs/agents/skill-directory.md">Skill Directory</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
 
@@ -31,40 +31,42 @@ Zero-dependency AI agent harness for Google Antigravity — rules, workflow skil
 
 ---
 
-AAC installs a structured `.agents/` directory and a slim `AGENTS.md` routing map into any repository so Google Antigravity works from verified project facts, explicit engineering rules, and local verification checks rather than ad-hoc prompts.
+**Google Antigravity agents lose context, guess APIs, and skip verification when a repo has no structure.** AAC installs a zero-dependency `.agents/` engineering harness and a `< 2.5 KB` `AGENTS.md` routing map into any project so the agent indexes real files before editing, follows spec-driven workflows, blocks dangerous Git or secret leaks in real time, and runs your test suite before stopping.
 
-## Why Use AAC?
-
-- **Grounded edits, fewer hallucinations:** `/index-project` records real versions, scripts, and shared modules in `CONTEXT.md`, while `scan-repo.mjs --write-codemap` maintains a bounded `.agents/memory/CODEMAP.md` with deterministic drift hashes.
-- **Zero runtime dependencies:** Built on Node.js built-ins only (`>= 22`). No daemon, database, or external service required.
-- **Polyglot engineering coverage:** Rules, syntax checks, and Stop verification gates support TypeScript/JS, Dart/Flutter, Python, Go, Rust, Java/Kotlin, Swift, PHP, Ruby, C#/.NET, C/C++, and Elixir.
-- **Non-destructive by default:** Upgrades back up conflicts to `.scratch/backups/` and stage incoming updates as `*.aac-new`. `CONTEXT.md`, `.agents/memory/`, `.agents/harness.json`, and `docs/` are preserved across upgrades and uninstalls.
-- **Clean docs separation:** Application living docs stay in `docs/` (`PRD.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `openapi.yaml`); agent workspace state stays in `.agents/memory/`.
-
-## Use Cases
-
-- **Greenfield apps:** Scaffold `docs/` starters with `/project-init`, settle requirements via `/discover`, lock specs via `/to-spec`, and deliver ticket by ticket via `/implement`.
-- **Brownfield codebases & monorepos:** Map workspaces and contracts with `/index-project`, detect stale indexes automatically, and check scope drift via `validate-board.mjs --check-scope`.
-- **Multi-session agent delivery:** Store locked decisions and EARS acceptance criteria in `.agents/memory/sprint/STATE.json` and resume cleanly with `--resume` / `--brief=#<ID>`.
-- **Local guardrails & CI readiness:** Block destructive Git commands, redact secrets in tool output, warn on destructive SQL or stray debug logs, and verify repo health with `aac doctor --strict`.
+- **One-command setup, zero runtime dependencies:** Node.js built-ins only (`>= 22`). No background daemon, database, or cloud account required.
+- **Polyglot support out of the box:** Rules, syntax checks, and `Stop` verification gates cover TypeScript/JS, Dart/Flutter, Python, Go, Rust, Java/Kotlin, Swift, PHP, Ruby, C#/.NET, C/C++, and Elixir.
+- **Non-destructive & upgrade-safe:** Keeps your `CONTEXT.md`, `.agents/memory/`, `.agents/harness.json`, and `docs/` intact across upgrades and uninstalls.
 
 ---
 
 ## Quick Start
 
-**Prerequisites:** Node.js `>= 22` and Git on `PATH`.
-
-Run from the root of the repository you open in Antigravity:
+**Prerequisites:** Node.js `>= 22` and Git on `PATH`. Run from the root of any repository you open in Antigravity:
 
 ```bash
 npx @rafaelghif/aac-core@7.0.0 init
 ```
 
-Then inside Antigravity:
+Then run one of these slash commands inside Antigravity:
 
-1. Run `/index-project` (or `scan-repo.mjs --write-codemap`) to populate `CONTEXT.md` and `.agents/memory/CODEMAP.md` from your manifests, scripts, and shared modules.
-2. For a new app, run `/project-init` to scaffold non-destructive `docs/` starters (`PRD.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `openapi.yaml`).
-3. Run `/implement` for a clear task or bugfix, or `/discover` (paired with built-in `/grill-me`) when requirements still need decisions.
+1. **`/index-project`** — Indexes real dependencies, scripts, and shared modules into `CONTEXT.md` and generates `.agents/memory/CODEMAP.md` with deterministic drift hashes.
+2. **`/project-init`** *(greenfield apps)* — Scaffolds non-destructive `docs/` starters (`PRD.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `openapi.yaml`).
+3. **`/implement`** *(focused task/bugfix)* or **`/discover`** *(new feature)* — Drives grounded implementation with `/tdd`, `/code-review`, and automatic local verification.
+
+### What Happens in Practice
+
+```text
+# 1. PreToolUse guard intercepts destructive Git commands before execution
+$ git push origin main --force
+→ { "decision": "force_ask", "reason": "Protected branch force-push blocked by git-destructive-guard." }
+
+# 2. Pre-flight repo & sprint health check in 1 command
+$ npx @rafaelghif/aac-core@7.0.0 doctor --target . --strict
+PASS [manifest-integrity] All managed files match .agents/.aac-manifest.json
+PASS [codemap-freshness]  FRESH: .agents/memory/CODEMAP.md
+PASS [harness-config]     .agents/harness.json v2 is valid.
+PASS [markdown-links]     Scanned 74 markdown file(s) with zero broken links.
+```
 
 ### Manage an Existing Installation
 
@@ -79,7 +81,7 @@ npx @rafaelghif/aac-core@7.0.0 uninstall
 `doctor` is read-only and checks manifest integrity, `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links under `docs/` and `.agents/memory/`, and `initCommand` readiness (never executed without explicit `--run-init`). Add `--json` for machine-readable output. Use `--force` on `upgrade` only after reviewing `--dry-run` output if you want to overwrite locally modified managed files.
 
 <details>
-<summary><strong>GitHub Packages, Shell Installers & Optional Sidecar</strong></summary>
+<summary><strong>Alternative Installs: GitHub Packages, Shell Scripts (Bash / PowerShell), &amp; Optional Sidecar</strong></summary>
 
 #### GitHub Packages
 
@@ -124,18 +126,31 @@ npx @rafaelghif/aac-core@7.0.0 init --with-sidecar --project-id "<your-antigravi
 
 ---
 
-## How It Works
+## Before vs After
 
-1. **Small always-on baseline:** `AGENTS.md` stays under `2.5 KB` as a concise routing map. Detailed guidance lives in 8 scoped rules (`glob` or `model_decision`) and 21 workflow skills (plus 1 hidden legacy skill) so unrelated instructions stay out of context.
-2. **Ground before editing:** `/index-project` records real dependency versions, scripts, config/logging seams, and shared modules in `CONTEXT.md`, while `scan-repo.mjs --write-codemap` builds a bounded `.agents/memory/CODEMAP.md` with deterministic drift hashes (`indexedAtCommit`, `manifestHash`, `schemaHash`).
-3. **Locked decisions & scope checks for multi-session work:** When work spans multiple tickets, settled decisions and EARS acceptance criteria are stored with `locked: true` in `.agents/memory/sprint/STATE.json`. `validate-board.mjs --sync --check-locks` checks for silent changes against Git `HEAD`, mirrors `SPRINT.md` and ticket headers, and unblocks dependents once blockers finish. `--check-scope` reports edits outside active ticket `touchpoints[]` (warn by default, exit `1` with `--strict`).
-4. **Local hooks enforce basic checks:** `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop` hooks run locally to guard destructive Git commands, redact secrets in tool output, check edited file syntax, surface stale `CODEMAP.md` drift, run warn-first/opt-in-strict sensors (`sqlGuard`, `prodConsole`, `localhostUrl`, `staleIndex`, `scopeDrift`), and run changed-workspace verification gates before stopping.
+| Problem in Raw AI Coding | With AAC Installed |
+| :--- | :--- |
+| Agent invents dependencies, routes, or test commands | **`/index-project` + `CODEMAP.md`** grounds edits in verified manifests and flags stale indexes automatically |
+| Giant system prompts waste context every turn | **Slim `< 2.5 KB` `AGENTS.md`** + 8 progressive `glob`/`model_decision` rules + 21 workflow skills load only when needed |
+| Agent runs `git reset --hard` or leaks secrets to logs | **`PreToolUse` & `PostToolUse` hooks** block destructive Git (`force_ask`), detect mock/secret stubs, and redact command output |
+| Decisions drift across long multi-session sprints | **Locked `STATE.json` + `--check-scope`** tracks EARS criteria, dependencies, and ticket touchpoints across sessions |
+| Agent stops while tests, lint, or typecheck are broken | **`Stop` quality gate** runs changed-workspace checks under a shared deadline and caps doom-loop retries (`maxRetries: 3`) |
 
 ---
 
 ## Workflows
 
 Full skill catalog and routing guide: [docs/agents/skill-directory.md](docs/agents/skill-directory.md).
+
+```mermaid
+flowchart LR
+    Idx["/index-project"] --> Disc["/grill-me + /discover"]
+    Disc --> Spec["/to-spec"]
+    Spec --> Tickets["/to-tickets"]
+    Tickets --> Impl["/implement + /tdd"]
+    Impl --> Review["/code-review"]
+    Review --> Handoff["/handoff + /pr"]
+```
 
 | Task | Command / Sequence |
 | :--- | :--- |
@@ -151,17 +166,8 @@ Full skill catalog and routing guide: [docs/agents/skill-directory.md](docs/agen
 | Resume multi-session sprint work | `validate-board.mjs --brief=#<ID>` → `/implement` → `/handoff` |
 | Process `.docx`, `.xlsx`, `.pptx`, `.pdf` | `/office` |
 
-```mermaid
-flowchart LR
-    Idx["/index-project"] --> Disc["/grill-me + /discover"]
-    Disc --> Spec["/to-spec"]
-    Spec --> Tickets["/to-tickets"]
-    Tickets --> Impl["/implement + /tdd"]
-    Impl --> Review["/code-review"]
-    Review --> Handoff["/handoff + /pr"]
-```
-
-### Alignment With Built-in Antigravity Commands
+<details>
+<summary><strong>How AAC Extends Built-in Antigravity Commands</strong></summary>
 
 | Built-in Command | AAC Counterpart | Difference |
 | :--- | :--- | :--- |
@@ -171,6 +177,8 @@ flowchart LR
 | `/compact` | `/handoff` | `/compact` summarizes active chat history; `/handoff` writes disk state and a Git snapshot hash. |
 | `/learn` | `/self-learn` | `/learn` stores durable rules/skills; `/self-learn` maintains a bounded `<= 50`-entry tactical log in `.agents/memory/LESSONS.md`. |
 | `/goal` | `/implement` + `Stop` | `/goal` keeps iterating toward completion; the `Stop` hook runs workspace verification checks and caps repeated failures. |
+
+</details>
 
 ---
 
@@ -211,58 +219,9 @@ your-project/
 
 ---
 
-## Reference
+## Reference & Configuration
 
-### Rules (`.agents/rules/`)
-
-| Rule | Trigger | Scope |
-| :--- | :--- | :--- |
-| [`ui-and-dry.md`](.agents/rules/ui-and-dry.md) | `glob` | `*.tsx`, `*.jsx`, `*.vue`, `*.svelte`, `*.astro`, `*.html`, `*.css`, `*.scss`, `*.dart`, `**/components/**`, `**/widgets/**`, `**/screens/**`, `**/pages/**`, `**/ui/**`, `app/**`, `**/app/**`, `tailwind.config.*`, `**/tailwind.config.*`, `theme.*`, `**/theme.*` |
-| [`coding-standards.md`](.agents/rules/coding-standards.md) | `glob` | `*.ts`, `*.tsx`, `*.js`, `*.jsx`, `*.mjs`, `*.cjs`, `*.dart`, `*.py`, `*.go`, `*.rs`, `*.java`, `*.kt`, `*.kts`, `*.swift`, `*.rb`, `*.php`, `*.cs`, `*.c`, `*.cpp`, `*.ex`, `*.exs` |
-| [`database-migrations.md`](.agents/rules/database-migrations.md) | `glob` | `*.sql`, `**/migrations/**`, `**/migrate/**`, `**/prisma/**`, `**/drizzle/**`, `**/alembic/**`, `**/db/migrations/**` |
-| [`testing.md`](.agents/rules/testing.md) | `glob` | `*.test.*`, `*.spec.*`, `*_test.{dart,go,py}`, `test_*.py`, `*Test.{kt,java}`, `*Tests.swift`, `**/test(s)/**`, `**/__tests__/**`, `**/integration_test/**`, `**/fixtures/**`, `**/mocks/**` |
-| [`security-and-auth.md`](.agents/rules/security-and-auth.md) | `model_decision` | Auth/RBAC, tenancy, secrets, boundary parsing, concurrency, SSRF, path traversal |
-| [`architecture-and-flow.md`](.agents/rules/architecture-and-flow.md) | `model_decision` | Module boundaries, external I/O seams, timeouts/retries, caller blast radius |
-| [`git-and-context.md`](.agents/rules/git-and-context.md) | `model_decision` | Commits, branches, `CONTEXT.md`, `docs/` vs `.agents/memory/`, specs, handoffs |
-| [`release-audit.md`](.agents/rules/release-audit.md) | `model_decision` | Pre-release, supply-chain, and CVE/SBOM checks (works in CLI, IDE, and App) |
-
-## CLI Reference
-
-Both `aac` and `aac-core` binaries point to `bin/cli.mjs` (Node.js `>= 22`):
-
-| Command | Flags | Behavior |
-| :--- | :--- | :--- |
-| `init` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Installs managed `.agents/` files, `AGENTS.md`, `.scratch/.gitkeep`, `.gitignore` block, and clean `CONTEXT.md` template. |
-| `upgrade` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Updates unmodified managed files, prunes removed upstream files, and stages local conflicts as `*.aac-new` with `.scratch/backups/`. |
-| `doctor` | `[--target <dir>] [--strict] [--json] [--run-init]` | Read-only check for manifest integrity (`warn` on local edits, `fail` on missing/corrupt/escapes), `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links, and `initCommand` (skipped unless `--run-init`). |
-| `uninstall` | `[--target <dir>] [--force] [--dry-run]` | Removes verified AAC-managed files and AAC hook entries while preserving `CONTEXT.md`, `.agents/memory/`, and user edits. |
-| `--version` | `-v` | Prints the installed AAC version (`7.0.0`). |
-
-### Bundled Skill Scripts (4 Total)
-
-| Script | Purpose |
-| :--- | :--- |
-| [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) | Detects root/sub-workspace manifests, layout mode, and commands; generates bounded `.agents/memory/CODEMAP.md` (`--codemap`, `--write-codemap`, `--check-stale`) |
-| [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) | Validates `STATE.json` (v1 or v2) and `SPRINT.md`, checks locked decisions against `HEAD`, syncs status headers, checks scope drift (`--check-scope`), and emits `--resume` / `--next` / `--brief=#<ID>` |
-| [`checkpoint.mjs`](.agents/skills/handoff/scripts/checkpoint.mjs) | Computes a SHA-256 snapshot of the Git worktree (excluding ephemeral hook logs and handoff files) |
-| [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) | Scans scoped Git-visible diffs for secrets, mocks/stubs, hardcoded localhost URLs, and test tampering |
-
-### Optional Sandboxed Subagents (`.agents/agents/`)
-
-All 6 subagents set `commandExecutionPolicy: sandbox` and `mainAgent: false`. Reviewer subagents exclude `write_file` and `edit_file`.
-
-| Subagent | Tier | Role |
-| :--- | :---: | :--- |
-| `codebase-investigator` | `flash` | Broad stack, token, and caller mapping on large repos |
-| `verification-runner` | `flash` | Condensing multi-package build/lint/test logs |
-| `implementation-reviewer` | `inherit` | Tier 1 review when explicitly requested |
-| `adversarial-reviewer` | `pro` | Tier 2 review (core + security/concurrency/architecture) when explicitly requested |
-| `security-auditor` | `pro` | Focused AppSec audit when explicitly requested |
-| `architecture-planner` | `pro` | RFC, ADR, and structural design review when explicitly requested |
-
----
-
-## Lifecycle Hooks
+### Lifecycle Hooks
 
 Full threat model and trust boundaries are documented in [SECURITY.md](SECURITY.md). Hooks resolve `.agents/*.cjs` from `workspacePaths` first and run on Linux, macOS, and Windows.
 
@@ -275,9 +234,57 @@ Full threat model and trust boundaries are documented in [SECURITY.md](SECURITY.
 | `post-edit-backpressure` | `PostToolUse` (`write_file\|edit_file`) | Keeps the edit confirmation and appends fast syntax checks (`<= 3s`) for `.json`, `.js/.mjs/.cjs`, `.py`, `.go`, `.sh` (plus custom `.agents/harness.json` rules) as well as sprint-status reminders when code changes without an active ticket. |
 | `quality-gate-stop-sensor` | `Stop` | Runs changed-workspace verification gates under one shared deadline (concurrency 2) plus optional `arch` gates. Limits repeated identical failures via `AAC_STOP_MAX_RETRIES` (default `3`). |
 
----
+### CLI Reference
 
-## Configuration
+Both `aac` and `aac-core` binaries point to `bin/cli.mjs` (Node.js `>= 22`):
+
+| Command | Flags | Behavior |
+| :--- | :--- | :--- |
+| `init` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Installs managed `.agents/` files, `AGENTS.md`, `.scratch/.gitkeep`, `.gitignore` block, and clean `CONTEXT.md` template. |
+| `upgrade` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Updates unmodified managed files, prunes removed upstream files, and stages local conflicts as `*.aac-new` with `.scratch/backups/`. |
+| `doctor` | `[--target <dir>] [--strict] [--json] [--run-init]` | Read-only check for manifest integrity (`warn` on local edits, `fail` on missing/corrupt/escapes), `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links, and `initCommand` (skipped unless `--run-init`). |
+| `uninstall` | `[--target <dir>] [--force] [--dry-run]` | Removes verified AAC-managed files and AAC hook entries while preserving `CONTEXT.md`, `.agents/memory/`, and user edits. |
+| `--version` | `-v` | Prints the installed AAC version (`7.0.0`). |
+
+| Script | Purpose |
+| :--- | :--- |
+| [`scan-repo.mjs`](.agents/skills/index-project/scripts/scan-repo.mjs) | Detects root/sub-workspace manifests, layout mode, and commands; generates bounded `.agents/memory/CODEMAP.md` (`--codemap`, `--write-codemap`, `--check-stale`) |
+| [`validate-board.mjs`](.agents/skills/to-tickets/scripts/validate-board.mjs) | Validates `STATE.json` (v1 or v2) and `SPRINT.md`, checks locked decisions against `HEAD`, syncs status headers, checks scope drift (`--check-scope`), and emits `--resume` / `--next` / `--brief=#<ID>` |
+| [`checkpoint.mjs`](.agents/skills/handoff/scripts/checkpoint.mjs) | Computes a SHA-256 snapshot of the Git worktree (excluding ephemeral hook logs and handoff files) |
+| [`audit-diff.mjs`](.agents/skills/implement/scripts/audit-diff.mjs) | Scans scoped Git-visible diffs for secrets, mocks/stubs, hardcoded localhost URLs, and test tampering |
+
+<details>
+<summary><strong>Scoped Rules (8) &amp; Optional Sandboxed Subagents (6)</strong></summary>
+
+#### Rules (`.agents/rules/`)
+
+| Rule | Trigger | Scope |
+| :--- | :--- | :--- |
+| [`ui-and-dry.md`](.agents/rules/ui-and-dry.md) | `glob` | `*.tsx`, `*.jsx`, `*.vue`, `*.svelte`, `*.astro`, `*.html`, `*.css`, `*.scss`, `*.dart`, `**/components/**`, `**/widgets/**`, `**/screens/**`, `**/pages/**`, `**/ui/**`, `app/**`, `**/app/**`, `tailwind.config.*`, `**/tailwind.config.*`, `theme.*`, `**/theme.*` |
+| [`coding-standards.md`](.agents/rules/coding-standards.md) | `glob` | `*.ts`, `*.tsx`, `*.js`, `*.jsx`, `*.mjs`, `*.cjs`, `*.dart`, `*.py`, `*.go`, `*.rs`, `*.java`, `*.kt`, `*.kts`, `*.swift`, `*.rb`, `*.php`, `*.cs`, `*.c`, `*.cpp`, `*.ex`, `*.exs` |
+| [`database-migrations.md`](.agents/rules/database-migrations.md) | `glob` | `*.sql`, `**/migrations/**`, `**/migrate/**`, `**/prisma/**`, `**/drizzle/**`, `**/alembic/**`, `**/db/migrations/**` |
+| [`testing.md`](.agents/rules/testing.md) | `glob` | `*.test.*`, `*.spec.*`, `*_test.{dart,go,py}`, `test_*.py`, `*Test.{kt,java}`, `*Tests.swift`, `**/test(s)/**`, `**/__tests__/**`, `**/integration_test/**`, `**/fixtures/**`, `**/mocks/**` |
+| [`security-and-auth.md`](.agents/rules/security-and-auth.md) | `model_decision` | Auth/RBAC, tenancy, secrets, boundary parsing, concurrency, SSRF, path traversal |
+| [`architecture-and-flow.md`](.agents/rules/architecture-and-flow.md) | `model_decision` | Module boundaries, external I/O seams, timeouts/retries, caller blast radius |
+| [`git-and-context.md`](.agents/rules/git-and-context.md) | `model_decision` | Commits, branches, `CONTEXT.md`, `docs/` vs `.agents/memory/`, specs, handoffs |
+| [`release-audit.md`](.agents/rules/release-audit.md) | `model_decision` | Pre-release, supply-chain, and CVE/SBOM checks (works in CLI, IDE, and App) |
+
+#### Optional Sandboxed Subagents (`.agents/agents/`)
+
+All 6 subagents set `commandExecutionPolicy: sandbox` and `mainAgent: false`. Reviewer subagents exclude `write_file` and `edit_file`.
+
+| Subagent | Tier | Role |
+| :--- | :---: | :--- |
+| `codebase-investigator` | `flash` | Broad stack, token, and caller mapping on large repos |
+| `verification-runner` | `flash` | Condensing multi-package build/lint/test logs |
+| `implementation-reviewer` | `inherit` | Tier 1 review when explicitly requested |
+| `adversarial-reviewer` | `pro` | Tier 2 review (core + security/concurrency/architecture) when explicitly requested |
+| `security-auditor` | `pro` | Focused AppSec audit when explicitly requested |
+| `architecture-planner` | `pro` | RFC, ADR, and structural design review when explicitly requested |
+
+</details>
+
+### Configuration
 
 AAC works without a config file and accepts both `version: 1` (backward-compatible) and `version: 2`. Copy [`.agents/harness.example.json`](.agents/harness.example.json) or one of the 6 stack presets under `.agents/harness-presets/` (`node-ts`, `flutter`, `go`, `python-fastapi`, `rust`, `jvm`) to `.agents/harness.json` (project-owned, excluded from npm tarballs and upgrades):
 
@@ -310,7 +317,10 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 }
 ```
 
-### Environment Variables
+<details>
+<summary><strong>Environment Variables &amp; Troubleshooting</strong></summary>
+
+#### Environment Variables
 
 | Variable | Default | Purpose |
 | :--- | :---: | :--- |
@@ -327,9 +337,7 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 | `AAC_HOOK_AUDIT_LOG` | `0` | Set `1` to append sanitized hook metadata to `.scratch/hook-audit.jsonl` |
 | `AAC_PERSONA` | default | Set `neutral` for concise, clinical prose guidance |
 
----
-
-## Limitations & Troubleshooting
+#### Limitations & Troubleshooting
 
 - **Node.js `>= 22` required:** All CLI operations and lifecycle hooks execute via Node.js.
 - **Guardrails, not a security boundary:** Hooks complement Antigravity's native Terminal Sandbox (`Deny > Ask > Allow`) and CI; they do not replace OS isolation, branch protection, or code review.
@@ -339,6 +347,8 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 - **Workspace hooks, MCP servers, or agents are skipped:** Check **Workspace Trust** in Antigravity (`v2.43.0+`). Untrusted repositories open in Restricted Mode and skip workspace customizations until trusted.
 - **`doctor` reports `warn` on a customized managed file:** Expected behavior — `upgrade` preserves your edits and stages upstream updates as `*.aac-new`. Review and merge the `.aac-new` file, or run `upgrade --force` to reset it.
 - **`initCommand` fails or prints credentials:** `doctor` never runs `initCommand` without `--run-init`, scrubs sensitive credential env vars before execution, and redacts known token/URI patterns in diagnostics.
+
+</details>
 
 ---
 

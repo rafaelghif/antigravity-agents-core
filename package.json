@@ -1,31 +1,31 @@
 {
   "name": "@rafaelghif/aac-core",
   "version": "7.0.0",
-  "description": "Zero-dependency AI agent harness for Google Antigravity — rules, workflow skills, lifecycle hooks, CODEMAP indexing, and quality gates.",
+  "description": "Rules, skills, AGENTS.md, and lifecycle guardrails for Google Antigravity — stop AI hallucinations, prevent destructive Git, and enforce tests.",
   "publishConfig": {
     "access": "public"
   },
   "keywords": [
-    "aac-core",
     "agent-harness",
     "agentic-workflows",
     "agents-md",
     "ai-coding-agent",
+    "ai-guardrails",
     "antigravity",
+    "antigravity-hooks",
     "antigravity-rules",
     "antigravity-skills",
-    "cli",
-    "code-review",
+    "coding-agent",
     "context-engineering",
-    "developer-tools",
     "gemini",
     "google-antigravity",
     "lifecycle-hooks",
     "multi-language",
+    "nodejs-cli",
     "quality-gates",
-    "software-engineering",
+    "spec-driven-development",
     "subagents",
-    "tdd"
+    "vibe-coding"
   ],
   "author": "Muhammad Rafael Ghifari <business.rafaelghifari@gmail.com>",
   "license": "MIT",
