@@ -1253,7 +1253,7 @@
       "sliceType": "vertical",
       "title": "Discover tests and enforce zero unexpected skips",
       "file": "tickets/55-test-discovery.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [
         "#49"
       ],
@@ -1268,23 +1268,24 @@
         "Relying on one explicit test path."
       ],
       "touchpoints": [
-        "EDIT package.json",
-        "EDIT .github/workflows/verify.yml",
-        "CREATE tests/run-suite.mjs",
-        "EDIT tests/aac.test.mjs"
+        "package.json",
+        ".github/workflows/verify.yml",
+        "tests/run-suite.mjs",
+        "tests/aac.test.mjs",
+        "CONTEXT.md"
       ],
       "steps": [
         {
           "text": "Red — Run npm test in an isolated fixture containing two nested modules. Count each once. Repeat with a failure, skip and empty discovery and inspect the CI exits.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — execute it once and propagate a failing assertion. Also fail CI with a count and preserve genuine runner failures.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse package.json:51 and .github/workflows/verify.yml:46. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -1294,8 +1295,8 @@
           "decRefs": [
             "DEC-015"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=\"suite discovery\" tests/aac.test.mjs (exit 0). npm test (40/40, zero skipped), npm run eval:smoke (5/5), npm run check:syntax, npm run pack:check, node bin/cli.mjs doctor --target . --strict --json and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -1304,15 +1305,15 @@
           "decRefs": [
             "DEC-015"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=\"suite discovery\" tests/aac.test.mjs (exit 0). npm test (40/40, zero skipped), npm run eval:smoke (5/5), npm run check:syntax, npm run pack:check, node bin/cli.mjs doctor --target . --strict --json and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "npm test and CI"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -1322,7 +1323,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/56-output-evaluation.md",
-      "status": "ready",
+      "status": "in-review",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -1335,10 +1336,10 @@
         "Awarding a pass for checklist language or averaging away a critical failure."
       ],
       "touchpoints": [
-        "CREATE docs/agents/output-evaluation.md",
-        "CREATE tests/evals/agent-cases.md",
-        "EDIT .agents/skills/code-review/SKILL.md",
-        "EDIT .agents/rules/release-audit.md"
+        "docs/agents/output-evaluation.md",
+        "tests/evals/agent-cases.md",
+        ".agents/skills/code-review/SKILL.md",
+        ".agents/rules/release-audit.md"
       ],
       "steps": [
         {
@@ -1347,11 +1348,11 @@
         },
         {
           "text": "Green — Keep deterministic smoke checks separate from observed agent performance. Apply the change at tests/evals/run-evals.mjs:202–206.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — report missing evidence or a failed case separately and never infer agent quality from smoke results. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -1371,8 +1372,8 @@
           "decRefs": [
             "DEC-028"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w4-blind.cjs (exit 0), manual packet review in section 7.",
           "locked": true
         }
       ],

@@ -47,7 +47,7 @@ jobs:
       - name: Check tracked JavaScript syntax
         run: npm run check:syntax
 
-      - name: Run Automated Test Suite
+      - name: Run all test modules and reject skips
         run: npm test
 
       - name: Run Smoke Eval Suite

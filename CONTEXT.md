@@ -13,7 +13,7 @@
 - **State, Validation & Data Layer**: File-based SHA-256 manifest (`.agents/.aac-manifest.json`), Markdown-based Sprint DAG (`.agents/memory/sprint/SPRINT.md`, `.agents/memory/sprint/HANDOFF.md`), and stdin/stdout JSON hook protocol (`.agents/hooks.json`).
 - **Path Aliases & Import Style**: Native ESM relative imports (`node:*`, `./`, `../`) with zero bundlers or path aliases.
 - **Verification Commands** (from `package.json` & `.github/workflows/verify.yml`):
-  - Test: `npm test` (`node --test tests/aac.test.mjs`)
+  - Test: `npm test` (`node tests/run-suite.mjs, recursive *.test.mjs discovery under tests/`)
   - Eval Smoke: `npm run eval:smoke` (`node tests/evals/run-evals.mjs`, 5 zero-network scenarios, `< 20 s`)
   - Health Check: `node bin/cli.mjs doctor --target . --strict`
   - Static Analysis / Typecheck: `N/A — plain JavaScript ESM/CJS with no TypeScript compiler configured`

@@ -48,7 +48,7 @@
     "aac": "bin/cli.mjs"
   },
   "scripts": {
-    "test": "node --test tests/aac.test.mjs",
+    "test": "node tests/run-suite.mjs",
     "eval:smoke": "node tests/evals/run-evals.mjs",
     "check:syntax": "node tests/check-syntax.mjs",
     "pack:check": "node tests/check-package.mjs"

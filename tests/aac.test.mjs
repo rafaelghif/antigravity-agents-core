@@ -3926,3 +3926,47 @@ test('Wave 3 packed inventory rejects missing CLI and local state before launch'
     assert.throws(() => checkInventory([...files, item]), { message: 'Forbidden path: ' + item });
   }
 });
+
+test('suite discovery executes nested modules once and rejects incomplete runs', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-discovery-'));
+  try {
+    const dir = path.join(cwd, 'tests');
+    const nested = path.join(dir, 'nested cases');
+    fs.mkdirSync(nested, { recursive: true });
+    const runner = path.join(repoRoot, 'tests/run-suite.mjs');
+    fs.copyFileSync(runner, path.join(dir, 'run-suite.mjs'));
+    assert.equal(require('../package.json').scripts.test, 'node tests/run-suite.mjs');
+    const invoke = (status, evidence) => {
+      const env = cleanHookEnv();
+      delete env.NODE_TEST_CONTEXT;
+      delete env.NODE_TEST_WORKER_ID;
+      const result = spawnSync(process.execPath, ['tests/run-suite.mjs'], { cwd, env, encoding: 'utf8', timeout: 20000 });
+      const output = result.stdout + result.stderr;
+      assert.equal(result.status, status, output);
+      assert.match(output, evidence);
+    };
+    const first = path.join(dir, 'aac.test.mjs');
+    const second = path.join(nested, 'second.test.mjs');
+    const body = name => `import test from 'node:test';
+      import fs from 'node:fs';
+      test('${name}', () => fs.appendFileSync('visits', '${name}'));`;
+    fs.writeFileSync(first, body('a'));
+    fs.writeFileSync(second, body('b'));
+    fs.writeFileSync(path.join(nested, 'helper.mjs'), "throw Error('helper must not run')");
+    invoke(0, /tests 2/);
+    assert.equal([...fs.readFileSync(path.join(cwd, 'visits'), 'utf8')].sort().join(''), 'ab');
+    fs.writeFileSync(second, "import test from 'node:test'; import assert from 'node:assert/strict'; test('nested', () => assert.fail('nested mismatch'));");
+    invoke(1, /nested mismatch/);
+    fs.writeFileSync(second, "import test from 'node:test'; " + samples.skip[1]);
+    invoke(1, /skipped 1/);
+    fs.writeFileSync(second, "throw Error('module failed to load')");
+    invoke(1, /module failed to load/);
+    fs.unlinkSync(first);
+    fs.writeFileSync(second, 'export const value = 1;');
+    invoke(1, /tests 0/);
+    fs.unlinkSync(second);
+    invoke(1, /tests 0/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});

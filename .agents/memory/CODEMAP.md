@@ -1,11 +1,11 @@
-<!-- aac-codemap: indexedAtCommit=409269ee063b manifestHash=3147e74c679e18fa schemaHash=e3b0c44298fc1c14 fileCount=37 -->
+<!-- aac-codemap: indexedAtCommit=099a553bb345 manifestHash=14b37bcf8a0e8145 schemaHash=e3b0c44298fc1c14 fileCount=38 -->
 <!-- aac-manifests: ["package.json"] -->
 
 # Codebase Map (antigravity-agents-core)
 
 > Zero-LLM deterministic index (bounded summary). Verify dynamic re-exports or macro routes with `rg -n` / `read_file`.
 
-- **Indexed Commit**: `409269ee063b` | **Manifest Hash**: `3147e74c679e18fa` | **Schema Hash**: `e3b0c44298fc1c14` | **Files**: `37`
+- **Indexed Commit**: `099a553bb345` | **Manifest Hash**: `14b37bcf8a0e8145` | **Schema Hash**: `e3b0c44298fc1c14` | **Files**: `38`
 - **Workspaces (1)**: `.`
 
 ## Legacy / Deprecated Paths (Do Not Copy)

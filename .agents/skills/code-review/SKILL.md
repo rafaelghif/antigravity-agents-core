@@ -29,3 +29,7 @@ For recurring issues apply /self-learn scope retrieval. Reject evidence carried 
 ## Stop & loop control
 - Never re-run passing `audit-diff.mjs` or tests on an unchanged diff.
 - Cap fix-and-recheck loops at `2` rounds. Recheck only remediated items and affected callers. Stop on `APPROVE` or `APPROVE WITH NITS`.
+
+## Comparing agent workflows
+
+Use the project's paired evaluation protocol when available (AAC repository: docs/agents/output-evaluation.md). Freeze expectations, hide revision labels and inspect actual diffs, renders and handoffs before unblinding. Separate missing evidence from false success. Smoke checks establish harness behavior only.

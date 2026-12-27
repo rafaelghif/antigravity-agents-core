@@ -38,8 +38,8 @@ Use the canonical STATE.json queue one ticket at a time. Wave order is priority.
 | `Wave 3` | [`#52`](tickets/52-idle-state.md) | Prevent premature Stop evidence | `done` | `None` | Tier 2 |
 | `Wave 3` | [`#53`](tickets/53-node-matrix.md) | Align runtime coverage and static checks | `done` | `None` | Tier 2 |
 | `Wave 3` | [`#54`](tickets/54-package-contract.md) | Verify the distributable CLI offline | `done` | `None` | Tier 2 |
-| `Wave 4` | [`#55`](tickets/55-test-discovery.md) | Discover tests and enforce zero unexpected skips | `ready` | `#49` | Tier 2 |
-| `Wave 4` | [`#56`](tickets/56-output-evaluation.md) | Evaluate actual agent work with paired cases | `ready` | `None` | P1 · Tier 1 |
+| `Wave 4` | [`#55`](tickets/55-test-discovery.md) | Discover tests and enforce zero unexpected skips | `done` | `#49` | Tier 2 |
+| `Wave 4` | [`#56`](tickets/56-output-evaluation.md) | Evaluate actual agent work with paired cases | `in-review` | `None` | P1 · Tier 1 |
 
 ## 3. Traceability Matrix
 
@@ -68,9 +68,9 @@ Use the canonical STATE.json queue one ticket at a time. Wave order is priority.
 | INV-102 | Align runtime coverage and static checks | #53 | Verify workflow | the compatibility matrix runs → include Windows Node 22, retain existing jobs and document actual versions | ready |
 | REQ-017 | Verify the distributable CLI offline | #54 | npm run pack:check | required CLI files exist and local configuration is absent → run the packed CLI help in an empty temporary directory and clean up | done |
 | SEC-103 | Verify the distributable CLI offline | #54 | npm run pack:check | a required file is absent or memory, credentials or workspace configuration are included → fail before execution and identify only the offending path | ready |
-| REQ-015 | Discover tests and enforce zero unexpected skips | #55 | npm test and CI | a second nested *.test.mjs module is introduced → execute it once and propagate a failing assertion | ready |
+| REQ-015 | Discover tests and enforce zero unexpected skips | #55 | npm test and CI | a second nested *.test.mjs module is introduced → execute it once and propagate a failing assertion | done |
 | ERR-101 | Discover tests and enforce zero unexpected skips | #55 | npm test and CI | a test is skipped or no tests are discovered → fail CI with a count and preserve genuine runner failures | blocked |
-| REQ-028 | Evaluate actual agent work with paired cases | #56 | agent output evaluation report | Run matched tasks for a shared limit, failed form and stale handoff. Blind the reviewer to labels. Include a missing render and a false PASS as controls. | ready |
+| REQ-028 | Evaluate actual agent work with paired cases | #56 | agent output evaluation report | Run matched tasks for a shared limit, failed form and stale handoff. Blind the reviewer to labels. Include a missing render and a false PASS as controls. | in-review |
 
 ## 4. Lifecycle
 
