@@ -7,7 +7,7 @@
 Rules, skills, AGENTS.md, and lifecycle guardrails for Google Antigravity — stop AI hallucinations, prevent destructive Git, and enforce tests.
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-7.0.0-blue.svg?style=flat-square" alt="Version 7.0.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-7.1.0-blue.svg?style=flat-square" alt="Version 7.1.0" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/npm/v/@rafaelghif/aac-core?style=flat-square&amp;color=cb3837" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@rafaelghif/aac-core"><img src="https://img.shields.io/npm/dm/@rafaelghif/aac-core?style=flat-square&amp;color=cb3837" alt="npm monthly downloads" /></a>
   <a href="https://github.com/rafaelghif/antigravity-agents-core/stargazers"><img src="https://img.shields.io/github/stars/rafaelghif/antigravity-agents-core?style=flat-square" alt="GitHub stars" /></a>
@@ -39,12 +39,20 @@ Rules, skills, AGENTS.md, and lifecycle guardrails for Google Antigravity — st
 
 ---
 
+## What's new in 7.1.0
+
+- **Resume a sprint safely.** AAC prioritizes active sprint state. If it cannot select a ticket reliably, follow the `--resume` prompt before editing.
+- **Review the evidence.** Tickets record Red, Green, Refactor and final verification commands. UI reviews identify which states were rendered, and performance reviews compare equivalent workloads.
+- **Handle incomplete verification.** When background work is still running, Stop invalidates cached evidence and requests one recheck. If the suite exceeds the deadline, run the full checks directly and record their exits.
+
+**Upgrade note.** If a running guard returns `deny` for invalid input or a missing module, repair the payload or installation before retrying. A protected Git operation can still return `force_ask`. See the [7.1.0 changelog](CHANGELOG.md#710---2026-12-27).
+
 ## Quick Start
 
 **Prerequisites:** Node.js `>= 22` and Git on `PATH`. Run from the root of any repository you open in Antigravity:
 
 ```bash
-npx @rafaelghif/aac-core@7.0.0 init
+npx @rafaelghif/aac-core@7.1.0 init
 ```
 
 Then run one of these slash commands inside Antigravity:
@@ -61,7 +69,7 @@ $ git push origin main --force
 → { "decision": "force_ask", "reason": "Protected branch force-push blocked by git-destructive-guard." }
 
 # 2. Pre-flight repo & sprint health check in 1 command
-$ npx @rafaelghif/aac-core@7.0.0 doctor --target . --strict
+$ npx @rafaelghif/aac-core@7.1.0 doctor --target . --strict
 PASS [manifest-integrity] All managed files match .agents/.aac-manifest.json
 PASS [codemap-freshness]  FRESH: .agents/memory/CODEMAP.md
 PASS [harness-config]     .agents/harness.json v2 is valid.
@@ -71,11 +79,11 @@ PASS [markdown-links]     Scanned 74 markdown file(s) with zero broken links.
 ### Manage an Existing Installation
 
 ```bash
-npx @rafaelghif/aac-core@7.0.0 init --target /path/to/project
-npx @rafaelghif/aac-core@7.0.0 upgrade --dry-run
-npx @rafaelghif/aac-core@7.0.0 upgrade
-npx @rafaelghif/aac-core@7.0.0 doctor --target /path/to/project --strict
-npx @rafaelghif/aac-core@7.0.0 uninstall
+npx @rafaelghif/aac-core@7.1.0 init --target /path/to/project
+npx @rafaelghif/aac-core@7.1.0 upgrade --dry-run
+npx @rafaelghif/aac-core@7.1.0 upgrade
+npx @rafaelghif/aac-core@7.1.0 doctor --target /path/to/project --strict
+npx @rafaelghif/aac-core@7.1.0 uninstall
 ```
 
 `doctor` is read-only and checks manifest integrity, `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links under `docs/` and `.agents/memory/`, and `initCommand` readiness (never executed without explicit `--run-init`). Add `--json` for machine-readable output. Use `--force` on `upgrade` only after reviewing `--dry-run` output if you want to overwrite locally modified managed files.
@@ -93,23 +101,23 @@ Configure your user `.npmrc` with a classic PAT (`read:packages`) in `GITHUB_TOK
 ```
 
 ```bash
-npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@7.0.0 init
+npx --registry=https://npm.pkg.github.com @rafaelghif/aac-core@7.1.0 init
 ```
 
-#### Bash / PowerShell (pinned to `v7.0.0`)
+#### Bash / PowerShell (pinned to `v7.1.0`)
 
 Both scripts verify Node `>= 22` and delegate every file write to `bin/cli.mjs`.
 
 ```bash
 # Linux / macOS — download, inspect, then run
-curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.0.0/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.0/install.sh
 less install.sh
 bash install.sh
 ```
 
 ```powershell
 # Windows PowerShell — download, inspect, then run
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.0.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.0/install.ps1 -OutFile install.ps1
 notepad install.ps1
 powershell -NoProfile -File .\install.ps1
 ```
@@ -119,7 +127,7 @@ powershell -NoProfile -File .\install.ps1
 Installs `repo-health` into `~/.gemini/config/sidecars/` and updates `~/.gemini/config/config.json` on schedule `0 9,13,17 * * 1-5`. Scheduled runs consume AI credits.
 
 ```bash
-npx @rafaelghif/aac-core@7.0.0 init --with-sidecar --project-id "<your-antigravity-project-id>"
+npx @rafaelghif/aac-core@7.1.0 init --with-sidecar --project-id "<your-antigravity-project-id>"
 ```
 
 </details>
@@ -227,7 +235,7 @@ Full threat model and trust boundaries are documented in [SECURITY.md](SECURITY.
 
 | Hook (`hooks.json`) | Event | Behavior |
 | :--- | :--- | :--- |
-| `lifecycle-session-bootstrap` | `SessionStart` | Surfaces fresh `.scratch/handoff.md`, active sprint ticket, or unindexed `CONTEXT.md`. Quiet on clean indexed repos and subagent sessions. |
+| `lifecycle-session-bootstrap` | `SessionStart` | Prioritizes active sprint state, then checks for a fresh scratch handoff or an unindexed `CONTEXT.md`. Quiet on clean indexed repos and subagent sessions. |
 | `git-destructive-guard` | `PreToolUse` (`run_command`, `timeout: 10`) | Returns `force_ask` on protected-branch pushes, remote tag deletes, `--all`/`--mirror`, raw `--force`/`-f`, `reset --hard`/`--merge`, `clean -fd`, `branch -D`/`-df`, `restore .`, `checkout -f`/`.`, `switch --discard-changes`, `stash clear`, and wrapped shell invocations. Allows `--force-with-lease` on feature branches. |
 | `production-no-mock-guard` | `PreToolUse` (`write_file\|edit_file`, `timeout: 10`) | Scans written content (including active config files) for secrets and harness config errors (`force_ask`), plus synthetic/mock stubs and test tampering (`ask`). Never echoes raw secrets. |
 | `post-command-output-filter` | `PostToolUse` (`run_command`) | Redacts secrets before output reaches context or `.scratch/last-cmd.log` (`<= 512 KB`, `0600`). Passes valid JSON (`<= 64 KB`), small outputs, and read-only commands (`ls`, `dir`, `find`, `tree`, `wc`, `stat`, `curl`, `jq`, `agy`, `rg`, `cat`, `head`, `tail`, and read-only `git` subcommands `<= 16 KB`) through without inflating size. |
@@ -244,7 +252,7 @@ Both `aac` and `aac-core` binaries point to `bin/cli.mjs` (Node.js `>= 22`):
 | `upgrade` | `[--target <dir>] [--force] [--dry-run] [--with-sidecar --project-id <id>]` | Updates unmodified managed files, prunes removed upstream files, and stages local conflicts as `*.aac-new` with `.scratch/backups/`. |
 | `doctor` | `[--target <dir>] [--strict] [--json] [--run-init]` | Read-only check for manifest integrity (`warn` on local edits, `fail` on missing/corrupt/escapes), `CONTEXT.md`, `CODEMAP.md` freshness, `.agents/harness.json`, markdown links, and `initCommand` (skipped unless `--run-init`). |
 | `uninstall` | `[--target <dir>] [--force] [--dry-run]` | Removes verified AAC-managed files and AAC hook entries while preserving `CONTEXT.md`, `.agents/memory/`, and user edits. |
-| `--version` | `-v` | Prints the installed AAC version (`7.0.0`). |
+| `--version` | `-v` | Prints the installed AAC version (`7.1.0`). |
 
 | Script | Purpose |
 | :--- | :--- |
@@ -354,21 +362,26 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 
 ## Verification & Releasing
 
-CI runs on **Node.js 26** Active LTS (Linux, macOS, Windows) plus **Node.js 24 & 22** Maintenance LTS (Linux):
+CI checks Node.js 26 on Linux, Intel macOS and Windows, Node.js 24 on Linux, and Node.js 22 on Linux and Windows. Run these commands from an AAC source checkout with Git and `tar` on `PATH`.
 
 ```bash
-npm test            # CLI, hooks, doctor, frontmatter, budget, scripts, links, regressions
-npm run eval:smoke  # 5 zero-network eval scenarios (< 20 s, excluded from npm tarball)
-npm run pack:check  # Dry-run tarball check (excludes .agents/memory/, .agents/harness.json, tests/evals/)
+npm run check:syntax  # Check tracked CJS and MJS files
+npm test              # Discover tests/**/*.test.mjs and reject skips, TODOs and empty runs
+npm run eval:smoke    # Run five offline harness scenarios
+npm run pack:check    # Compare inventories and run the packed CLI offline in a temporary directory
 ```
 
-To publish a release, tag `v7.0.0` matching `package.json` `7.0.0`, create the GitHub Release, and publish the verified packed tarball (`npm pack`) to npm (`https://registry.npmjs.org`) and GitHub Packages (`https://npm.pkg.github.com`) with short-lived scoped tokens (revoked after publish). CI ([`verify.yml`](.github/workflows/verify.yml)) runs verification checks only and requires zero repository secrets.
+To evaluate agent output, use the [paired review protocol](docs/agents/output-evaluation.md). Smoke tests alone cannot establish improvements in coding, UI quality or session recovery.
+
+Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for the public interface. Increment MAJOR for incompatible changes, MINOR for compatible features and PATCH for compatible fixes. Keep the package version, CLI, installer references and documentation in sync. Move release notes from `Unreleased` to a dated entry before tagging the matching commit.
+
+To publish a release, tag `v7.1.0` matching `package.json` `7.1.0`, create the GitHub Release, and publish the verified packed tarball (`npm pack`) to npm (`https://registry.npmjs.org`) and GitHub Packages (`https://npm.pkg.github.com`) with short-lived scoped tokens (revoked after publish). CI ([`verify.yml`](.github/workflows/verify.yml)) runs verification checks only and requires zero repository secrets.
 
 ---
 
 ## Contributing
 
-Bug reports, hook edge-case tests, doc fixes, and focused rule or skill improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks (`npm test`, `npm run eval:smoke`, `npm run pack:check`) and repository constraints — external PRs do not need to update internal sprint files in `.agents/memory/sprint/`. Please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+Bug reports, hook edge-case tests, doc fixes, and focused rule or skill improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks (`npm run check:syntax`, `npm test`, `npm run eval:smoke`, `npm run pack:check`) and repository constraints — external PRs do not need to update internal sprint files in `.agents/memory/sprint/`. Please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 

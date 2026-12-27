@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-27
+
+### Added
+
+- Session startup now reads up to 64 KiB of sprint state. If the state is malformed, oversized or ambiguous, AAC directs the agent to `validate-board.mjs --resume`.
+- Ticket and handoff templates record the failing assertion, passing rerun, refactor check and final verification. Missing evidence keeps acceptance pending.
+- Added paired evaluation cases for coding, rendered forms and stale handoffs. The review protocol tracks missing evidence and false success separately from smoke results.
+- Added Windows Node.js 22 coverage, syntax checks for tracked CJS and MJS files, and an offline check of the packed CLI and its contents.
+
+### Changed
+
+- Design reviews now assess hierarchy and actions against the user's task. Static inspection leaves unobserved interactions and viewports unverified.
+- Performance reviews compare matched workloads, output correctness, tail latency and resource use. Context reviews distinguish payload bytes from host token counts.
+- The repository test runner discovers nested `*.test.mjs` modules under `tests/` and fails on skipped tests, pending TODOs or empty discovery.
+
+### Fixed
+
+- `Stop` invalidates cached evidence when background work is still active and requests one recheck. Failed or timed-out gates report incomplete verification.
+- Session startup prioritizes active sprint state over stale scratch handoffs.
+
+### Security
+
+- Running `PreToolUse` wrappers now return `deny` instead of `force_ask` for malformed or oversized input and guard load failures. Valid policy decisions retain their existing behavior.
+- Restored tamper and credential checks for the main test suite by moving inert detector samples into a dedicated fixture.
+
 ## [7.0.0] - 2026-12-26
 
 ### Added
@@ -636,7 +661,15 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
 - **Comprehensive Antigravity Settings Sanitizer**: Implemented `sanitize_antigravity_settings` in `scripts/health_check.py`.
 - **Consumer Workspace Validation Scope**: Scoped global CLI settings validation in `scripts/validate.py` to framework development runs only.
 
-[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.2...HEAD
+[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.0...HEAD
+[7.1.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.0.0...v7.1.0
+[7.0.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.8.0...v7.0.0
+[6.8.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.7.4...v6.8.0
+[6.7.4]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.7.3...v6.7.4
+[6.7.3]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.7.2...v6.7.3
+[6.7.2]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.7.1...v6.7.2
+[6.7.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.7.0...v6.7.1
+[6.7.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.2...v6.7.0
 [6.6.2]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.1...v6.6.2
 [6.6.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.6.0...v6.6.1
 [6.6.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.5.0...v6.6.0

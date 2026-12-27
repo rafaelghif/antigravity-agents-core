@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `7.x` (`7.0.0`) | ✅ Yes |
+| `7.x` (`7.1.0`) | ✅ Yes |
 | `< 7.0` | ❌ No |
 
 ## Reporting a Vulnerability
@@ -15,7 +15,7 @@ Report security issues privately to `business.rafaelghifari@gmail.com`. Do not o
 
 1. **Non-Destructive Installer (`bin/cli.mjs`, `install.sh`, `install.ps1`)**:
    - `install.sh` and `install.ps1` only resolve `bin/cli.mjs` and delegate every write to it. Both require Node.js >= 22 and fail fast otherwise.
-   - Downloads default to pinned tag `v7.0.0` (prefer `npx @rafaelghif/aac-core@7.0.0 init` for npm registry integrity). Both installers enforce HTTPS/TLS 1.2 + timeouts, validate archive extraction (`--no-same-owner` in `install.sh`, Zip-Slip entry checks in `install.ps1`), and support optional SHA-256 verification via `AAC_SHA256`.
+   - Downloads default to pinned tag `v7.1.0` (prefer `npx @rafaelghif/aac-core@7.1.0 init` for npm registry integrity). Both installers enforce HTTPS/TLS 1.2 + timeouts, validate archive extraction (`--no-same-owner` in `install.sh`, Zip-Slip entry checks in `install.ps1`), and support optional SHA-256 verification via `AAC_SHA256`.
    - Generates target `CONTEXT.md` from `.agents/skills/index-project/resources/context-template.md`, keeping `.agents/memory/` and `.agents/harness.json` unmanaged and excluded from the published npm tarball.
    - Tracks SHA-256 hashes of managed files in `.agents/.aac-manifest.json` (mode `0600`). Backups and `~/.gemini/config/config.json` writes use atomic `wx` temp files with random suffixes and mode `0600`.
    - `resolveManagedPath`, `atomicWrite`, `backupFile`, `upgrade`, `uninstall`, and `doctor` enforce `realpathSync.native` containment, reject symlink segments and dangling symlinks, and never read or copy through symlinks.

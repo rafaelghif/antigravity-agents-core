@@ -1,12 +1,12 @@
 # Project Context, Codebase Index & Domain Map
 
-> **Living Codebase Index** for `@rafaelghif/aac-core@7.0.0`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
+> **Living Codebase Index** for `@rafaelghif/aac-core@7.1.0`. Open §1 for commands, §2 for environment, §3–5 for entry points, and §6–7 for invariants and budgets.
 
 ---
 
 ## 1. Stack, Tooling & Exact Verification Commands
 
-- **Primary Purpose**: `@rafaelghif/aac-core` v7.0.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (21 workflow skills including `/project-init` and `/ui-ux-design`, one legacy compatibility skill, scoped rules, lifecycle hooks, 6 stack presets, `aac doctor`, and 6 optional sandboxed specialists).
+- **Primary Purpose**: `@rafaelghif/aac-core` v7.1.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (21 workflow skills including `/project-init` and `/ui-ux-design`, one legacy compatibility skill, scoped rules, lifecycle hooks, 6 stack presets, `aac doctor`, and 6 optional sandboxed specialists).
 - **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`). CI runs Node 26 on Linux, Intel macOS and Windows, Node 24 on Linux and Node 22 on Linux and Windows.
 - **Frameworks & Core Libraries**: Zero third-party runtime npm dependencies (`node:test`, `node:assert/strict`, `node:fs`, `node:path`, `node:crypto`, `node:child_process`, `node:os`, `node:url`).
 - **UI Kit, Styling & Icon Library**: `N/A — CLI and markdown/hook governance package with no UI layer`.
@@ -27,7 +27,7 @@
 - **Configuration Entry Point**: `bin/cli.mjs` CLI flags (`--target`, `--force`, `--dry-run`, `--with-sidecar`, `--project-id`) and environment variables read at runtime in hooks/CLI/installers.
 - **Required Env / Build Variables** (names only, never values):
   - `AAC_PROJECT_ID` (required only when `--with-sidecar` is enabled; `bin/cli.mjs:17,113`)
-  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v7.0.0`)
+  - `AAC_REF` (optional pinned ref override in `install.sh` and `install.ps1`, defaults to `v7.1.0`)
   - `AAC_SCRATCH_HANDOFF_MAX_AGE_DAYS` (optional integer days before `SessionStart` ignores stale `.scratch/handoff.md`; default `14`, `0` disables)
   - `AAC_HOOK_AUDIT_LOG` (`"0"` default | `"1"`/`"true"` to append sanitized hook metadata JSONL to `.scratch/hook-audit.jsonl`)
   - `AAC_STOP_CACHE_CROSS_SESSION` (`"0"` default | `"1"`/`"true"` to allow `Stop` fingerprint reuse across conversations on identical state)
@@ -109,7 +109,7 @@
 | `INV-002` | User-Edit & `CONTEXT.md` Preservation | `upgrade` must never overwrite user-modified managed files (writes `*.aac-new` instead) and `init`/`upgrade`/`uninstall` must never overwrite/delete `CONTEXT.md` without `--force`. | `bin/cli.mjs` |
 | `INV-003` | Script Fail-Closed vs Host Fail-Open Guardrails | Malformed stdin or missing/corrupt hook wrappers in `PreToolUse` return exit `0` with `decision: "force_ask"` (never silent `allow`), while malformed `.aac-manifest.json` / `hooks.json` abort. At the platform host layer, user/workspace `PreToolUse` crashes, non-zero exits, or timeouts **fail open** (only org-required hooks fail closed). | `bin/cli.mjs`, `.agents/hooks.json`, `.agents/git-guard.cjs`, `.agents/policy-rules.cjs` |
 | `INV-004` | Constitution & Rule Size Ceiling | `AGENTS.md` must stay `< 2,500` UTF-8 bytes (pure router map) and every rule file `< 24,000` bytes. | `tests/aac.test.mjs` |
-| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTEXT.md`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/bug_report.yml` must reference `7.0.0`. | `tests/aac.test.mjs` |
+| `INV-005` | Version Lockstep | `package.json`, `bin/cli.mjs` (`VERSION`), `install.sh` (`AAC_REF`), `install.ps1` (`$ref`), `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTEXT.md`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/bug_report.yml` must reference `7.1.0`. | `tests/aac.test.mjs` |
 | `INV-006` | Reviewer Separation of Duty | `implementation-reviewer`, `adversarial-reviewer`, `security-auditor`, and `architecture-planner` must exclude `write_file` and `edit_file` from frontmatter `tools`. | `.agents/agents/*.md`, `tests/aac.test.mjs` |
 | `INV-007` | Secret Non-Echoing Redaction | Secret scanners (`production-no-mock-guard`, `audit-diff.mjs`) report `file:line` + rule category only, never echoing raw secret substrings. | `.agents/hooks.json`, `audit-diff.mjs` |
 | `INV-008` | Monorepo Scan Boundedness | Workspace discovery skips `IGNORE_DIRS` and caps depth (`<= 5`) and workspace count (`<= 100`). | `scan-repo.mjs`, `.agents/hooks.json` |
