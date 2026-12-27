@@ -25,7 +25,7 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
 
 Trace callers using /codebase-design before extracting shared rules. State why local code or extending an existing owner suffices. Verify each adapter error and disposal path.
 
-Before editing, reconcile the task and Git base via /handoff. Use only the selected --brief and matching progress tail for resume. Apply /self-learn scope retrieval to lesson hits. Return generic or multi-outcome briefs to /to-tickets for splitting. Require a named caller, owner, fixture and focused failure check. Keep consumers blocked until the upstream contract is delivered.
+Before editing, reconcile the task and Git base via /handoff. Follow its [on-demand context](../handoff/SKILL.md#on-demand-context) workflow when resuming or looking up a missing decision or prior fix. Return generic or multi-outcome briefs to /to-tickets for splitting. Require a named caller, owner, fixture and focused failure check. Keep consumers blocked until the upstream contract is delivered.
 1. **Sprint Status Flip (ready tickets only — BEFORE first source edit)**: Update `.agents/memory/sprint/STATE.json` to `in-progress` (canonical source) and run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` to mirror `SPRINT.md` and `tickets/<NN>-<slug>.md` headers (drop `--check-locks` only during initial untracked bootstrap; `post-edit.cjs` and `stop-quality.cjs` enforce live status).
 2. **Execution Posture (Orchestrator & Sandbox)**: When running under **Antigravity Orchestrator**, let the read-only planner (Neon/Carbon) map contracts and hand implementation/verification to the executor (Helium); after 2 consecutive test/review failures, re-plan before retrying. Rely on native **Terminal Sandbox + `Deny > Ask > Allow`** ahead of `.agents/` regex hooks.
 3. **Research-First Gate (new features, schemas, libraries/APIs, security, or scaling/perf)**:
@@ -40,6 +40,8 @@ Before editing, reconcile the task and Git base via /handoff. Use only the selec
 1. Follow `/tdd`: write failing public-seam tests (happy path, boundaries, invalid/empty, auth/tenancy, idempotency, failure mode).
 2. Implement complete production logic (zero stubs, production mocks, hardcoded secrets/URLs, or stray `console.log`/`print`). Tick `steps[].done: true` in `STATE.json` and `- [x]` in the ticket file as each step finishes.
 3. Run focused tests while iterating; run the full suite once after the final edit.
+
+When a check fails, retain the command, exit code, short failure signature and evidence path. Read only the relevant excerpt of the current log, using the hook's redacted log pointer when supplied. On the second identical failure, check any prior fix against the current code and change the diagnosis before retrying. Follow the repository's circuit breaker on the third failure.
 
 ## Phase 3: Verification, Review, Learning & Handover
 1. **Deterministic Gate (Once After Final Edit)**:
