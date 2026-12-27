@@ -155,6 +155,16 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'agents', 'architecture-planner.md')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, 'package.json')), false);
 
+    const template = file => fs.readFileSync(path.join(tmpDir, '.agents', 'skills', file), 'utf8');
+    const proof = template('to-tickets/resources/ticket-template.md');
+    for (const phase of ['Red', 'Green', 'Refactor', 'Full verification']) {
+      const row = proof.split('\n').find(line => line.startsWith('| ' + phase + ' |'));
+      assert.ok(row && row.includes('<command>') && row.includes('<exit>'), phase + ' needs reproducible proof');
+    }
+    for (const form of [proof, template('handoff/resources/progress-template.md')]) {
+      assert.match(form, /timeout.*incomplete.*pending/i);
+    }
+
     // 2a. Create user project-owned .agents/memory files; upgrade & uninstall must never touch them
     const userLessonPath = path.join(tmpDir, '.agents', 'memory', 'LESSONS.md');
     fs.mkdirSync(path.dirname(userLessonPath), { recursive: true });

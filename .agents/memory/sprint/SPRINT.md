@@ -2,7 +2,7 @@
 
 - **Feature**: production-quality | **Spec**: .agents/memory/specs/production-quality.md | **State**: .agents/memory/sprint/STATE.json
 - **Sprint Goal**: Improve agent continuity, engineering decisions, UI quality and delivery evidence. Verify runtime guards and distribution before release.
-- **Board Status**: `READY`
+- **Board Status**: `IN_PROGRESS`
 - **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 - **Sync & Unblock**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
 - **Quick Resume Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --resume`
@@ -27,11 +27,11 @@ Use the canonical STATE.json queue one ticket at a time. Wave order is priority.
 | `Wave 1` | [`#41`](tickets/41-ticket-quality.md) | Make tickets independently executable | `done` | `None` | P1 · Tier 1 |
 | `Wave 1` | [`#42`](tickets/42-simple-design.md) | Choose the smallest correct design using real callers | `done` | `None` | P1 · Tier 1 |
 | `Wave 1` | [`#43`](tickets/43-behavioral-tdd.md) | Test the strength of behavioral assertions | `done` | `None` | P1 · Tier 1 |
-| `Wave 2` | [`#44`](tickets/44-tdd-proof.md) | Make Red Green Refactor evidence reproducible | `ready` | `None` | Tier 2 |
-| `Wave 2` | [`#45`](tickets/45-product-design.md) | Design around the primary task and real content | `ready` | `None` | P1 · Tier 1 |
-| `Wave 2` | [`#46`](tickets/46-visual-evidence.md) | Distinguish rendered UX evidence from static review | `ready` | `None` | P1 · Tier 1 |
-| `Wave 2` | [`#47`](tickets/47-performance-evidence.md) | Prove performance changes against representative work | `ready` | `None` | P2 · Tier 1 |
-| `Wave 2` | [`#48`](tickets/48-context-budget.md) | Measure context cost without losing decisions | `ready` | `#39` | P2 · Tier 1 |
+| `Wave 2` | [`#44`](tickets/44-tdd-proof.md) | Make Red Green Refactor evidence reproducible | `done` | `None` | Tier 2 |
+| `Wave 2` | [`#45`](tickets/45-product-design.md) | Design around the primary task and real content | `done` | `None` | P1 · Tier 1 |
+| `Wave 2` | [`#46`](tickets/46-visual-evidence.md) | Distinguish rendered UX evidence from static review | `done` | `None` | P1 · Tier 1 |
+| `Wave 2` | [`#47`](tickets/47-performance-evidence.md) | Prove performance changes against representative work | `done` | `None` | P2 · Tier 1 |
+| `Wave 2` | [`#48`](tickets/48-context-budget.md) | Measure context cost without losing decisions | `in-review` | `#39` | P2 · Tier 1 |
 | `Wave 3` | [`#49`](tickets/49-suite-integrity.md) | Restore tamper detection for the main suite | `ready` | `None` | Tier 2 |
 | `Wave 3` | [`#50`](tickets/50-stop-budget.md) | Measure and reduce full-suite Stop latency | `ready` | `None` | Tier 2 |
 | `Wave 3` | [`#51`](tickets/51-guard-errors.md) | Deny recoverable guard failures | `ready` | `None` | Tier 2 |
@@ -45,17 +45,17 @@ Use the canonical STATE.json queue one ticket at a time. Wave order is priority.
 
 | Source ID | Outcome | Ticket(s) | Public seam | Check | Status |
 |---|---|---|---|---|---|
-| REQ-019 | Resume the correct task with bounded context | #39 | SessionStart and --brief | Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. | ready |
-| REQ-020 | Retire stale instructions and isolate session memory | #40 | handoff and lesson lookup | Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. | ready |
-| REQ-021 | Make tickets independently executable | #41 | ticket brief and authoring review | Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. | ready |
-| REQ-022 | Choose the smallest correct design using real callers | #42 | design rationale and review | Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. | ready |
-| REQ-023 | Test the strength of behavioral assertions | #43 | public behavior regression review | Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. | ready |
-| REQ-018 | Make Red Green Refactor evidence reproducible | #44 | ticket and handoff templates | a behavior change is handed off → record the initial expected failure, passing rerun, refactor and full verification commands with exits | ready |
+| REQ-019 | Resume the correct task with bounded context | #39 | SessionStart and --brief | Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. | done |
+| REQ-020 | Retire stale instructions and isolate session memory | #40 | handoff and lesson lookup | Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. | done |
+| REQ-021 | Make tickets independently executable | #41 | ticket brief and authoring review | Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. | done |
+| REQ-022 | Choose the smallest correct design using real callers | #42 | design rationale and review | Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. | done |
+| REQ-023 | Test the strength of behavioral assertions | #43 | public behavior regression review | Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. | done |
+| REQ-018 | Make Red Green Refactor evidence reproducible | #44 | ticket and handoff templates | a behavior change is handed off → record the initial expected failure, passing rerun, refactor and full verification commands with exits | done |
 | INV-103 | Make Red Green Refactor evidence reproducible | #44 | ticket and handoff templates | proof is missing or a timeout occurs → mark evidence incomplete and leave acceptance unpassed | ready |
-| REQ-024 | Design around the primary task and real content | #45 | design brief and screen critique | Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. | ready |
-| REQ-025 | Distinguish rendered UX evidence from static review | #46 | visual critique and review evidence | Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. | ready |
-| REQ-026 | Prove performance changes against representative work | #47 | performance review | Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. | ready |
-| REQ-027 | Measure context cost without losing decisions | #48 | cold start and compacted resume | Replay #49 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. | blocked |
+| REQ-024 | Design around the primary task and real content | #45 | design brief and screen critique | Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. | done |
+| REQ-025 | Distinguish rendered UX evidence from static review | #46 | visual critique and review evidence | Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. | done |
+| REQ-026 | Prove performance changes against representative work | #47 | performance review | Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. | done |
+| REQ-027 | Measure context cost without losing decisions | #48 | cold start and compacted resume | Replay #49 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. | in-review |
 | REQ-011 | Restore tamper detection for the main suite | #49 | PreToolUse, audit-diff and Stop | a real skip is added beside inert skip text → flag the executable skip across all three checks while accepting the fixture | ready |
 | SEC-101 | Restore tamper detection for the main suite | #49 | PreToolUse, audit-diff and Stop | a synthetic credential matches a protected pattern → report only the rule and location with redaction | ready |
 | REQ-012 | Measure and reduce full-suite Stop latency | #50 | Stop JSON and npm test | an uncached full run completes within budget → report success only after every selected gate passes | ready |

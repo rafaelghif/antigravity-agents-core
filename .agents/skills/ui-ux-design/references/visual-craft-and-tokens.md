@@ -10,16 +10,12 @@ Generic defaults ruin generated UIs. Match visual expression to the product arch
 | :--- | :--- | :--- |
 | **Operational / SaaS / Admin / Fintech** | Ultra-legible sans (`Geist`, `Plus Jakarta Sans`, `Inter`, `DM Sans`) paired optionally with monospace (`JetBrains Mono`, `Geist Mono`) for IDs/logs. Enforce sharp weight/size contrast + `tabular-nums`. | Calm neutral surfaces, crisp `1px` hairlines, compact–comfortable density, high data-to-ink ratio, 1 restrained brand accent. |
 | **Editorial / Content / Reading** | Expressive serif display (`Fraunces`, `Instrument Serif`, `Newsreader`, `Source Serif 4`) paired with clean sans body. | Airy line-height (`1.6–1.75`), strict `60–68ch` measure, restrained metadata, generous vertical rhythm. |
-| **Marketing / Landing / Brand** | **Must** use intentional expressive font pairing (distinct display + readable body). Never fall back to flat default `Inter`/`Arial` everywhere. | Strong focal composition, real product artifact/visual proof, asymmetric rhythm, deliberate brand color anchored to the domain. |
+| **Marketing / Landing / Brand** | Use the brand type scale for display and body contrast. | Strong focal composition, real product artifact/visual proof, asymmetric rhythm, deliberate brand color anchored to the domain. |
 | **Consumer Mobile / Field Tool** | Platform-native clarity (`SF Pro`/Cupertino or `Roboto`/M3) or friendly geometric sans (`Plus Jakarta Sans`, `DM Sans`). | Thumb-friendly bottom actions, `48dp` targets, bold scannable status cues, high outdoor sunlight contrast. |
 
-### Universal Bans (ALL Product Types)
-- **No default purple/indigo/blue-pink gradients** (e.g., `from-indigo-500 via-purple-500 to-pink-500`), glowing neon borders, or dark-mode rainbow SaaS clichés unless explicitly requested by the brand.
-- **No card-in-card nesting** (`Card > bordered panel > Card`) and no heavy drop shadows on every list row.
-- **No excessive glassmorphism** (`backdrop-blur` stacked across cards, forms, and tables). Reserve translucency sparingly for sticky bars or overlays with solid contrast backing.
-- **No decorative emojis** in nav items, section headings, table headers, KPI titles, or primary buttons. Use the repo's consistent icon set with restrained sizing.
-- **No identical 3-column icon-title-blurb grids** by default when workflow demands a table, split pane, timeline, or editorial hierarchy.
-- **No AI cliché copy or fake filler** (see §5 below).
+### Justify visual choices against the task
+
+Start with the product's existing type, spacing and navigation. Test whether removing a gradient, shadow, extra panel or icon changes recognition, grouping or the next action. Keep useful brand cues with readable contrast. Remove distractions and replace filler with domain copy. Treat the examples below as alternatives to evaluate.
 
 ## 2. Do vs Don't Anti-Slop Examples
 
@@ -31,6 +27,8 @@ Generic defaults ruin generated UIs. Match visual expression to the product arch
 | **Destructive Action** | Instant modal wall for every archive click, or silent delete | Undo toast for reversible actions; concise modal naming the exact item and consequence (*"Hapus invoice #INV-2041?"*) with neutral Cancel + red Confirm |
 | **Empty State** | Blank table or *"No data available."* | Concise domain copy (*"Belum ada pengiriman yang terlambat hari ini."*) + clear secondary reset or 1 primary CTA when action is needed |
 | **Color / Status** | Hardcoded `#7c3aed` everywhere and status dots with no text | Semantic CSS / theme tokens (`--surface`, `--surface-elevated`, `--fg`, `--fg-muted`, `--border`, `--accent`, `--danger`) + icon/text label on every status badge |
+
+For the same delayed order, reuse the product status label and button. In the operator queue, sort exceptions by deadline, align tabular times in compact rows and place “Tinjau kendala” beside the affected shipment. Collapse secondary columns into details on mobile. In customer order details, lead with “Pengiriman tertunda”, then the revised date and a comfortably spaced “Lacak paket” button. Keep the order list one navigation step away. A totals grid serves neither decision.
 
 ## 3. Color System (`oklch` & Semantic Tokens)
 

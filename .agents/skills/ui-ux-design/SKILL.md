@@ -26,5 +26,6 @@ Produce intentional, human-centered Web and Flutter interfaces that fit the real
 
 1. **Ground first**: Read `CONTEXT.md` §4–5, theme files, and existing UI primitives (`Reuse → Extend → Compose → Create`). Never invent tokens, icon packs, or duplicate components.
 2. **Lock the UX flow before layout**: Map the primary JTBD, entry → core action → feedback/recovery path, and required UI states (loading, empty, validation error, server/offline error, disabled/in-flight, responsive).
+   Test the brief by swapping roles on the same records. If the first visible fact, action placement and density stay interchangeable despite different goals, revise the hierarchy before building.
 3. **Apply craft & platform patterns**: Choose the layout that matches the task (data table, master-detail, wizard, timeline, dashboard, or editorial). Use semantic tokens, contextual font pairings, natural product-language copy, and authentic sample data.
 4. **Critique visually before `done`**: Open rendered desktop + mobile views via `/browser` or Playwright screenshots and fix every hierarchy, contrast, wrapping, alignment, overflow, or slop defect. If no dev server or browser is available, run the static checklist in [references/visual-critique-checklist.md](./references/visual-critique-checklist.md) and record an honest blocker note in `/code-review` evidence.

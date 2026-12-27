@@ -8,8 +8,10 @@ Copy the relevant fields into `CONTEXT.md` §4 (project-wide) or into a feature 
 - **Product Archetype**: `<Operational SaaS | Admin/Internal | Fintech | Editorial/Content | Marketing/Landing | Consumer Mobile | Field Tool>`
 - **Primary User & JTBD**: `<Who uses this screen and what job are they trying to finish?>`
 - **Primary Action (1 Focus)**: `<The single most important CTA on the screen>`
+- **Reading and focus order**: <first fact → decision → action and location → recovery, including narrow screens>
+- **Content and constraints**: <representative long label, volume, navigation, brand primitives, type scale and spacing rationale, what to omit>
 - **Platform & Stack**: `<Web (React/Next/Vue/Svelte/Astro/Tailwind/shadcn) | Flutter (Material 3 / Cupertino)>`
-- **Visual Direction & Tone**: `<e.g., Calm Swiss-inspired ledger, crisp neutral hairline surfaces, single deep-slate teal accent — zero purple gradient/glassmorphism>`
+- **Visual Direction & Tone**: `<e.g., Calm Swiss-inspired ledger, crisp neutral hairline surfaces, single deep-slate teal accent>`
 - **Layout & Density**: `<e.g., Master-detail split / Compact operational table / Focused wizard / Asymmetric editorial>` + `<Compact | Comfortable | Airy>`
 - **Typography Pairing**: `<Display / UI font + Body + Mono for IDs/numbers; note tabular-nums>`
 - **Color & Surface Tokens**: `<Semantic token source (CSS vars / @theme / ThemeExtension / ColorScheme), light/dark support, accent role>`

@@ -19,3 +19,5 @@ Every `🔴` item is a blocking defect (`REQUEST CHANGES`):
 ## Design and behavioral controls
 
 Trace every caller of a shared invariant. Check transport-specific errors and resource cleanup on both paths. Challenge abstractions that couple independent policies or serve one hypothetical consumer. For risky boundaries inspect the failing value on a wrong variant and unchanged public tests after a private rename. Reject setup-only failures and private implementation assertions.
+
+For performance claims inspect /perf-audit results for matched samples, output parity, tail latency and retained resources. Report tradeoffs and block claims without budget evidence.

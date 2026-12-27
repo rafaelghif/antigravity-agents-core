@@ -69,3 +69,12 @@ One outcome per ticket. First step in STATE.json and here must reproduce the fai
 - **Verification Output**: `<pending | exact command -> exit 0 (X/X pass)>`
 - **Downstream Contracts**: <exact `path:symbol`, env keys, or schemas produced for dependent tickets; `None` if terminal>
 - [ ] Ran `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` (unblocks eligible dependents, recomputes `boardStatus`, and syncs `SPRINT.md` + ticket files)
+
+Repeat per changed behavior and AC. Record the public seam and fixture. Missing proof, setup failure or timeout leaves evidence incomplete and acceptance pending. Never infer an exit.
+
+| Phase | Revision or diff | Exact command | Exit | Observation |
+| --- | --- | --- | --- | --- |
+| Red | <base + regression> | <command> | <exit> | <expected vs actual assertion> |
+| Green | <fix> | <command> | <exit> | <same case passing> |
+| Refactor | <cleanup or unchanged> | <command> | <exit> | <unchanged behavior> |
+| Full verification | <final> | <command> | <exit> | <counts and limits per check> |

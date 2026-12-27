@@ -26,11 +26,8 @@ Before writing UI components, widgets, screens, or styles:
 
 - **Contextual Typography (By Product Archetype)**:
   - Operational/SaaS/admin/fintech apps may use ultra-legible sans (`Geist`, `Plus Jakarta Sans`, `Inter`, `DM Sans`) paired with mono for IDs/logs — enforce clear size/weight contrast and `tabular-nums` / `FontFeature.tabularFigures()`.
-  - Marketing/landing/editorial pages require expressive font pairings (distinct display + readable body). Keep prose `<= 65ch`.
-- **Universal Slop Bans (All Product Types)**:
-  - No default purple/indigo/blue-pink gradients, glowing neon borders, or excessive glassmorphism stacked across cards/forms/tables.
-  - No card-inside-card nesting (`Card > bordered panel > Card`) or drop-shadows on every list row. Separate hierarchy with whitespace, alignment, `1px` hairlines, and subtle surface shifts.
-  - No default uniform 3-column icon-title-paragraph grids when a data table, master-detail split, timeline, or asymmetric hierarchy fits the task better.
+  - For editorial pages, use the brand type scale to distinguish headlines from readable prose.
+- **Task fit**: Remove a hero, KPI grid, nested card or effect unless representative content demonstrates how it supports the user's decision, navigation or brand without obscuring the primary action. Check the result with long localized labels and the existing theme.
   - No decorative emojis in headings/nav/buttons, no placeholder `Lorem ipsum`/`John Doe`, and no stiff AI clichés in **Indonesian or English** (*"Selamat datang kembali!"*, *"Tingkatkan produktivitas Anda"*, *"Solusi revolusioner"*, *"Elevate"*, *"Seamless"*, *"Unlock"*, *"Next-gen"*). Use natural product-language copy and domain-authentic sample data.
 - **Nielsen Usability Patterns**:
   - One dominant focal point and **one clear primary CTA** per view/dialog; demote secondary actions to outline/ghost/menu.

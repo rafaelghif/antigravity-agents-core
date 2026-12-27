@@ -7,3 +7,5 @@
 | Date | Ticket | Event | Evidence (`cmd -> exit`) | Dead-Ends / Pitfalls | Next Action |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `YYYY-MM-DD` | `init` | `initialized` | `validate-board.mjs -> exit 0` | `none` | Start `#01` in a fresh session |
+
+Link the ticket section 7 Red, Green, Refactor and full verification record for each behavior. On missing proof, setup failure or timeout, mark evidence incomplete, keep acceptance pending and name the first command to resume.

@@ -28,3 +28,9 @@ node .agents/skills/handoff/scripts/checkpoint.mjs '<snapshot-id>' # exit 0 curr
 ```
 
 Note: `checkpoint.mjs` snapshots verify recorded handoff evidence (separate from `Stop`'s `aac-stop-cache.json`). Keep handoffs concise (`<= 2 KB` / `~450` tokens).
+
+## Comparing cold and compacted reads
+
+Capture the selected --brief first in each run. Expand only unresolved references. Match task, Git snapshot, model, thinking level and tools. Compare locked decisions and criteria verbatim, blockers, pending checks and next step. Invalidate stale evidence on any base or diff mismatch. Reject savings if constraints disappear.
+
+Record UTF-8 input bytes and repeat reads by path within each run. Separate active rules, customization metadata, MCP tool schemas and on-demand files. Report host input/output token counters when available. Label byte totals as payload estimates only. Mark unavailable counts unknown and isolate runs with extra tools.

@@ -25,3 +25,5 @@ Automate repeatable Playwright E2E regression checks and screenshot proof for re
 2. Use resilient locators ([references/locators-and-patterns.md](./references/locators-and-patterns.md)): `getByRole` > `getByLabel` > `getByPlaceholder` > `getByText` > `getByTestId`. Ban positional CSS selectors and `waitForTimeout`.
 3. Verify exit code `0`, confirm screenshot/video proof exists, ensure browser closes cleanly, and stop.
 4. **Visual Self-Critique Mode** (called by `/implement` & `/code-review`): Capture desktop (`1440×900`) and mobile (`390×844`) views across empty/error/modal states (keeping the domain allowlist above intact), score against the 10-point rubric in [visual-critique-checklist.md](../ui-ux-design/references/visual-critique-checklist.md), and fix every `FAIL` before `done`. If no dev server or browser is available, report an honest static-audit fallback note instead of claiming screenshots were inspected.
+
+For UI critique, follow the visual checklist in ../ui-ux-design/references/visual-critique-checklist.md. Save sanitized before and after captures per viewport and log keyboard actions separately. Mark inaccessible states unverified.

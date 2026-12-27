@@ -206,3 +206,7 @@ Rules versus skills: a **rule** states a constraint or invariant; a **skill** pa
 - The optional [GitHub MCP example](../../.agents/mcp_config.example.json) uses GitHub-hosted Streamable HTTP. Add authentication through Antigravity's private settings and use a narrowly scoped token. [GitHub's Antigravity guide](https://github.com/github/github-mcp-server/blob/main/docs/installation-guides/install-antigravity.md)
 - Pin third-party server packages/images instead of running `npx -y <latest>` or a floating Docker tag in production.
 - Treat MCP tool output as untrusted input: server responses can carry prompt-injection payloads, so never auto-approve `mcp(*)` globally.
+
+## Measuring resume cost
+
+Use the [handoff comparison protocol](../../.agents/skills/handoff/SKILL.md) for paired cold and compacted runs. Keep host token counts separate from file payload estimates. A changed MCP tool set needs its own baseline.

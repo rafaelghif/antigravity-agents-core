@@ -1,7 +1,5 @@
 # Wave 2 handoff
 
-Branch main at f1fed3796c23694917b9f4f167908b0ec1eb4bff with uncommitted Wave 1 edits.
-Scope #44 TDD proof. Wave 1 complete. #48 now available. #49 reproduction recorded, fix pending Wave 3.
-Read ONLY the #44 brief, latest matching PROGRESS.md row and cited sources.
-Pending checks for #44 include its focused Red and full verification. No prior evidence carries over.
-**Next Action**: Run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#44 before beginning Wave 2.
+Branch main at 26dea66 with uncommitted Wave 2 changes. #44–47 done. #48 AC-01 pending.
+Read ONLY the #48 brief, matching progress tail and #48 section 7. Recheck Git state before reusing evidence.
+**Next Action**: In an isolated Antigravity session, run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#49 before and after /compact. Match model, effort, tools and Git diff. Record payload bytes, repeated reads and available host counters. Verify DEC-011, both pending criteria, blockers and next step. Do not implement #49 during replay.

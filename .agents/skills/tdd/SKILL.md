@@ -27,3 +27,5 @@ For risky boundaries prove the oracle with a disposable wrong variant. Capture t
 ## Coverage floor
 
 Happy path, `N-1`/`N`/`N+1` boundaries, empty/null/malformed inputs, unauthorized/cross-tenant (`401`/`403`/`404`), duplicate idempotency (if mutating), and external failure/timeout.
+
+Record each public regression as it runs using ticket section 7. Pin the fixture and revision or diff per phase. Keep the same assertion through Green and Refactor. A final green snapshot cannot establish order. Missing proof, setup failure or timeout leaves proof incomplete and acceptance pending. Record interruptions as such and resume at the first unproven phase.

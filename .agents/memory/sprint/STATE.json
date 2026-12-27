@@ -5,7 +5,7 @@
   "ddr": ".agents/memory/discovery/production-quality.md",
   "goal": "Improve agent continuity, engineering decisions, UI quality and delivery evidence. Verify runtime guards and distribution before release.",
   "verificationCommand": "npm test && npm run eval:smoke && npm run pack:check",
-  "boardStatus": "READY",
+  "boardStatus": "IN_PROGRESS",
   "decisions": [
     {
       "id": "DEC-019",
@@ -514,7 +514,7 @@
       "sliceType": "vertical",
       "title": "Make Red Green Refactor evidence reproducible",
       "file": "tickets/44-tdd-proof.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -527,23 +527,23 @@
         "Inferring TDD order from a green snapshot."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/tdd/SKILL.md",
-        "EDIT .agents/skills/to-tickets/resources/ticket-template.md",
-        "EDIT .agents/skills/handoff/resources/progress-template.md",
-        "EDIT tests/aac.test.mjs"
+        ".agents/skills/tdd/SKILL.md",
+        ".agents/skills/to-tickets/resources/ticket-template.md",
+        ".agents/skills/handoff/resources/progress-template.md",
+        "tests/aac.test.mjs"
       ],
       "steps": [
         {
           "text": "Red — Walk a public regression through failing, passing and refactored revisions. Compare the handoff against a setup-only failure and an interrupted verification.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — record the initial expected failure, passing rerun, refactor and full verification commands with exits. Also mark evidence incomplete and keep acceptance pending.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse .agents/skills/tdd/SKILL.md:8 and .agents/skills/implement/SKILL.md:35. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -553,8 +553,8 @@
           "decRefs": [
             "DEC-018"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=P0-1 tests/aac.test.mjs (Red 1, Green and unchanged rerun 0), manual interruption review. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         },
         {
@@ -563,15 +563,15 @@
           "decRefs": [
             "DEC-018"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=P0-1 tests/aac.test.mjs (Red 1, Green and unchanged rerun 0), manual interruption review. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "ticket and handoff templates"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -581,7 +581,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/45-product-design.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -594,23 +594,23 @@
         "Applying one visual recipe or a universal style blacklist."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/ui-ux-design/SKILL.md",
-        "EDIT .agents/skills/ui-ux-design/resources/design-brief-template.md",
-        "EDIT .agents/skills/ui-ux-design/references/visual-craft-and-tokens.md",
-        "EDIT .agents/rules/ui-and-dry.md"
+        ".agents/skills/ui-ux-design/SKILL.md",
+        ".agents/skills/ui-ux-design/resources/design-brief-template.md",
+        ".agents/skills/ui-ux-design/references/visual-craft-and-tokens.md",
+        ".agents/rules/ui-and-dry.md"
       ],
       "steps": [
         {
           "text": "Red — Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Evaluate hierarchy, typography, spacing, copy and action placement against the actual workflow. Apply the change at .agents/skills/ui-ux-design/SKILL.md:14–31.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — remove it or justify its role using real content, navigation and brand constraints. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -620,8 +620,8 @@
           "decRefs": [
             "DEC-024"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "Manual order brief role swap. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         },
         {
@@ -630,15 +630,15 @@
           "decRefs": [
             "DEC-024"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "Manual order brief role swap. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "design brief and screen critique"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -648,7 +648,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/46-visual-evidence.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -661,23 +661,23 @@
         "Calling a static checklist a rendered or accessibility pass."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/ui-ux-design/references/visual-critique-checklist.md",
-        "EDIT .agents/skills/code-review/SKILL.md",
-        "EDIT .agents/skills/implement/SKILL.md",
-        "EDIT .agents/skills/browsing/SKILL.md"
+        ".agents/skills/ui-ux-design/references/visual-critique-checklist.md",
+        ".agents/skills/code-review/SKILL.md",
+        ".agents/skills/implement/SKILL.md",
+        ".agents/skills/browsing/SKILL.md"
       ],
       "steps": [
         {
           "text": "Red — Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Separate observed behavior, static inference and untested states for each relevant viewport. Apply the change at .agents/skills/ui-ux-design/references/visual-critique-checklist.md:7–15.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — label visual behavior unverified, list the missing states and give the exact follow-up without inventing screenshots. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -687,8 +687,8 @@
           "decRefs": [
             "DEC-025"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w2-ui.cjs (exit 0), screenshot and static review. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         },
         {
@@ -697,15 +697,15 @@
           "decRefs": [
             "DEC-025"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w2-ui.cjs (exit 0), screenshot and static review. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "visual critique and review evidence"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -715,7 +715,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/47-performance-evidence.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -728,22 +728,22 @@
         "Assuming asymptotic complexity proves measured performance."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/perf-audit/SKILL.md",
-        "EDIT .agents/skills/implement/SKILL.md",
-        "EDIT .agents/skills/code-review/references/review-rubric.md"
+        ".agents/skills/perf-audit/SKILL.md",
+        ".agents/skills/implement/SKILL.md",
+        ".agents/skills/code-review/references/review-rubric.md"
       ],
       "steps": [
         {
           "text": "Red — Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Map each performance claim to a workload, a relevant budget and correctness checks. Apply the change at .agents/skills/perf-audit/SKILL.md:8–23.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — report the tradeoff and withhold improvement claims until the relevant budget is met. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -753,8 +753,8 @@
           "decRefs": [
             "DEC-026"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w2-controls.cjs (exit 0). See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         },
         {
@@ -763,15 +763,15 @@
           "decRefs": [
             "DEC-026"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w2-controls.cjs (exit 0). See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "performance review"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -781,7 +781,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/48-context-budget.md",
-      "status": "ready",
+      "status": "in-review",
       "blockedBy": [
         "#39"
       ],
@@ -796,10 +796,10 @@
         "Counting disk bytes as billed tokens or dropping constraints to optimize cost."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/handoff/SKILL.md",
-        "EDIT .agents/skills/implement/SKILL.md",
-        "EDIT docs/agents/antigravity-platform.md",
-        "EDIT .agents/skills/perf-audit/SKILL.md"
+        ".agents/skills/handoff/SKILL.md",
+        ".agents/skills/implement/SKILL.md",
+        "docs/agents/antigravity-platform.md",
+        ".agents/skills/perf-audit/SKILL.md"
       ],
       "steps": [
         {
@@ -808,11 +808,11 @@
         },
         {
           "text": "Green — Read the brief first, expand only unresolved references and compare equivalent sessions. Apply the change at .agents/skills/implement/SKILL.md:31.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — label estimates and separate active rules, customization metadata and on-demand files. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -832,8 +832,8 @@
           "decRefs": [
             "DEC-027"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w2-resume.cjs and node .scratch/w2-controls.cjs (exit 0), local payload estimates only. See ticket section 7. npm test (35/35), npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs each exited 0.",
           "locked": true
         }
       ],
