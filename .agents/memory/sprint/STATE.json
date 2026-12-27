@@ -178,7 +178,7 @@
       "type": "bug",
       "sliceType": "vertical",
       "file": "tickets/39-bounded-resume.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -191,23 +191,23 @@
         "Increasing context reads with board size."
       ],
       "touchpoints": [
-        "EDIT .agents/session-start.cjs",
-        "EDIT .agents/skills/handoff/SKILL.md",
-        "EDIT .agents/skills/implement/SKILL.md",
-        "EDIT tests/aac.test.mjs"
+        ".agents/session-start.cjs",
+        ".agents/skills/handoff/SKILL.md",
+        ".agents/skills/implement/SKILL.md",
+        "tests/aac.test.mjs"
       ],
       "steps": [
         {
           "text": "Red — Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Keep bounded reads and one authoritative next action across size boundaries. Apply the change at .agents/session-start.cjs:39–86.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — keep that note out of active instructions and request only the selected brief and relevant progress tail. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -217,8 +217,8 @@
           "decRefs": [
             "DEC-019"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=\"SessionStart follows\" tests/aac.test.mjs (exit 0); npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         },
         {
@@ -227,15 +227,15 @@
           "decRefs": [
             "DEC-019"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node --test --test-name-pattern=\"SessionStart follows\" tests/aac.test.mjs (exit 0); npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "SessionStart and --brief"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -245,7 +245,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/40-memory-lifecycle.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -258,24 +258,24 @@
         "Treating a grep hit or old handoff as current authority."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/handoff/SKILL.md",
-        "EDIT .agents/skills/handoff/resources/handoff-template.md",
-        "EDIT .agents/skills/self-learn/SKILL.md",
-        "EDIT .agents/skills/implement/SKILL.md",
-        "EDIT .agents/skills/code-review/SKILL.md"
+        ".agents/skills/handoff/SKILL.md",
+        ".agents/skills/handoff/resources/handoff-template.md",
+        ".agents/skills/self-learn/SKILL.md",
+        ".agents/skills/implement/SKILL.md",
+        ".agents/skills/code-review/SKILL.md"
       ],
       "steps": [
         {
           "text": "Red — Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Separate current work, historical evidence and reusable knowledge. Apply the change at .agents/skills/handoff/SKILL.md:17–28.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — follow current locked scope, validate the referenced guard and surface unresolved conflicts before editing. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -285,8 +285,8 @@
           "decRefs": [
             "DEC-020"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         },
         {
@@ -295,15 +295,15 @@
           "decRefs": [
             "DEC-020"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "handoff and lesson lookup"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -313,7 +313,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/41-ticket-quality.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -326,23 +326,23 @@
         "Accepting populated headings as proof of readiness."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/to-tickets/SKILL.md",
-        "EDIT .agents/skills/to-tickets/resources/ticket-template.md",
-        "EDIT .agents/skills/to-spec/resources/spec-template.md",
-        "EDIT .agents/skills/implement/SKILL.md"
+        ".agents/skills/to-tickets/SKILL.md",
+        ".agents/skills/to-tickets/resources/ticket-template.md",
+        ".agents/skills/to-spec/resources/spec-template.md",
+        ".agents/skills/implement/SKILL.md"
       ],
       "steps": [
         {
           "text": "Red — Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Require a cold reader to locate the seam and demonstrate an expected failure without a full board read. Apply the change at .agents/memory/sprint/tickets/49-suite-integrity.md:10–30.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — return it for clarification or splitting and keep the dependent work blocked. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -352,8 +352,8 @@
           "decRefs": [
             "DEC-021"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         },
         {
@@ -362,15 +362,15 @@
           "decRefs": [
             "DEC-021"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "ticket brief and authoring review"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -380,7 +380,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/42-simple-design.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -393,23 +393,23 @@
         "Using duplication count or a fixed complexity slogan as the design decision."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/codebase-design/SKILL.md",
-        "EDIT .agents/skills/implement/SKILL.md",
-        "EDIT .agents/skills/code-review/references/review-rubric.md",
-        "EDIT .agents/rules/coding-standards.md"
+        ".agents/skills/codebase-design/SKILL.md",
+        ".agents/skills/implement/SKILL.md",
+        ".agents/skills/code-review/references/review-rubric.md",
+        ".agents/rules/coding-standards.md"
       ],
       "steps": [
         {
           "text": "Red — Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Compare the simplest change and a shared abstraction by ownership, change pressure and failure modes. Apply the change at .agents/skills/codebase-design/SKILL.md:26–27.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — avoid speculative frameworks and explain why local code or a small extension wins. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -419,8 +419,8 @@
           "decRefs": [
             "DEC-022"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         },
         {
@@ -429,15 +429,15 @@
           "decRefs": [
             "DEC-022"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "design rationale and review"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -447,7 +447,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/43-behavioral-tdd.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -460,23 +460,23 @@
         "Equating command history with effective assertions."
       ],
       "touchpoints": [
-        "EDIT .agents/skills/tdd/SKILL.md",
-        "EDIT .agents/skills/tdd/examples/tdd-seam-example.md",
-        "EDIT .agents/rules/testing.md",
-        "EDIT .agents/skills/code-review/references/review-rubric.md"
+        ".agents/skills/tdd/SKILL.md",
+        ".agents/skills/tdd/examples/tdd-seam-example.md",
+        ".agents/rules/testing.md",
+        ".agents/skills/code-review/references/review-rubric.md"
       ],
       "steps": [
         {
           "text": "Red — Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. Capture the baseline gap or mark it unverified.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — Use a relevant counterexample and a refactor control for risky behaviors. Apply the change at .agents/skills/tdd/SKILL.md:19–27.",
-          "done": false
+          "done": true
         },
         {
           "text": "Review — reject false Red evidence and replace private coupling with a public oracle. Compare both outcomes and retain only the smallest effective guidance.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -486,8 +486,8 @@
           "decRefs": [
             "DEC-023"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         },
         {
@@ -496,15 +496,15 @@
           "decRefs": [
             "DEC-023"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "node .scratch/w1.cjs (exit 0, local disposable scenarios) + manual review; npm test, npm run eval:smoke, npm run pack:check and audit-diff.mjs all exit 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "public behavior regression review"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -781,7 +781,7 @@
       "type": "chore",
       "sliceType": "vertical",
       "file": "tickets/48-context-budget.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#39"
       ],
@@ -872,7 +872,7 @@
       ],
       "steps": [
         {
-          "text": "Red — In a disposable Git checkout compare an inert skip string with an executable skipped test. Exercise audit-diff, PreToolUse and Stop against both additions and assert redacted diagnostics.",
+          "text": "Red - In a disposable clean checkout append test.skip('probe', () => {}) to tests/aac.test.mjs. Run node .agents/skills/implement/scripts/audit-diff.mjs (scanLines -> policy.tamperingRe). Expect TEST-TAMPER and nonzero exit, currently silent due to exemptFiles. Exercise audit-diff, PreToolUse and Stop against both additions and assert redacted diagnostics.",
           "done": false
         },
         {

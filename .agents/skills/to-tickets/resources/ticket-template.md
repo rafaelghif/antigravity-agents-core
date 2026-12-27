@@ -16,6 +16,13 @@
 - **Out of Scope / Do-Not-Touch**: <explicit files, modules, or behaviors this ticket must NOT modify>
 
 ## 2. User Flow & Ordered Execution Steps
+
+One outcome per ticket. First step in STATE.json and here must reproduce the failure from a cold start.
+
+- Caller and owner: <path:symbol> -> <existing path:symbol>
+- Fixture and focused command: <setup, input and exact invocation>
+- Failure oracle: <observed wrong result vs expected public result>
+- Exclusions and pending producers: <non-goals and blocking IDs>
 - **Happy Path Flow**: <step 1 -> step 2 -> observable result>
 - **Edge & Failure Flows**: <empty/invalid/unauthorized/timeout/retry user-visible behavior>
 - **Execution Checklist**:

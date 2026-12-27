@@ -18,6 +18,8 @@ Execute **Red → Green → Refactor** at public module seams so tests validate 
 
 ## Cycle
 
+For risky boundaries prove the oracle with a disposable wrong variant. Capture the actual assertion mismatch. Setup, import and timeout failures leave Red unverified. Rerun unchanged tests after a private rename and replace any private coupling with public observations.
+
 1. **RED**: Write a failing test named after the observable behavior; run the focused test command and confirm it fails for the expected behavioral reason.
 2. **GREEN**: Implement the smallest **complete production behavior** (real boundary parsing, auth, config/logging seams, error wrapping, disposal, optimal complexity—never happy-path stubs, `.skip`, `skip: true`, weakened assertions, or SUT mocks).
 3. **REFACTOR**: Remove duplication, reuse shared UI/helpers, flatten nesting with guard clauses, and verify green once.

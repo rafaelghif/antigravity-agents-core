@@ -2,6 +2,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const readBounded = require('./bounded-file.cjs');
+
 const MAX_STDIN_BYTES = 262144;
 const MAX_STATE_BYTES = 65536;
 const MAX_BOARD_BYTES = 131072;
@@ -37,33 +39,34 @@ function hasExternalBlocker(value) {
 }
 
 function reciteState(root) {
+  const resume = 'Run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --resume before selecting work.';
   try {
     const stateFile = path.join(root, '.agents', 'memory', 'sprint', 'STATE.json');
-    const st = fs.lstatSync(stateFile);
-    if (st.isFile() && st.size <= MAX_STATE_BYTES) {
-      const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-      if (String(state.boardStatus || '').toUpperCase() === 'DONE' || !Array.isArray(state.tickets)) return '';
-      const statusByNum = new Map(state.tickets.map((t) => [normTicketNum(t.id), String(t.status || '').toLowerCase()]));
-      const staleBlocked = state.tickets
-        .filter((t) => t && t.status === 'blocked' && !hasExternalBlocker(t.externalBlocker)
-          && Array.isArray(t.blockedBy) && t.blockedBy.length > 0
-          && t.blockedBy.every((dep) => statusByNum.get(normTicketNum(dep)) === 'done'))
-        .map((t) => t.id);
-      if (staleBlocked.length) {
-        return (`UNBLOCK ${staleBlocked.join(', ')} -> ready (run validate-board.mjs .agents/memory/sprint/STATE.json --sync).`).slice(0, 320);
-      }
-      const active = state.tickets
-        .filter((t) => t && t.status !== 'done')
-        .sort((a, b) => (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9))[0];
-      if (!active) return '';
-      const steps = Array.isArray(active.steps) ? active.steps : [];
-      const done = steps.filter((step) => step && step.done).length;
-      const next = (steps.find((step) => step && !step.done) || {}).text || '';
-      const lockedCount = Array.isArray(state.decisions) ? state.decisions.filter((d) => d && d.locked).length : 0;
-      return (`Active ${active.id} (${active.status}) | Steps ${done}/${steps.length} | Locked DEC ${lockedCount}${next ? ` | Next: ${String(next).slice(0, 80)}` : ''} | Read STATE.json + PROGRESS.md.`).slice(0, 320);
+    const state = JSON.parse(readBounded(stateFile, MAX_STATE_BYTES).toString('utf8'));
+    if (!Array.isArray(state.tickets)) return resume;
+    if (String(state.boardStatus || '').toUpperCase() === 'DONE') return '';
+    const statusByNum = new Map(state.tickets.map((t) => [normTicketNum(t.id), String(t.status || '').toLowerCase()]));
+    const staleBlocked = state.tickets
+      .filter((t) => t && t.status === 'blocked' && !hasExternalBlocker(t.externalBlocker)
+        && Array.isArray(t.blockedBy) && t.blockedBy.length > 0
+        && t.blockedBy.every((dep) => statusByNum.get(normTicketNum(dep)) === 'done'))
+      .map((t) => t.id);
+    if (staleBlocked.length) {
+      return (`UNBLOCK ${staleBlocked.join(', ')} -> ready (run validate-board.mjs .agents/memory/sprint/STATE.json --sync).`).slice(0, 320);
     }
-  } catch {
-    // Missing or malformed STATE.json falls back quietly to SPRINT.md (ERR-003).
+    const candidates = state.tickets
+      .filter((t) => t && t.status !== 'done')
+      .sort((a, b) => (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9));
+    const [active, second] = candidates;
+    if (!active) return '';
+    if (!['ready', 'in-progress', 'in-review'].includes(active.status) || !/^#?\d+$/.test(active.id) || hasExternalBlocker(active.externalBlocker) || active.status === second?.status) return resume;
+    const steps = Array.isArray(active.steps) ? active.steps : [];
+    const done = steps.filter((step) => step && step.done).length;
+    const next = (steps.find((step) => step && !step.done) || {}).text || '';
+    const lockedCount = Array.isArray(state.decisions) ? state.decisions.filter((d) => d && d.locked).length : 0;
+    return (`Active ${active.id} (${active.status}) | Steps ${done}/${steps.length} | Locked DEC ${lockedCount}${next ? ` | Next: ${String(next).slice(0, 80)}` : ''} | Read only --brief=${active.id} and relevant PROGRESS.md tail.`).slice(0, 320);
+  } catch (error) {
+    if (error.code !== 'ENOENT') return resume;
   }
 
   try {
@@ -214,7 +217,7 @@ function buildSessionStart(event) {
       const boardDone = board && /Board Status\*\*:\s*`?DONE\b/i.test(readHeader(path.join(root, board)));
       const handoffDone = handoff && !board && /Next action\*\*:\s*Complete\b/i.test(readHeader(path.join(root, handoff)));
       const done = boardDone || handoffDone;
-      const pointers = [exists(scratch) && isFresh(scratch) && scratch, !done && !stateLine && (handoff || board)].filter(Boolean);
+      const pointers = [!stateLine && exists(scratch) && isFresh(scratch) && scratch, !done && !stateLine && (handoff || board)].filter(Boolean);
       const hints = [];
 
       if (stateLine) hints.push(stateLine);

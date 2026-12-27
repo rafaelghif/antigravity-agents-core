@@ -2684,7 +2684,8 @@ test('antigravity-v2-alignment Wave 1 (#15-#19): hooks, force_ask, lossless JSON
     fs.writeFileSync(path.join(tmpSess, '.agents', 'memory', 'sprint', 'STATE.json'), '{broken json');
     fs.writeFileSync(path.join(tmpSess, '.agents', 'memory', 'sprint', 'SPRINT.md'), '# Sprint\n| `Wave 1` | [`#01`](tickets/01.md) | One | `ready` |\n');
     const sessRes = runHook(hooks['lifecycle-session-bootstrap'].SessionStart[0].command, { workspacePaths: [tmpSess] }, repoRoot);
-    assert.match(JSON.stringify(sessRes), /Active #01 \(ready\)/, 'Malformed STATE.json must fail quiet and fall back to valid SPRINT.md');
+    assert.match(JSON.stringify(sessRes), /--resume/);
+    assert.doesNotMatch(JSON.stringify(sessRes), /Active #01/);
   } finally {
     fs.rmSync(tmpSess, { recursive: true, force: true });
   }
@@ -3803,4 +3804,38 @@ test('Open-source & SEO metadata consistency: package.json, LICENSE, CODE_OF_CON
   assert.match(readme, /img\.shields\.io\/npm\/dm\/@rafaelghif\/aac-core/);
   assert.match(readme, /img\.shields\.io\/github\/stars\/rafaelghif\/antigravity-agents-core/);
   assert.match(readme, /img\.shields\.io\/github\/actions\/workflow\/status\/rafaelghif\/antigravity-agents-core\/verify\.yml/);
+});
+test('SessionStart follows canonical resume across the state byte limit', () => {
+  const { buildSessionStart } = require('../.agents/session-start.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-resume-'));
+  try {
+    const dir = path.join(root, '.agents/memory/sprint');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(root, '.scratch'));
+    fs.writeFileSync(path.join(root, '.scratch/handoff.md'), 'other-branch #88 publish');
+    fs.writeFileSync(path.join(dir, 'SPRINT.md'), '| [#99](old.md) | `ready` |');
+    const file = path.join(dir, 'STATE.json');
+    const tickets = ['ready', 'in-progress', 'blocked', 'in-review'].map((status, i) => ({
+      id: '#' + (11 + i), title: 'Task ' + i, file: 'tickets/' + (11 + i) + '-task.md',
+      status, blockedBy: [], externalBlocker: status === 'blocked' ? 'vendor' : null,
+      steps: [{ text: 'Check result', done: false }], acceptance: [],
+    }));
+    const json = JSON.stringify({ version: 1, boardStatus: 'IN_PROGRESS', decisions: [], tickets });
+    for (const bytes of [65535, 65536, 65537]) {
+      fs.writeFileSync(file, json.padEnd(bytes));
+      const result = execFileSync(process.execPath, [path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs'), file, '--resume']);
+      const selected = JSON.parse(result).candidates[0].id;
+      assert.equal(selected, '#14');
+      const message = JSON.stringify(buildSessionStart({ cwd: root }));
+      assert.doesNotMatch(message, /#99|#88|scratch|publish/);
+      if (bytes > 65536) assert.match(message, /--resume/);
+      else {
+        assert.ok(message.includes('--brief=' + selected));
+        assert.match(message, /PROGRESS.md tail/);
+      }
+      assert.doesNotMatch(JSON.stringify(buildSessionStart({ cwd: root, rootConversationId: 'a', conversationId: 'b' })), /brief|resume|scratch/);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -106,6 +106,8 @@ sequenceDiagram
 
 ## 9. Traceability Matrix
 
+Map each independent observable outcome to its caller, existing owner, prerequisite contract, fixture, focused command, expected failure and exclusions before slicing.
+
 | Source ID | Related IDs covered by the same check | Ticket(s) | Public Seam | Test(s) |
 | :--- | :--- | :--- | :--- | :--- |
 | `REQ-001` | `INV-001`, `SEC-001` | Assigned on the board | `<seam>` | `<test>` |

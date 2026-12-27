@@ -6,6 +6,9 @@
 - **Snapshot ID**: `<v1:... from checkpoint.mjs | unavailable>` (re-verify with `checkpoint.mjs <id>` before reusing checks)
 
 ## 1. Progress State (Exact — Never Guess)
+
+- **Scope**: <current outcome and exclusions>
+- **Pending checks**: <commands to rerun after task, branch, base or snapshot drift>
 - **Completed**: <checked steps/tickets with `path:symbol`>
 - **In Progress**: <exact step number from ticket §2 or `none`>
 - **Not Started / Pending**: <exact remaining steps/tickets>

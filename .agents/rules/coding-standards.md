@@ -36,3 +36,5 @@ description: "Multi-language coding standards: startup config, structured loggin
 
 - **Timestamps**: Compute/store in UTC (`epoch ms` or ISO-8601 `Z`), one canonical format per API; localize only at presentation.
 - **Currency**: Use integer minor units (`int`/`int64`/`BigInt`) or fixed-point `Decimal`—never IEEE-754 floats. Never pass raw `BigInt` directly to `JSON.stringify`.
+
+Share a domain invariant when callers must change together. Keep independent policies local even if the syntax matches. Explain the smallest viable extension before adding an abstraction.

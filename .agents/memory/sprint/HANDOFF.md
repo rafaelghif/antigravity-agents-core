@@ -1,6 +1,7 @@
-# Production quality handoff · 2026-12-27
+# Wave 2 handoff
 
-Branch main · base 8553ede4510536c49869304209dee6927b3ad730 · planning baseline.
-Read ONLY the active brief, relevant progress and its cited sources. #29–38 are archived under enterprise-harness-v7. Validate the active board against the sprint rollover commit or its descendants. Keep all locked decisions and criteria intact.
-Wave 1 runs #39 through #43. #55 waits for #49 and #48 waits for #39. No implementation, release or passing acceptance evidence.
-**Next Action**: When implementation is requested, inspect node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#39.
+Branch main at f1fed3796c23694917b9f4f167908b0ec1eb4bff with uncommitted Wave 1 edits.
+Scope #44 TDD proof. Wave 1 complete. #48 now available. #49 reproduction recorded, fix pending Wave 3.
+Read ONLY the #44 brief, latest matching PROGRESS.md row and cited sources.
+Pending checks for #44 include its focused Red and full verification. No prior evidence carries over.
+**Next Action**: Run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#44 before beginning Wave 2.

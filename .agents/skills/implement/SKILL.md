@@ -22,6 +22,10 @@ Deliver **one ticket or vertical slice** to simple, scalable, maintainable, secu
    - **No** → Execute Phases 1–3.
 
 ## Phase 1: Research-First Grounding, Reuse & Simple Design
+
+Trace callers using /codebase-design before extracting shared rules. State why local code or extending an existing owner suffices. Verify each adapter error and disposal path.
+
+Before editing, reconcile the task and Git base via /handoff. Use only the selected --brief and matching progress tail for resume. Apply /self-learn scope retrieval to lesson hits. Return generic or multi-outcome briefs to /to-tickets for splitting. Require a named caller, owner, fixture and focused failure check. Keep consumers blocked until the upstream contract is delivered.
 1. **Sprint Status Flip (ready tickets only — BEFORE first source edit)**: Update `.agents/memory/sprint/STATE.json` to `in-progress` (canonical source) and run `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` to mirror `SPRINT.md` and `tickets/<NN>-<slug>.md` headers (drop `--check-locks` only during initial untracked bootstrap; `post-edit.cjs` and `stop-quality.cjs` enforce live status).
 2. **Execution Posture (Orchestrator & Sandbox)**: When running under **Antigravity Orchestrator**, let the read-only planner (Neon/Carbon) map contracts and hand implementation/verification to the executor (Helium); after 2 consecutive test/review failures, re-plan before retrying. Rely on native **Terminal Sandbox + `Deny > Ask > Allow`** ahead of `.agents/` regex hooks.
 3. **Research-First Gate (new features, schemas, libraries/APIs, security, or scaling/perf)**:

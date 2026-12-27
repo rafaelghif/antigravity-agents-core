@@ -27,3 +27,7 @@ Design modularity, scaling, configurability, security, and performance *before* 
 2. **Pre-Code Performance & Resource Audit**: Verify O(n)/O(1) data structures, zero N+1, cursor pagination / `ListView.builder`, worker/Isolate offload for heavy CPU, explicit timeouts, and deterministic `dispose()`/`close()`.
 3. **Configurability & Logging Seam**: Inject startup-validated typed config and `<REDACTED>` structured logging at boundary/error transitions.
 4. **Blast-Radius Check**: Search callers (`rg -n`) to confirm future rule/SDK changes stay isolated in one module, then stop designing and move to implementation.
+
+## Decide where a rule belongs
+
+Trace public callers to the decision that changes together. For HTTP and batch quantity limits, extend one domain predicate and keep parsing, error mapping and cleanup in each adapter. Exercise both success and rejection through both callers. Identical status strings with separate transition rules stay local. With a single caller prefer a local function. Record the change trigger that would justify extraction.

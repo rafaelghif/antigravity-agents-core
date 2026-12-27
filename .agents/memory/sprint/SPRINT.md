@@ -22,16 +22,16 @@ Use the canonical STATE.json queue one ticket at a time. Wave order is priority.
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
 |---|---|---|---|---|---|
-| `Wave 1` | [`#39`](tickets/39-bounded-resume.md) | Resume the correct task with bounded context | `ready` | `None` | P1 · Tier 2 |
-| `Wave 1` | [`#40`](tickets/40-memory-lifecycle.md) | Retire stale instructions and isolate session memory | `ready` | `None` | P1 · Tier 1 |
-| `Wave 1` | [`#41`](tickets/41-ticket-quality.md) | Make tickets independently executable | `ready` | `None` | P1 · Tier 1 |
-| `Wave 1` | [`#42`](tickets/42-simple-design.md) | Choose the smallest correct design using real callers | `ready` | `None` | P1 · Tier 1 |
-| `Wave 1` | [`#43`](tickets/43-behavioral-tdd.md) | Test the strength of behavioral assertions | `ready` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#39`](tickets/39-bounded-resume.md) | Resume the correct task with bounded context | `done` | `None` | P1 · Tier 2 |
+| `Wave 1` | [`#40`](tickets/40-memory-lifecycle.md) | Retire stale instructions and isolate session memory | `done` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#41`](tickets/41-ticket-quality.md) | Make tickets independently executable | `done` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#42`](tickets/42-simple-design.md) | Choose the smallest correct design using real callers | `done` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#43`](tickets/43-behavioral-tdd.md) | Test the strength of behavioral assertions | `done` | `None` | P1 · Tier 1 |
 | `Wave 2` | [`#44`](tickets/44-tdd-proof.md) | Make Red Green Refactor evidence reproducible | `ready` | `None` | Tier 2 |
 | `Wave 2` | [`#45`](tickets/45-product-design.md) | Design around the primary task and real content | `ready` | `None` | P1 · Tier 1 |
 | `Wave 2` | [`#46`](tickets/46-visual-evidence.md) | Distinguish rendered UX evidence from static review | `ready` | `None` | P1 · Tier 1 |
 | `Wave 2` | [`#47`](tickets/47-performance-evidence.md) | Prove performance changes against representative work | `ready` | `None` | P2 · Tier 1 |
-| `Wave 2` | [`#48`](tickets/48-context-budget.md) | Measure context cost without losing decisions | `blocked` | `#39` | P2 · Tier 1 |
+| `Wave 2` | [`#48`](tickets/48-context-budget.md) | Measure context cost without losing decisions | `ready` | `#39` | P2 · Tier 1 |
 | `Wave 3` | [`#49`](tickets/49-suite-integrity.md) | Restore tamper detection for the main suite | `ready` | `None` | Tier 2 |
 | `Wave 3` | [`#50`](tickets/50-stop-budget.md) | Measure and reduce full-suite Stop latency | `ready` | `None` | Tier 2 |
 | `Wave 3` | [`#51`](tickets/51-guard-errors.md) | Deny recoverable guard failures | `ready` | `None` | Tier 2 |

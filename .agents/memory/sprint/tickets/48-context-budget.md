@@ -1,7 +1,7 @@
 # Ticket #48: Measure context cost without losing decisions
 
 - **Wave**: `Wave 2` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
-- **Status**: `blocked`
+- **Status**: `ready`
 - **Blocked by**: `#39`
 - **External blocker**: None
 - **Spec / DDR**: .agents/memory/specs/production-quality.md, .agents/memory/discovery/production-quality.md

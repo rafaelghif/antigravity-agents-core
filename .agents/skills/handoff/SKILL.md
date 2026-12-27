@@ -9,6 +9,8 @@ Use the [handoff template](resources/handoff-template.md) at a verified mileston
 
 ## Decision tree
 
+Replace the current handoff on task change. Cap it at 2048 UTF-8 bytes including headings. Link historical proof from the ticket and drop completed instructions. Compare branch, base SHA and goal before applying any note. On mismatch discard its actions and mark checks pending. For a sprint use the first actionable --resume candidate, its --brief and only the last 1-3 relevant progress rows. Stop on invalid state or blockers. Ignore scratch during sprint work.
+
 1. **Sprint checkpoint?** Sync ticket and board status first, then replace `.agents/memory/sprint/HANDOFF.md`. The board lists the queue. The ticket owns dependencies, acceptance criteria and completed checks.
 2. **Ad-hoc pause?** Replace `.scratch/handoff.md` locally. Include the task, branch and full Git base, and flag uncommitted work. Keep scratch out of commits.
 3. **Completed or unrelated?** Record sprint completion if applicable. Resume only a checkpoint matching the current user's goal and worktree.

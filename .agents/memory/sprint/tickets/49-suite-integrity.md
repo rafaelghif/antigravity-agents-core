@@ -15,7 +15,7 @@ Out of scope — publishing, unrelated policy and schema changes.
 ## 2. User flow and ordered steps
 Given PreToolUse, audit-diff and Stop, when a real skip is added beside inert skip text, then flag the executable skip across all three checks while accepting the fixture. When a synthetic credential matches a protected pattern, then report only the rule and location with redaction.
 
-- [ ] Step 1 — Red — In a disposable Git checkout compare an inert skip string with an executable skipped test. Exercise audit-diff, PreToolUse and Stop against both additions and assert redacted diagnostics.
+- [ ] Step 1 — Red - In a disposable clean checkout append test.skip('probe', () => {}) to tests/aac.test.mjs. Run node .agents/skills/implement/scripts/audit-diff.mjs (scanLines -> policy.tamperingRe). Expect TEST-TAMPER and nonzero exit, currently silent due to exemptFiles. Exercise audit-diff, PreToolUse and Stop against both additions and assert redacted diagnostics.
 - [ ] Step 2 — Green — flag the executable skip across all three checks while accepting the fixture. Also report only the rule and location with redaction.
 - [ ] Step 3 — Refactor — Reuse tests/aac.test.mjs:543 and .agents/harness.json:3. Verify both cases and run full checks, audit-diff and in-session review.
 

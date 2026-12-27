@@ -20,6 +20,8 @@ Slice a readiness-passed spec into `.agents/memory/sprint/STATE.json` ([resource
    - **Yes** → Build the coverage ledger, write tickets and validate once. Use `ask_question` when sequencing or ownership depends on a behavior-changing decision.
 
 ## Slicing workflow
+
+Keep action verbs in Markdown and store bare repository paths in STATE.json touchpoints for --check-scope. Cold-read each --brief with only its named files. Put the caller -> reusable symbol, fixture, exact focused command and expected failure in the first step. Require one observable outcome and explicit exclusions. Split independent outcomes. Return generic steps or missing owners for clarification. Record unfinished producers in blockedBy and keep consumers blocked until the contract is verified.
 1. **Coverage Ledger**: Map every declared `REQ`, `INV`, `NFR`, `SEC` and `ERR` ID to a ticket, public seam and test. Each owning ticket lists the same IDs in `Source Requirements` or `Traceability`. If only a confirmed PRD exists, use its exact requirement links and normal board validation.
 2. **Detailed, Self-Contained Vertical Slices (`S`/`M`, `<= 1` session, target `<= 5 KB` each)**:
    - **Carry Every `/grill-me` / DDR Decision Verbatim**: Copy every settled `DEC-###` (exact user choice, rejected option, edge case, UI layout/copy, error behavior) into the owning ticket's `Settled Decisions Carried Through` section. Never compress agreed requirements into vague one-liners.

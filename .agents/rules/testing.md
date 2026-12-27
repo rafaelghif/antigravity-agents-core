@@ -15,3 +15,5 @@ description: "Public-seam testing, hermetic isolation, boundary coverage, and an
    - Fix production code when tests fail—never weaken assertions, catch assertion failures, add skip directives (`.skip`, `.only`, `xit`, Dart `skip: true`, `@pytest.mark.skip`, `t.Skip()`, `@Ignore`), or write tautologies (`expect(true).toBe(true)`, `assert.ok(true)`).
    - If a test genuinely contradicts an updated spec, stop, cite `file:line`, and ask via `ask_question`.
    - Run the real suite (`npm test` / `flutter test` / `dart test` / `go test ./...` / `pytest` / `cargo test`) once after the final edit (`exit 0`).
+
+Count Red only for a failure at the intended public assertion. For high-risk behavior show a disposable counterexample fails and an internal rename passes unchanged tests.

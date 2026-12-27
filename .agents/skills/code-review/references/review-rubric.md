@@ -15,3 +15,7 @@ Every `🔴` item is a blocking defect (`REQUEST CHANGES`):
 
 - **Security & Concurrency**. Trace tenant/owner predicates through each read and mutation. Verify fail-closed error contracts, redaction, constant-time secret comparisons, strict schema and prototype-key rejection, locking/idempotency, SSRF allowlists/DNS pinning, and canonical path containment where applicable. For changed dependencies or runtimes, verify dated advisory evidence via `/research`.
 - **Architecture & Schema**. Verify caller compatibility and narrow I/O seams, migration and rollback safety via Expand-Migrate-Contract and `sqlGuard` findings (warn default / `strict` opt-in, `sqlGuard.allowDestructive`), `docs/SCHEMA.md` & `docs/openapi.yaml` parity (keeping agent index in `.agents/memory/CODEMAP.md` fresh when manifests/schemas changed), bounded retries and timeouts, diagram fidelity, and documented architecture decisions where applicable.
+
+## Design and behavioral controls
+
+Trace every caller of a shared invariant. Check transport-specific errors and resource cleanup on both paths. Challenge abstractions that couple independent policies or serve one hypothetical consumer. For risky boundaries inspect the failing value on a wrong variant and unchanged public tests after a private rename. Reject setup-only failures and private implementation assertions.
