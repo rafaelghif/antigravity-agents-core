@@ -1,79 +1,77 @@
-# Sprint Board: Enterprise Harness v7.0 (`CODEMAP`, Greenfield Lifecycle, Typed Ticketing & Sensors)
+# Sprint Board: Production quality
 
-- **Feature**: `enterprise-harness-v7` | **Spec**: `.agents/memory/specs/enterprise-harness-v7.md` (`READY FOR TICKETS`) | **State**: `.agents/memory/sprint/STATE.json` (canonical) | **Handover**: `.agents/memory/sprint/HANDOFF.md`
-- **Sprint Goal**: Upgrade `@rafaelghif/aac-core` to `v7.0.0` with zero-LLM `CODEMAP.md` & drift detection, `docs/` greenfield lifecycle (`project-init`), slim `AGENTS.md` map (`< 2,500 B`), `harness.json` v2 + 6 stack presets, warn-first/strict enterprise sensors, typed Ticketing v2 with `--check-scope`, `aac doctor` CLI, and a zero-network mini eval suite.
-- **Board Status**: `DONE`
+- **Feature**: production-quality | **Spec**: .agents/memory/specs/production-quality.md | **State**: .agents/memory/sprint/STATE.json
+- **Sprint Goal**: Improve agent continuity, engineering decisions, UI quality and delivery evidence. Verify runtime guards and distribution before release.
+- **Board Status**: `READY`
 - **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 - **Sync & Unblock**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks`
 - **Quick Resume Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --resume`
-- **Ticket Brief Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#29`
-- **Previous Boards**: Archived at `.agents/memory/sprint/archive/` (`#01`–`#08` `enterprise-readiness`, `#09`–`#14` `polyglot-token-harness`, `#15`–`#23` `antigravity-v2-alignment`, `#24`–`#28` `ui-ux-design-system`).
+- **Ticket Brief Query**: `node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#47`
+- **Previous Boards**: [Enterprise Harness v7, #29–38](archive/enterprise-harness-v7-SPRINT.md) and earlier boards in archive/.
 
-## 1. Active Decisions & Constraints Snapshot
-- `DEC-001`–`DEC-004`: `docs/` holds app living docs (`PRD`, `ARCHITECTURE`, `SCHEMA`, `openapi.yaml`); `.agents/memory/` holds agent workspace/index (`CODEMAP.md`); new v7 sensors default `warn`/`ask` (opt-in `strict`); full P0+P1+P2 v7.0 scope; single `project-init` router skill + slim `AGENTS.md < 2,500 B`.
-- `DEC-005`–`DEC-008`: Zero-LLM bounded `CODEMAP.md` in `scan-repo.mjs`; backward-compatible `harness.json` v1/v2 + 6 presets; backward-compatible Ticketing v2 (`type`, `sliceType`, `contractRefs`, `migrationRef`, `adrRefs`, `initCommand`, `--check-scope`); `aac doctor` never executes `initCommand` without `--run-init`.
-- `DEC-009`–`DEC-010`: Zero-network `tests/evals/` (`npm run eval:smoke`, excluded from tarball); lockstep bump `6.8.0 → 7.0.0` in `#38` (zero unrequested commit/tag/push).
+## 1. Execution order
+
+- Wave 1 — Agent continuity, tickets, design and behavioral TDD (#47, #48, #49, #50, #51)
+- Wave 2 — Evidence, UI quality, performance and context measurement (#46, #52, #53, #54, #55)
+- Wave 3 — Test integrity, lifecycle hooks, CI and package checks (#39, #40, #41, #42, #44, #45)
+- Wave 4 — Discovery enforcement and paired output evaluation (#43, #56)
+
+Use the canonical STATE.json queue one ticket at a time. Wave order is priority. Only #43 depends on #39 and #55 depends on #47. See the [active decisions](../discovery/production-quality.md).
 
 ## 2. Ticket Queue (DAG)
 
 | Wave | Ticket | Title | Status | Blocked By | Notes / Owner |
-| :--- | :--- | :--- | :---: | :--- | :--- |
-| `Wave 1` | [`#29`](tickets/29-codemap-and-stale-drift.md) | Zero-LLM CODEMAP.md Generator & Missing/Stale Index Drift Detection | `done` | `None` | Tier 1 |
-| `Wave 1` | [`#30`](tickets/30-harness-v2-and-presets.md) | harness.json v2 Backward-Compatible Schema & 6 Enterprise Stack Presets | `done` | `None` | Tier 2 |
-| `Wave 1` | [`#31`](tickets/31-slim-agents-map.md) | Slim AGENTS.md to Pure Enterprise Router Map (< 2,500 B) | `done` | `None` | Tier 1 |
-| `Wave 2` | [`#32`](tickets/32-project-init-skill.md) | Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates | `done` | `#29, #31` | Tier 1 |
-| `Wave 2` | [`#33`](tickets/33-warn-strict-sensors.md) | Warn-First / Strict Enterprise Sensors & Remediation Hints | `done` | `#29, #30` | Tier 2 |
-| `Wave 2` | [`#34`](tickets/34-ticketing-v2-and-scope.md) | Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand) | `done` | `#30` | Tier 1 |
-| `Wave 3` | [`#35`](tickets/35-align-workflow-skills.md) | Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md | `done` | `#29, #31, #32, #33, #34` | Tier 1 |
-| `Wave 3` | [`#36`](tickets/36-aac-doctor-cli.md) | Add aac doctor Health & Doc-Gardening CLI Command | `done` | `#29, #30` | Tier 2 |
-| `Wave 4` | [`#37`](tickets/37-evals-and-docs-parity.md) | Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills) | `done` | `#31, #32, #33, #34, #35, #36` | Tier 1 |
-| `Wave 5` | [`#38`](tickets/38-version-7-0-0-and-audit.md) | Atomic Lockstep Bump 6.8.0 -> 7.0.0, CHANGELOG Migration Guide & Tier 2 Audit | `done` | `#37` | Tier 2 |
+|---|---|---|---|---|---|
+| `Wave 1` | [`#47`](tickets/47-bounded-resume.md) | Resume the correct task with bounded context | `ready` | `None` | P1 · Tier 2 |
+| `Wave 1` | [`#48`](tickets/48-memory-lifecycle.md) | Retire stale instructions and isolate session memory | `ready` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#49`](tickets/49-ticket-quality.md) | Make tickets independently executable | `ready` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#50`](tickets/50-simple-design.md) | Choose the smallest correct design using real callers | `ready` | `None` | P1 · Tier 1 |
+| `Wave 1` | [`#51`](tickets/51-behavioral-tdd.md) | Test the strength of behavioral assertions | `ready` | `None` | P1 · Tier 1 |
+| `Wave 2` | [`#46`](tickets/46-tdd-proof.md) | Make Red Green Refactor evidence reproducible | `ready` | `None` | Tier 2 |
+| `Wave 2` | [`#52`](tickets/52-product-design.md) | Design around the primary task and real content | `ready` | `None` | P1 · Tier 1 |
+| `Wave 2` | [`#53`](tickets/53-visual-evidence.md) | Distinguish rendered UX evidence from static review | `ready` | `None` | P1 · Tier 1 |
+| `Wave 2` | [`#54`](tickets/54-performance-evidence.md) | Prove performance changes against representative work | `ready` | `None` | P2 · Tier 1 |
+| `Wave 2` | [`#55`](tickets/55-context-budget.md) | Measure context cost without losing decisions | `blocked` | `#47` | P2 · Tier 1 |
+| `Wave 3` | [`#39`](tickets/39-suite-integrity.md) | Restore tamper detection for the main suite | `ready` | `None` | Tier 2 |
+| `Wave 3` | [`#40`](tickets/40-stop-budget.md) | Measure and reduce full-suite Stop latency | `ready` | `None` | Tier 2 |
+| `Wave 3` | [`#41`](tickets/41-guard-errors.md) | Deny recoverable guard failures | `ready` | `None` | Tier 2 |
+| `Wave 3` | [`#42`](tickets/42-idle-state.md) | Prevent premature Stop evidence | `ready` | `None` | Tier 2 |
+| `Wave 3` | [`#44`](tickets/44-node-matrix.md) | Align runtime coverage and static checks | `ready` | `None` | Tier 2 |
+| `Wave 3` | [`#45`](tickets/45-package-contract.md) | Verify the distributable CLI offline | `ready` | `None` | Tier 2 |
+| `Wave 4` | [`#43`](tickets/43-test-discovery.md) | Discover tests and enforce zero unexpected skips | `blocked` | `#39` | Tier 2 |
+| `Wave 4` | [`#56`](tickets/56-output-evaluation.md) | Evaluate actual agent work with paired cases | `ready` | `None` | P1 · Tier 1 |
 
 ## 3. Traceability Matrix
 
-| Source ID | Requirement / Budget / Threat | Ticket(s) | Public Seam | Test(s) | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `REQ-001` | Zero-LLM `CODEMAP.md` + missing/stale detection | `#29` | `scan-repo.mjs`, `session-start.cjs` | `tests/aac.test.mjs` (`v7 codemap/drift`) | `done` |
-| `REQ-002` | `harness.json` v2 + 6 presets | `#30` | `harness-config.cjs`, `.agents/harness-presets/*`, `bin/cli.mjs` | `tests/aac.test.mjs` (`v7 harness v2 & presets`) | `done` |
-| `REQ-003` | Slim `AGENTS.md` pure map (`< 2,500 B`) | `#31` | `AGENTS.md` | `tests/aac.test.mjs` (`P1-6`, `v7 agents map`) | `done` |
-| `REQ-004` | `project-init` router skill & `docs/` templates | `#32` | `.agents/skills/project-init/*` | `tests/aac.test.mjs` (`P1-6`, `P1-7`, `v7 project-init`) | `done` |
-| `REQ-005` | Warn-first/strict sensors & remediation hints | `#33` | `policy-rules.cjs`, `post-edit.cjs`, `stop-quality.cjs` | `tests/aac.test.mjs` (`v7 warn/strict sensors`) | `done` |
-| `REQ-006` | Ticketing v2 (`type`, `sliceType`, refs, `--check-scope`) | `#34` | `validate-board.mjs`, templates | `tests/aac.test.mjs` (`v7 ticketing v2 & scope`) | `done` |
-| `REQ-007` | Align workflow skills & rubric | `#35` | `discover`, `to-spec`, `implement`, `code-review`, `review-rubric.md`, `database-migration` | `tests/aac.test.mjs` (`P1-6`, `P1-7`, `P1-8`) | `done` |
-| `REQ-008` | `aac doctor` health & doc-gardening CLI | `#36` | `bin/cli.mjs doctor` | `tests/aac.test.mjs` (`v7 aac doctor`) | `done` |
-| `REQ-009` | Zero-network eval suite & docs/test parity | `#37` | `tests/evals/*`, `package.json`, `CONTEXT.md`, `README.md`, `skill-directory.md` | `npm test && npm run eval:smoke && npm run pack:check` | `done` |
-| `REQ-010` | Lockstep bump `6.8.0 → 7.0.0` + Tier 2 audit | `#38` | Release files, `CHANGELOG.md`, `SECURITY.md` | `npm test && npm run eval:smoke && npm run pack:check`, `doctor`, `audit-diff` | `done` |
-| `INV-005` | Version lockstep `7.0.0` | `#38` | Release files | `tests/aac.test.mjs` | `done` |
-| `INV-010` | Skill description token budget (`<= 180`, `< 6,000`) | `#37` | `.agents/skills/*/SKILL.md` | `tests/aac.test.mjs` | `done` |
-| `INV-011` | `docs/` app vs `.agents/memory/` agent split | `#29`, `#31`, `#32`, `#35`, `#37` | `project-init`, `AGENTS.md`, `scan-repo.mjs` | `tests/aac.test.mjs` | `done` |
-| `INV-012` | Bounded `CODEMAP.md` + drift exit codes | `#29` | `scan-repo.mjs` | `tests/aac.test.mjs` | `done` |
-| `INV-013` | Warn-first & v1/v2 backward compatibility | `#30`, `#33`, `#34`, `#35` | `harness-config.cjs`, `policy-rules.cjs`, `validate-board.mjs` | `tests/aac.test.mjs` | `done` |
-| `INV-014` | Safe `initCommand` & preset execution | `#30`, `#36` | `harness-config.cjs`, `bin/cli.mjs` | `tests/aac.test.mjs` | `done` |
-| `INV-015` | `AGENTS.md < 2,500 B` pure map | `#31` | `AGENTS.md` | `tests/aac.test.mjs` | `done` |
-| `NFR-001` | `AGENTS.md < 2,500 B`, desc budget `< 6,000` | `#31`, `#37` | `AGENTS.md`, skills | `tests/aac.test.mjs` | `done` |
-| `NFR-002` | `CODEMAP <= 18,000 B`, `< 3,000 ms` | `#29` | `scan-repo.mjs` | `tests/aac.test.mjs` | `done` |
-| `NFR-003` | `SessionStart` drift probe `< 50 ms` | `#29` | `session-start.cjs` | `tests/aac.test.mjs` | `done` |
-| `NFR-004` | `post-edit.cjs` sensor `< 10 ms` | `#33` | `post-edit.cjs` | `tests/aac.test.mjs` | `done` |
-| `NFR-005` | `eval:smoke` `< 20 s`, `$0`, 0 network | `#37` | `tests/evals/run-evals.mjs` | `npm run eval:smoke` | `done` |
-| `SEC-001` | Path containment / symlink rejection | `#29`, `#32`, `#36` | `scan-repo.mjs`, `project-init`, `bin/cli.mjs` | `tests/aac.test.mjs` | `done` |
-| `SEC-002` | Prototype-key & shell-injection prevention | `#30`, `#36` | `harness-config.cjs`, `bin/cli.mjs` | `tests/aac.test.mjs` | `done` |
-| `SEC-003` | Secret non-echoing & fail-safe guards | `#33` | `policy-rules.cjs`, `stop-quality.cjs` | `tests/aac.test.mjs` | `done` |
-| `ERR-001` | Missing/stale index exit `2` + hint | `#29` | `scan-repo.mjs` | `tests/aac.test.mjs` | `done` |
-| `ERR-002` | Invalid `harness.json` / version mismatch | `#30`, `#38` | `harness-config.cjs`, release files | `tests/aac.test.mjs` | `done` |
-| `ERR-003` | Scope drift warn/strict exit codes | `#34` | `validate-board.mjs` | `tests/aac.test.mjs` | `done` |
-| `ERR-004` | `doctor` warn/fail/`--strict` exit codes | `#36` | `bin/cli.mjs doctor` | `tests/aac.test.mjs` | `done` |
+| Source ID | Outcome | Ticket(s) | Public seam | Check | Status |
+|---|---|---|---|---|---|
+| REQ-019 | Resume the correct task with bounded context | #47 | SessionStart and --brief | Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. | ready |
+| REQ-020 | Retire stale instructions and isolate session memory | #48 | handoff and lesson lookup | Resume a paused #39 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. | ready |
+| REQ-021 | Make tickets independently executable | #49 | ticket brief and authoring review | Give a cold reader only --brief=#39 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. | ready |
+| REQ-022 | Choose the smallest correct design using real callers | #50 | design rationale and review | Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. | ready |
+| REQ-023 | Test the strength of behavioral assertions | #51 | public behavior regression review | Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. | ready |
+| REQ-018 | Make Red Green Refactor evidence reproducible | #46 | ticket and handoff templates | a behavior change is handed off → record the initial expected failure, passing rerun, refactor and full verification commands with exits | ready |
+| INV-103 | Make Red Green Refactor evidence reproducible | #46 | ticket and handoff templates | proof is missing or a timeout occurs → mark evidence incomplete and leave acceptance unpassed | ready |
+| REQ-024 | Design around the primary task and real content | #52 | design brief and screen critique | Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. | ready |
+| REQ-025 | Distinguish rendered UX evidence from static review | #53 | visual critique and review evidence | Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. | ready |
+| REQ-026 | Prove performance changes against representative work | #54 | performance review | Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. | ready |
+| REQ-027 | Measure context cost without losing decisions | #55 | cold start and compacted resume | Replay #39 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. | blocked |
+| REQ-011 | Restore tamper detection for the main suite | #39 | PreToolUse, audit-diff and Stop | a real skip is added beside inert skip text → flag the executable skip across all three checks while accepting the fixture | ready |
+| SEC-101 | Restore tamper detection for the main suite | #39 | PreToolUse, audit-diff and Stop | a synthetic credential matches a protected pattern → report only the rule and location with redaction | ready |
+| REQ-012 | Measure and reduce full-suite Stop latency | #40 | Stop JSON and npm test | an uncached full run completes within budget → report success only after every selected gate passes | ready |
+| NFR-101 | Measure and reduce full-suite Stop latency | #40 | Stop JSON and npm test | a child exceeds the shared deadline or exits nonzero → return incomplete verification before host timeout, reap children and leave no success cache | ready |
+| REQ-013 | Deny recoverable guard failures | #41 | both PreToolUse wrappers | input is malformed, oversized or the module cannot load → emit one valid deny JSON response, exit 0 and expose no input | ready |
+| SEC-102 | Deny recoverable guard failures | #41 | both PreToolUse wrappers | a valid policy decision is returned → preserve normal allow, ask, force_ask and deny semantics | ready |
+| REQ-014 | Prevent premature Stop evidence | #42 | Stop stdin and cache | fullyIdle is false during a delayed write → withhold success, invalidate stale evidence and request one bounded recheck | ready |
+| INV-101 | Prevent premature Stop evidence | #42 | Stop stdin and cache | continuationActive is true or termination is user cancellation → avoid forced continuation and never manufacture a pass | ready |
+| REQ-016 | Align runtime coverage and static checks | #44 | Verify workflow | a tracked CJS or MJS file has invalid syntax → fail verification with a file location | ready |
+| INV-102 | Align runtime coverage and static checks | #44 | Verify workflow | the compatibility matrix runs → include Windows Node 22, retain existing jobs and document actual versions | ready |
+| REQ-017 | Verify the distributable CLI offline | #45 | npm run pack:check | required CLI files exist and local configuration is absent → run the packed CLI help in an empty temporary directory and clean up | ready |
+| SEC-103 | Verify the distributable CLI offline | #45 | npm run pack:check | a required file is absent or memory, credentials or workspace configuration are included → fail before execution and identify only the offending path | ready |
+| REQ-015 | Discover tests and enforce zero unexpected skips | #43 | npm test and CI | a second nested *.test.mjs module is introduced → execute it once and propagate a failing assertion | blocked |
+| ERR-101 | Discover tests and enforce zero unexpected skips | #43 | npm test and CI | a test is skipped or no tests are discovered → fail CI with a count and preserve genuine runner failures | blocked |
+| REQ-028 | Evaluate actual agent work with paired cases | #56 | agent output evaluation report | Run matched tasks for a shared limit, failed form and stale handoff. Blind the reviewer to labels. Include a missing render and a false PASS as controls. | ready |
 
-## 4. Session Handover Log
+## 4. Lifecycle
 
-| Date | Ticket | Snapshot / SHA | Checks Verified | Next Ticket |
-| :--- | :--- | :--- | :--- | :--- |
-| `2026-12-26` | `Initialized` | `7d918f3e` (`v6.8.0`) | DDR, ADR-0007, spec, board created | `#29` |
-| `2026-12-26` | `#29`–`#31` | `b1eb1fe5` | Wave 1 committed | `#32` |
-| `2026-12-26` | `#32`–`#34` | `ea4f496a` | Wave 2 committed | `#35` |
-| `2026-12-26` | `#35`–`#36` | `9575743a` | Wave 3 committed | `#37` |
-| `2026-12-26` | `#37`–`#38` | `634b4665` | Wave 4–5 committed; deep pre-release audit remediations applied locally | `Release` |
-
-## 5. Completion Gate & Lifecycle
-
-- **Transitions**: `blocked → ready → in-progress → in-review → done`. `STATE.json` is canonical; run `validate-board.mjs .agents/memory/sprint/STATE.json --sync --check-locks` after every status change.
-- **Fresh-Context-Per-Ticket Default**: Finish 1 verified ticket per fresh session (`#29` → `#30` → `#31` → `#32` → `#33` → `#34` → `#35` → `#36` → `#37` → `#38`).
+Use --resume then --brief for the selected ticket. Sync after each transition. Record verification in the ticket and current handoff. Historical evidence is isolated in archive/.

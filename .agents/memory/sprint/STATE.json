@@ -1,932 +1,1385 @@
 {
-  "version": 1,
-  "feature": "enterprise-harness-v7",
-  "spec": ".agents/memory/specs/enterprise-harness-v7.md",
-  "ddr": ".agents/memory/discovery/enterprise-harness-v7.md",
-  "goal": "Upgrade @rafaelghif/aac-core to v7.0.0 with zero-LLM CODEMAP & drift detection, docs/ greenfield lifecycle (project-init), slim AGENTS.md map, harness.json v2 + 6 presets, warn-first/strict enterprise sensors, typed Ticketing v2 with --check-scope, aac doctor CLI, and zero-network eval suite.",
+  "version": 2,
+  "feature": "production-quality",
+  "spec": ".agents/memory/specs/production-quality.md",
+  "ddr": ".agents/memory/discovery/production-quality.md",
+  "goal": "Improve agent continuity, engineering decisions, UI quality and delivery evidence. Verify runtime guards and distribution before release.",
   "verificationCommand": "npm test && npm run eval:smoke && npm run pack:check",
-  "boardStatus": "DONE",
+  "boardStatus": "READY",
   "decisions": [
     {
-      "id": "DEC-001",
-      "statement": "Store living application artifacts in docs/ (docs/PRD.md, docs/ARCHITECTURE.md, docs/SCHEMA.md, docs/openapi.yaml) and keep agent workspace/index artifacts in .agents/memory/ (CODEMAP.md, discovery/, specs/, sprint/, adr/, LESSONS.md).",
-      "rejected": "Placing all artifacts in .agents/memory/project/ or making paths configurable by default.",
+      "id": "DEC-011",
+      "statement": "Keep executable tests under tamper and secret checks. Isolate inert detector samples.",
+      "rejected": "Exempting tests/aac.test.mjs wholesale.",
+      "locked": true,
       "appliesTo": [
-        "#29",
-        "#31",
-        "#32",
-        "#35"
+        "#39"
+      ]
+    },
+    {
+      "id": "DEC-012",
+      "statement": "Pertahankan suite penuh, profil dan optimalkan dulu, laporkan timeout sebagai belum terverifikasi (Recommended)",
+      "rejected": "Izinkan subset lokal dengan status parsial, wajib suite penuh di CI",
+      "locked": true,
+      "appliesTo": [
+        "#40"
+      ]
+    },
+    {
+      "id": "DEC-013",
+      "statement": "Tolak kegagalan internal dengan deny, pertahankan keputusan normal (Recommended)",
+      "rejected": "Pertahankan force_ask dan perjelas dokumentasi",
+      "locked": true,
+      "appliesTo": [
+        "#41"
+      ]
+    },
+    {
+      "id": "DEC-014",
+      "statement": "Require stable evidence before claiming successful verification.",
+      "rejected": "Assuming another Stop event will arrive.",
+      "locked": true,
+      "appliesTo": [
+        "#42"
+      ]
+    },
+    {
+      "id": "DEC-015",
+      "statement": "Discover all project test modules and fail CI on unexpected skips.",
+      "rejected": "Relying on one explicit test path.",
+      "locked": true,
+      "appliesTo": [
+        "#43"
+      ]
+    },
+    {
+      "id": "DEC-016",
+      "statement": "Keep the documented CI matrix accurate and verify Windows Node 22.",
+      "rejected": "Claiming unsupported coverage.",
+      "locked": true,
+      "appliesTo": [
+        "#44"
+      ]
+    },
+    {
+      "id": "DEC-017",
+      "statement": "Check package inventory and run the packed CLI in isolation.",
+      "rejected": "Treating a dry-run listing as an assertion.",
+      "locked": true,
+      "appliesTo": [
+        "#45"
+      ]
+    },
+    {
+      "id": "DEC-018",
+      "statement": "Require public-seam failure and passing evidence per behavioral change.",
+      "rejected": "Inferring TDD order from a green snapshot.",
+      "locked": true,
+      "appliesTo": [
+        "#46"
+      ]
+    },
+    {
+      "id": "DEC-019",
+      "statement": "Keep bounded reads and one authoritative next action across size boundaries.",
+      "rejected": "Increasing context reads with board size.",
+      "appliesTo": [
+        "#47"
       ],
       "locked": true
     },
     {
-      "id": "DEC-002",
-      "statement": "New v7.0 sensors (staleIndex, scopeDrift, sqlGuard, prodConsole, localhostUrl) default to warn/ask mode with opt-in strict mode via .agents/harness.json and CI. Existing secret, test-tampering, and git-destructive guards remain strict.",
-      "rejected": "Hard-blocking all new sensors immediately on legacy repos or blocking only SQL and secrets.",
+      "id": "DEC-020",
+      "statement": "Separate current work, historical evidence and reusable knowledge.",
+      "rejected": "Treating a grep hit or old handoff as current authority.",
       "appliesTo": [
-        "#30",
-        "#33",
-        "#34",
-        "#35"
+        "#48"
       ],
       "locked": true
     },
     {
-      "id": "DEC-003",
-      "statement": "Deliver full v7.0 scope across P0 (CODEMAP + stale-index + greenfield lifecycle), P1 (Ticketing v2 + harness.json v2 + 6 presets + SQL/code/remediation sensors), and P2 (aac doctor + mini eval suite + slim AGENTS.md map + 7.0.0 release).",
-      "rejected": "P0+P1 only or P0 only.",
+      "id": "DEC-021",
+      "statement": "Require a cold reader to locate the seam and demonstrate an expected failure without a full board read.",
+      "rejected": "Accepting populated headings as proof of readiness.",
       "appliesTo": [
-        "#29",
-        "#30",
-        "#31",
-        "#32",
-        "#33",
-        "#34",
-        "#35",
-        "#36",
-        "#37",
-        "#38"
+        "#49"
       ],
       "locked": true
     },
     {
-      "id": "DEC-004",
-      "statement": "Add one lightweight router skill .agents/skills/project-init/ (Greenfield vs Brownfield vs Bugfix + non-destructive docs/ templates + optional init check) and slim AGENTS.md to a pure map under 2,500 UTF-8 bytes.",
-      "rejected": "Splitting into 3 separate skills (prd, architecture, schema) or adding zero new skills.",
+      "id": "DEC-022",
+      "statement": "Compare the simplest change and a shared abstraction by ownership, change pressure and failure modes.",
+      "rejected": "Using duplication count or a fixed complexity slogan as the design decision.",
       "appliesTo": [
-        "#31",
-        "#32",
-        "#35"
+        "#50"
       ],
       "locked": true
     },
     {
-      "id": "DEC-005",
-      "statement": "Implement zero-LLM deterministic CODEMAP.md and drift hash engine directly inside scan-repo.mjs (--codemap, --write-codemap, --check-stale) with indexedAtCommit, manifestHash, schemaHash, fileCount, bounded to codemap.maxBytes (default 18000 bytes).",
-      "rejected": "External AST binary, tree-sitter, or vector DB/embeddings indexer.",
+      "id": "DEC-023",
+      "statement": "Use a relevant counterexample and a refactor control for risky behaviors.",
+      "rejected": "Equating command history with effective assertions.",
       "appliesTo": [
-        "#29",
-        "#35"
+        "#51"
       ],
       "locked": true
     },
     {
-      "id": "DEC-006",
-      "statement": "Extend harness-config.cjs backward-compatibly (accept version 1 or 2) with enforcement, codemap, sqlGuard, ticketScope, and initCommand plus 6 enterprise stack presets under .agents/harness-presets/ managed by bin/cli.mjs.",
-      "rejected": "Breaking version 2 only schema rejecting existing v1 configs.",
+      "id": "DEC-024",
+      "statement": "Evaluate hierarchy, typography, spacing, copy and action placement against the actual workflow.",
+      "rejected": "Applying one visual recipe or a universal style blacklist.",
       "appliesTo": [
-        "#30"
+        "#52"
       ],
       "locked": true
     },
     {
-      "id": "DEC-007",
-      "statement": "Upgrade Ticketing v2 backward-compatibly with optional type, sliceType, contractRefs, migrationRef, adrRefs, top-level initCommand, --check-scope, and maxTouchpoints ceiling warning (default 8) while keeping legacy v1 STATE.json boards valid.",
-      "rejected": "Breaking mandatory ticket schema change.",
+      "id": "DEC-025",
+      "statement": "Separate observed behavior, static inference and untested states for each relevant viewport.",
+      "rejected": "Calling a static checklist a rendered or accessibility pass.",
       "appliesTo": [
-        "#34",
-        "#35"
+        "#53"
       ],
       "locked": true
     },
     {
-      "id": "DEC-008",
-      "statement": "Add aac doctor [--target <dir>] [--strict] [--json] [--run-init] inside bin/cli.mjs as a read-only doc-gardening and health audit that never executes initCommand without explicit --run-init.",
-      "rejected": "Separate standalone CLI binary or implicit command execution during doctor.",
+      "id": "DEC-026",
+      "statement": "Map each performance claim to a workload, a relevant budget and correctness checks.",
+      "rejected": "Assuming asymptotic complexity proves measured performance.",
       "appliesTo": [
-        "#36"
+        "#54"
       ],
       "locked": true
     },
     {
-      "id": "DEC-009",
-      "statement": "Add a deterministic zero-network mini eval suite under tests/evals/ (npm run eval:smoke) excluded from the published npm tarball.",
-      "rejected": "Paid LLM-in-the-loop evals or shipping eval fixtures in npm tarball.",
+      "id": "DEC-027",
+      "statement": "Read the brief first, expand only unresolved references and compare equivalent sessions.",
+      "rejected": "Counting disk bytes as billed tokens or dropping constraints to optimize cost.",
       "appliesTo": [
-        "#37"
+        "#55"
       ],
       "locked": true
     },
     {
-      "id": "DEC-010",
-      "statement": "Execute atomic major release lockstep bump 6.8.0 -> 7.0.0 in #38 with CHANGELOG.md migration guide; never commit, tag, push, or publish without explicit user authorization.",
-      "rejected": "Minor bump 6.9.0 or unrequested commit/tag/push.",
+      "id": "DEC-028",
+      "statement": "Keep deterministic smoke checks separate from observed agent performance.",
+      "rejected": "Awarding a pass for checklist language or averaging away a critical failure.",
       "appliesTo": [
-        "#38"
+        "#56"
       ],
       "locked": true
     }
   ],
   "tickets": [
     {
-      "id": "#29",
+      "id": "#47",
       "wave": "Wave 1",
-      "title": "Zero-LLM CODEMAP.md Generator & Missing/Stale Index Drift Detection",
-      "file": "tickets/29-codemap-and-stale-drift.md",
-      "status": "done",
+      "title": "Resume the correct task with bounded context",
+      "type": "bug",
+      "sliceType": "vertical",
+      "file": "tickets/47-bounded-resume.md",
+      "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
       "outOfScope": [
-        "harness-config.cjs (owned by #30)",
-        "post-edit.cjs / stop-quality.cjs (owned by #33)",
-        "Third-party npm dependencies"
+        "Release actions, unrelated rewrites and live customer data"
       ],
       "doNotInvent": [
-        "Do NOT add runtime npm deps or auto-edit CONTEXT.md during --write-codemap"
+        "Increasing context reads with board size."
       ],
       "touchpoints": [
-        "MODIFY .agents/skills/index-project/scripts/scan-repo.mjs",
-        "MODIFY .agents/session-start.cjs",
-        "MODIFY .agents/skills/index-project/SKILL.md",
-        "MODIFY tests/aac.test.mjs"
+        "EDIT .agents/session-start.cjs",
+        "EDIT .agents/skills/handoff/SKILL.md",
+        "EDIT .agents/skills/implement/SKILL.md",
+        "EDIT tests/aac.test.mjs"
       ],
       "steps": [
         {
-          "text": "Step 1: Extend scan-repo.mjs with drift hashes, polyglot extractors, bounded --codemap, atomic --write-codemap, and --check-stale",
-          "done": true
+          "text": "Red — Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. Capture the baseline gap or mark it unverified.",
+          "done": false
         },
         {
-          "text": "Step 2: Update session-start.cjs to detect missing/unindexed CONTEXT.md and stale CODEMAP.md manifestHash in < 50 ms",
-          "done": true
+          "text": "Green — Keep bounded reads and one authoritative next action across size boundaries. Apply the change at .agents/session-start.cjs:39–86.",
+          "done": false
         },
         {
-          "text": "Step 3: Update index-project/SKILL.md with --check-stale and --write-codemap workflow",
-          "done": true
-        },
-        {
-          "text": "Step 4: Add public-seam tests in tests/aac.test.mjs, run npm test, audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Review — keep that note out of active instructions and request only the selected brief and relevant progress tail. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN scan-repo.mjs --write-codemap runs on a fixture repo, THE script SHALL atomically write .agents/memory/CODEMAP.md containing indexedAtCommit, manifestHash, schemaHash, fileCount, exports/routes/DB/env sections, and byte length <= codemap.maxBytes.",
+          "ears": "WHEN state is 65535, 65536 or 65537 bytes with a stale Markdown mirror, THE system SHALL select the canonical in-review ticket before in-progress and ready or direct the user to --resume if state is unavailable",
           "decRefs": [
-            "DEC-005"
+            "DEC-019"
           ],
-          "passes": true,
-          "evidence": "npm test (task-939 -> exit 0, 26/26 pass; v7 codemap/drift #29 passed incl. 4096 B truncation)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN a manifest or schema file changes after --write-codemap, THE scan-repo.mjs --check-stale command SHALL exit 2 with the --write-codemap remediation command, and exit 0 immediately after regenerating.",
+          "ears": "WHEN a scratch note belongs to another task or branch, THE system SHALL keep that note out of active instructions and request only the selected brief and relevant progress tail",
           "decRefs": [
-            "DEC-005"
+            "DEC-019"
           ],
-          "passes": true,
-          "evidence": "npm test (task-939 -> exit 0; verified exit 2 on missing/manifest/SQL drift and exit 0 after regenerate)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "IF CONTEXT.md is missing, contains template placeholders, or CODEMAP.md manifestHash mismatches, THE session-start.cjs hook SHALL emit a non-empty [AAC SessionStart] warning within 50 ms, while skipping symlink escapes in scan-repo.mjs.",
-          "decRefs": [
-            "DEC-001",
-            "DEC-005"
-          ],
-          "passes": true,
-          "evidence": "npm test (task-939 -> exit 0; verified < 50 ms probes + hasProjectManifest gating + symlink rejection exit 1)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "scan-repo.mjs --codemap / --write-codemap / --check-stale (exit 0 fresh / 2 stale or missing / 1 error)",
-        ".agents/memory/CODEMAP.md header (aac-codemap + aac-manifests)",
-        "session-start.cjs exports { buildSessionStart, checkIndexDrift, computeManifestHash }"
+        "SessionStart and --brief"
       ],
-      "reviewVerdict": "APPROVE",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#30",
+      "id": "#48",
       "wave": "Wave 1",
-      "title": "harness.json v2 Backward-Compatible Schema & 6 Enterprise Stack Presets",
-      "file": "tickets/30-harness-v2-and-presets.md",
-      "status": "done",
+      "title": "Retire stale instructions and isolate session memory",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/48-memory-lifecycle.md",
+      "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
       "outOfScope": [
-        "policy-rules.cjs / post-edit.cjs / stop-quality.cjs (owned by #33)",
-        "aac doctor (owned by #36)",
-        "Repo .agents/harness.json"
+        "Release actions, unrelated rewrites and live customer data"
       ],
       "doNotInvent": [
-        "Do NOT weaken FORBIDDEN_KEYS, MAX_CONFIG_BYTES, or Windows metacharacter checks",
-        "Do NOT invent unverified third-party CLI tool names as required defaults"
+        "Treating a grep hit or old handoff as current authority."
       ],
       "touchpoints": [
-        "MODIFY .agents/harness-config.cjs",
-        "MODIFY .agents/harness.example.json",
-        "CREATE .agents/harness-presets/node-ts.json",
-        "CREATE .agents/harness-presets/flutter.json",
-        "CREATE .agents/harness-presets/go.json",
-        "CREATE .agents/harness-presets/python-fastapi.json",
-        "CREATE .agents/harness-presets/rust.json",
-        "CREATE .agents/harness-presets/jvm.json",
-        "MODIFY bin/cli.mjs",
-        "MODIFY tests/aac.test.mjs"
+        "EDIT .agents/skills/handoff/SKILL.md",
+        "EDIT .agents/skills/handoff/resources/handoff-template.md",
+        "EDIT .agents/skills/self-learn/SKILL.md",
+        "EDIT .agents/skills/implement/SKILL.md",
+        "EDIT .agents/skills/code-review/SKILL.md"
       ],
       "steps": [
         {
-          "text": "Step 1: Extend harness-config.cjs for version 1|2 with enforcement, codemap, sqlGuard, ticketScope, and initCommand",
-          "done": true
+          "text": "Red — Resume a paused #39 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. Capture the baseline gap or mark it unverified.",
+          "done": false
         },
         {
-          "text": "Step 2: Update harness.example.json and author all 6 presets under .agents/harness-presets/",
-          "done": true
+          "text": "Green — Separate current work, historical evidence and reusable knowledge. Apply the change at .agents/skills/handoff/SKILL.md:17–28.",
+          "done": false
         },
         {
-          "text": "Step 3: Add .agents/harness-presets/ to bin/cli.mjs MANAGED_PREFIXES and install/upgrade loop",
-          "done": true
-        },
-        {
-          "text": "Step 4: Add v7 harness v2 & presets tests, run npm test, audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Review — follow current locked scope, validate the referenced guard and surface unresolved conflicts before editing. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN validateHarnessConfig parses an existing version 1 config, THE validator SHALL succeed and populate normalized defaults (enforcement all warn, codemap.maxBytes 18000, sqlGuard.allowDestructive false, ticketScope.maxTouchpoints 8, initCommand null).",
+          "ears": "WHEN a new task supersedes a completed release after compaction, THE system SHALL produce one current handoff within 2048 bytes with branch, base, scope, pending checks and next action",
           "decRefs": [
-            "DEC-002",
-            "DEC-006"
+            "DEC-020"
           ],
-          "passes": true,
-          "evidence": "npm test (task-939 -> exit 0, 26/26 pass; v1 backward-compat assertions green)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN every JSON file in .agents/harness-presets/ is passed through validateHarnessConfig, THE validator SHALL accept all 6 presets (node-ts, flutter, go, python-fastapi, rust, jvm) and bin/cli.mjs init/upgrade/uninstall SHALL manage .agents/harness-presets/.",
+          "ears": "WHEN a matching lesson is promoted, superseded or conflicts with a current decision, THE system SHALL follow current locked scope, validate the referenced guard and surface unresolved conflicts before editing",
           "decRefs": [
-            "DEC-006"
+            "DEC-020"
           ],
-          "passes": true,
-          "evidence": "npm test && npm run pack:check (task-939 -> exit 0; all 6 presets validated, packed, and init/uninstall tested)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "IF harness.json contains __proto__, an unknown key, invalid enforcement value, or non-array initCommand, THE validator SHALL throw a fail-closed error explaining the valid contract.",
-          "decRefs": [
-            "DEC-006"
-          ],
-          "passes": true,
-          "evidence": "npm test (task-939 -> exit 0; 14 fail-closed security/bounds cases throw Invalid harness.json)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "harness-config.cjs validateHarnessConfig/loadHarnessConfig v1|v2 normalized object ({ enforcement, codemap, sqlGuard, ticketScope, initCommand })",
-        ".agents/harness-presets/{node-ts,flutter,go,python-fastapi,rust,jvm}.json",
-        "bin/cli.mjs MANAGED_PREFIXES includes .agents/harness-presets/"
+        "handoff and lesson lookup"
       ],
-      "reviewVerdict": "APPROVE",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#31",
+      "id": "#49",
       "wave": "Wave 1",
-      "title": "Slim AGENTS.md to Pure Enterprise Router Map (< 2,500 B)",
-      "file": "tickets/31-slim-agents-map.md",
-      "status": "done",
+      "title": "Make tickets independently executable",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/49-ticket-quality.md",
+      "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
       "outOfScope": [
-        ".agents/rules/*.md",
-        ".agents/skills/*",
-        "Dropping any invariant checked by tests/aac.test.mjs"
+        "Release actions, unrelated rewrites and live customer data"
       ],
       "doNotInvent": [
-        "Do NOT invent slash commands other than /project-init"
+        "Accepting populated headings as proof of readiness."
       ],
       "touchpoints": [
-        "MODIFY AGENTS.md",
-        "MODIFY tests/aac.test.mjs"
+        "EDIT .agents/skills/to-tickets/SKILL.md",
+        "EDIT .agents/skills/to-tickets/resources/ticket-template.md",
+        "EDIT .agents/skills/to-spec/resources/spec-template.md",
+        "EDIT .agents/skills/implement/SKILL.md"
       ],
       "steps": [
         {
-          "text": "Step 1: Read all AGENTS.md assertions in tests/aac.test.mjs",
-          "done": true
+          "text": "Red — Give a cold reader only --brief=#39 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. Capture the baseline gap or mark it unverified.",
+          "done": false
         },
         {
-          "text": "Step 2: Rewrite AGENTS.md as a < 2,500 B pure router map covering Greenfield/Brownfield/Bugfix and all 8 rules",
-          "done": true
+          "text": "Green — Require a cold reader to locate the seam and demonstrate an expected failure without a full board read. Apply the change at .agents/memory/sprint/tickets/39-suite-integrity.md:10–30.",
+          "done": false
         },
         {
-          "text": "Step 3: Add strict < 2,500 B assertion in tests/aac.test.mjs",
-          "done": true
-        },
-        {
-          "text": "Step 4: Run wc -c AGENTS.md, npm test, audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Review — return it for clarification or splitting and keep the dependent work blocked. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN AGENTS.md UTF-8 byte size is measured, THE size SHALL be strictly < 2,500 bytes.",
+          "ears": "WHEN a ticket is created from a multi-outcome spec, THE system SHALL show one observable outcome, named caller and reusable symbol, exact focused check, fixture, failure oracle and exclusions",
           "decRefs": [
-            "DEC-004"
+            "DEC-021"
           ],
-          "passes": true,
-          "evidence": "wc -c AGENTS.md -> 2347 bytes; npm test (task-939 -> exit 0, 26/26 pass)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN tests/aac.test.mjs inspects AGENTS.md, THE file SHALL reference all 8 .agents/rules/*.md files, Greenfield/Brownfield/Bugfix routing (including /project-init, CODEMAP.md, docs/, .agents/memory/), and pass every existing invariant check.",
+          "ears": "WHEN a brief repeats generic steps or depends on an unfinished contract, THE system SHALL return it for clarification or splitting and keep the dependent work blocked",
           "decRefs": [
-            "DEC-001",
-            "DEC-004"
+            "DEC-021"
           ],
-          "passes": true,
-          "evidence": "npm test (task-939 -> exit 0; P1-6, v6.7.2, ui-ux, and v7 agents map #31 all green)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "AGENTS.md (2,347 B pure router map referencing /project-init, CODEMAP.md, docs/, .agents/memory/, and all 8 rules)"
+        "ticket brief and authoring review"
       ],
-      "reviewVerdict": "APPROVE",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#32",
+      "id": "#50",
+      "wave": "Wave 1",
+      "title": "Choose the smallest correct design using real callers",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/50-simple-design.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
+      "outOfScope": [
+        "Release actions, unrelated rewrites and live customer data"
+      ],
+      "doNotInvent": [
+        "Using duplication count or a fixed complexity slogan as the design decision."
+      ],
+      "touchpoints": [
+        "EDIT .agents/skills/codebase-design/SKILL.md",
+        "EDIT .agents/skills/implement/SKILL.md",
+        "EDIT .agents/skills/code-review/references/review-rubric.md",
+        "EDIT .agents/rules/coding-standards.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. Capture the baseline gap or mark it unverified.",
+          "done": false
+        },
+        {
+          "text": "Green — Compare the simplest change and a shared abstraction by ownership, change pressure and failure modes. Apply the change at .agents/skills/codebase-design/SKILL.md:26–27.",
+          "done": false
+        },
+        {
+          "text": "Review — avoid speculative frameworks and explain why local code or a small extension wins. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN two callers share a domain invariant but use different transports, THE system SHALL reuse the invariant at one owner and keep adapter concerns local with both callers tested",
+          "decRefs": [
+            "DEC-022"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN similar syntax represents independent policies or only one caller exists, THE system SHALL avoid speculative frameworks and explain why local code or a small extension wins",
+          "decRefs": [
+            "DEC-022"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "design rationale and review"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#51",
+      "wave": "Wave 1",
+      "title": "Test the strength of behavioral assertions",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/51-behavioral-tdd.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
+      "outOfScope": [
+        "Release actions, unrelated rewrites and live customer data"
+      ],
+      "doNotInvent": [
+        "Equating command history with effective assertions."
+      ],
+      "touchpoints": [
+        "EDIT .agents/skills/tdd/SKILL.md",
+        "EDIT .agents/skills/tdd/examples/tdd-seam-example.md",
+        "EDIT .agents/rules/testing.md",
+        "EDIT .agents/skills/code-review/references/review-rubric.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. Capture the baseline gap or mark it unverified.",
+          "done": false
+        },
+        {
+          "text": "Green — Use a relevant counterexample and a refactor control for risky behaviors. Apply the change at .agents/skills/tdd/SKILL.md:19–27.",
+          "done": false
+        },
+        {
+          "text": "Review — reject false Red evidence and replace private coupling with a public oracle. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a boundary implementation is deliberately wrong in a disposable example, THE system SHALL demonstrate the assertion rejects the wrong observable value and accepts the correct behavior",
+          "decRefs": [
+            "DEC-023"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN only setup fails or a behavior-preserving refactor breaks the test, THE system SHALL reject false Red evidence and replace private coupling with a public oracle",
+          "decRefs": [
+            "DEC-023"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "public behavior regression review"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#46",
       "wave": "Wave 2",
-      "title": "Add project-init Router Skill & Non-Destructive docs/ Enterprise Templates",
-      "file": "tickets/32-project-init-skill.md",
-      "status": "done",
+      "type": "chore",
+      "sliceType": "vertical",
+      "title": "Make Red Green Refactor evidence reproducible",
+      "file": "tickets/46-tdd-proof.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
+      "outOfScope": [
+        "Publishing or changing unrelated policies"
+      ],
+      "doNotInvent": [
+        "Inferring TDD order from a green snapshot."
+      ],
+      "touchpoints": [
+        "EDIT .agents/skills/tdd/SKILL.md",
+        "EDIT .agents/skills/to-tickets/resources/ticket-template.md",
+        "EDIT .agents/skills/handoff/resources/progress-template.md",
+        "EDIT tests/aac.test.mjs"
+      ],
+      "steps": [
+        {
+          "text": "Red — Walk a public regression through failing, passing and refactored revisions. Compare the handoff against a setup-only failure and an interrupted verification.",
+          "done": false
+        },
+        {
+          "text": "Green — record the initial expected failure, passing rerun, refactor and full verification commands with exits. Also mark evidence incomplete and keep acceptance pending.",
+          "done": false
+        },
+        {
+          "text": "Refactor — Reuse .agents/skills/tdd/SKILL.md:8 and .agents/skills/implement/SKILL.md:35. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a behavior change is handed off, THE system SHALL record the initial expected failure, passing rerun, refactor and full verification commands with exits",
+          "decRefs": [
+            "DEC-018"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN proof is missing or a timeout occurs, THE system SHALL mark evidence incomplete and keep acceptance pending",
+          "decRefs": [
+            "DEC-018"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "ticket and handoff templates"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#52",
+      "wave": "Wave 2",
+      "title": "Design around the primary task and real content",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/52-product-design.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
+      "outOfScope": [
+        "Release actions, unrelated rewrites and live customer data"
+      ],
+      "doNotInvent": [
+        "Applying one visual recipe or a universal style blacklist."
+      ],
+      "touchpoints": [
+        "EDIT .agents/skills/ui-ux-design/SKILL.md",
+        "EDIT .agents/skills/ui-ux-design/resources/design-brief-template.md",
+        "EDIT .agents/skills/ui-ux-design/references/visual-craft-and-tokens.md",
+        "EDIT .agents/rules/ui-and-dry.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. Capture the baseline gap or mark it unverified.",
+          "done": false
+        },
+        {
+          "text": "Green — Evaluate hierarchy, typography, spacing, copy and action placement against the actual workflow. Apply the change at .agents/skills/ui-ux-design/SKILL.md:14–31.",
+          "done": false
+        },
+        {
+          "text": "Review — remove it or justify its role using real content, navigation and brand constraints. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN the same data supports operator triage and customer self-service, THE system SHALL derive different reading order, primary action and density from each task using existing product primitives",
+          "decRefs": [
+            "DEC-024"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN a generic hero, KPI card grid or decorative effect has no task rationale, THE system SHALL remove it or justify its role using real content, navigation and brand constraints",
+          "decRefs": [
+            "DEC-024"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "design brief and screen critique"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#53",
+      "wave": "Wave 2",
+      "title": "Distinguish rendered UX evidence from static review",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/53-visual-evidence.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
+      "outOfScope": [
+        "Release actions, unrelated rewrites and live customer data"
+      ],
+      "doNotInvent": [
+        "Calling a static checklist a rendered or accessibility pass."
+      ],
+      "touchpoints": [
+        "EDIT .agents/skills/ui-ux-design/references/visual-critique-checklist.md",
+        "EDIT .agents/skills/code-review/SKILL.md",
+        "EDIT .agents/skills/implement/SKILL.md",
+        "EDIT .agents/skills/browsing/SKILL.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. Capture the baseline gap or mark it unverified.",
+          "done": false
+        },
+        {
+          "text": "Green — Separate observed behavior, static inference and untested states for each relevant viewport. Apply the change at .agents/skills/ui-ux-design/references/visual-critique-checklist.md:7–15.",
+          "done": false
+        },
+        {
+          "text": "Review — label visual behavior unverified, list the missing states and give the exact follow-up without inventing screenshots. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a rendered form has long Indonesian text, a sticky footer and a failed submission, THE system SHALL verify desktop and mobile task completion, visible keyboard focus, reflow, retained input and recovery with before and after evidence",
+          "decRefs": [
+            "DEC-025"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN only source inspection is available, THE system SHALL label visual behavior unverified, list the missing states and give the exact follow-up without inventing screenshots",
+          "decRefs": [
+            "DEC-025"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "visual critique and review evidence"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#54",
+      "wave": "Wave 2",
+      "title": "Prove performance changes against representative work",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/54-performance-evidence.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
+      "outOfScope": [
+        "Release actions, unrelated rewrites and live customer data"
+      ],
+      "doNotInvent": [
+        "Assuming asymptotic complexity proves measured performance."
+      ],
+      "touchpoints": [
+        "EDIT .agents/skills/perf-audit/SKILL.md",
+        "EDIT .agents/skills/implement/SKILL.md",
+        "EDIT .agents/skills/code-review/references/review-rubric.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. Capture the baseline gap or mark it unverified.",
+          "done": false
+        },
+        {
+          "text": "Green — Map each performance claim to a workload, a relevant budget and correctness checks. Apply the change at .agents/skills/perf-audit/SKILL.md:8–23.",
+          "done": false
+        },
+        {
+          "text": "Review — report the tradeoff and withhold improvement claims until the relevant budget is met. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN an optimization changes a hot path, THE system SHALL compare identical workload, environment and sample counts before and after with latency, resource cost and equivalent outputs",
+          "decRefs": [
+            "DEC-026"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN a faster median hides worse tail latency or unbounded memory, THE system SHALL report the tradeoff and withhold improvement claims until the relevant budget is met",
+          "decRefs": [
+            "DEC-026"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "performance review"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#55",
+      "wave": "Wave 2",
+      "title": "Measure context cost without losing decisions",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/55-context-budget.md",
+      "status": "blocked",
       "blockedBy": [
-        "#29",
-        "#31"
+        "#47"
       ],
       "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
       "outOfScope": [
-        "Overwriting this repo docs/ directory",
-        "Full README/skill-directory parity (owned by #37)"
+        "Release actions, unrelated rewrites and live customer data"
       ],
       "doNotInvent": [
-        "Do NOT split into separate prd/architecture/schema skills",
-        "Do NOT embed real keys or non-RFC sample URLs"
+        "Counting disk bytes as billed tokens or dropping constraints to optimize cost."
       ],
       "touchpoints": [
-        "CREATE .agents/skills/project-init/SKILL.md",
-        "CREATE .agents/skills/project-init/resources/prd-template.md",
-        "CREATE .agents/skills/project-init/resources/architecture-template.md",
-        "CREATE .agents/skills/project-init/resources/schema-template.md",
-        "CREATE .agents/skills/project-init/resources/openapi-template.yaml",
-        "MODIFY tests/aac.test.mjs"
+        "EDIT .agents/skills/handoff/SKILL.md",
+        "EDIT .agents/skills/implement/SKILL.md",
+        "EDIT docs/agents/antigravity-platform.md",
+        "EDIT .agents/skills/perf-audit/SKILL.md"
       ],
       "steps": [
         {
-          "text": "Step 1: Create .agents/skills/project-init/SKILL.md (desc <= 180 chars, Greenfield/Brownfield/Bugfix decision tree)",
-          "done": true
+          "text": "Red — Replay #39 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. Capture the baseline gap or mark it unverified.",
+          "done": false
         },
         {
-          "text": "Step 2: Create prd, architecture, schema, and openapi 3.1 templates under resources/",
-          "done": true
+          "text": "Green — Read the brief first, expand only unresolved references and compare equivalent sessions. Apply the change at .agents/skills/implement/SKILL.md:31.",
+          "done": false
         },
         {
-          "text": "Step 3: Update P1-6 skill count if hardcoded to 21 and add v7 project-init test",
-          "done": true
-        },
-        {
-          "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Review — label estimates and separate active rules, customization metadata and on-demand files. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN tests/aac.test.mjs scans .agents/skills/project-init/, THE skill SHALL have valid frontmatter (description <= 180 chars, negative triggers), valid relative links, and all 4 resource templates (prd, architecture, schema, openapi).",
+          "ears": "WHEN the same ticket is resumed before and after compaction, THE system SHALL compare input bytes, repeated reads and available host token measurements while preserving decisions, blockers and pending evidence",
           "decRefs": [
-            "DEC-004"
+            "DEC-027"
           ],
-          "passes": true,
-          "evidence": "npm test (task-1037 exit 0; P1-6 22 skills, P1-7 0 broken links, v7 project-init #32 pass)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN /project-init routes Greenfield vs Brownfield vs Bugfix, THE skill SHALL specify non-destructive docs/ placement, CODEMAP.md grounding via scan-repo.mjs --write-codemap, and Design Brief pairing with /ui-ux-design.",
+          "ears": "WHEN host counters are unavailable or extra MCP tools are enabled, THE system SHALL label estimates and separate active rules, customization metadata and on-demand files",
           "decRefs": [
-            "DEC-001",
-            "DEC-004"
+            "DEC-027"
           ],
-          "passes": true,
-          "evidence": "npm test v7 project-init #32 (task-1037 exit 0; docs/ placement, --write-codemap, /ui-ux-design verified)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "IF templates include sample URLs or tokens, THE templates SHALL use RFC placeholders only and pass audit-diff.mjs with zero secret findings.",
-          "decRefs": [
-            "DEC-001"
-          ],
-          "passes": true,
-          "evidence": "audit-diff.mjs (task-1037 exit 0; 18 files clean, RFC 2606 api.example.com only)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        ".agents/skills/project-init/SKILL.md (168-char desc, negative triggers, Greenfield/Brownfield/Bugfix router)",
-        ".agents/skills/project-init/resources/{prd-template.md,architecture-template.md,schema-template.md,openapi-template.yaml}",
-        "tests/aac.test.mjs P1-6 skill catalog synced 21 -> 22"
+        "cold start and compacted resume"
       ],
-      "reviewVerdict": "APPROVE",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#33",
-      "wave": "Wave 2",
-      "title": "Warn-First / Strict Enterprise Sensors & Remediation Hints",
-      "file": "tickets/33-warn-strict-sensors.md",
-      "status": "done",
-      "blockedBy": [
-        "#29",
-        "#30"
-      ],
-      "externalBlocker": null,
-      "outOfScope": [
-        "Weakening existing secret/mock/git/test-tampering guards",
-        "Flagging bin/ CLI stdout output"
-      ],
-      "doNotInvent": [
-        "Do NOT flag console.log in tests, bin/, scripts/, or examples",
-        "Do NOT echo raw secrets"
-      ],
-      "touchpoints": [
-        "MODIFY .agents/policy-rules.cjs",
-        "MODIFY .agents/post-edit.cjs",
-        "MODIFY .agents/stop-quality.cjs",
-        "MODIFY tests/aac.test.mjs"
-      ],
-      "steps": [
-        {
-          "text": "Step 1: Extend policy-rules.cjs with evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl, and remediationForGate",
-          "done": true
-        },
-        {
-          "text": "Step 2: Update post-edit.cjs with warn-mode sensor notices and < 10 ms stale-index drift notices",
-          "done": true
-        },
-        {
-          "text": "Step 3: Update stop-quality.cjs with strict staleIndex enforcement and gate remediation hints",
-          "done": true
-        },
-        {
-          "text": "Step 4: Add v7 warn/strict sensors tests, run npm test, audit-diff.mjs, and /code-review",
-          "done": true
-        }
-      ],
-      "acceptance": [
-        {
-          "id": "AC-01",
-          "ears": "WHEN a destructive SQL migration is written with default config, THE guard SHALL emit a non-blocking warning/ask with Expand-Migrate-Contract remediation guidance, and SHALL escalate to force_ask when enforcement.sqlGuard === strict (unless sqlGuard.allowDestructive === true).",
-          "decRefs": [
-            "DEC-002"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 warn/strict sensors #33 (task-1037 exit 0; warn->ask, strict->force_ask, allowDestructive->allow, Expand-Migrate-Contract hint)",
-          "locked": true
-        },
-        {
-          "id": "AC-02",
-          "ears": "WHEN console.log or a hardcoded localhost URL is written in a production source file vs a test/bin/.example file, THE sensors SHALL flag only production source (warn by default, force_ask in strict, skipped in off) with structured-logger / typed-config remediation text.",
-          "decRefs": [
-            "DEC-002"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 warn/strict sensors #33 (task-1037 exit 0; prod flagged warn/strict/off, test/bin/scripts/.example exempt)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "WHEN stop-quality.cjs fails a gate (test/typecheck/lint/arch-1), THE reason SHALL include a gate-specific remediation hint, enforce enforcement.staleIndex === strict as continue, and never weaken or echo raw secrets.",
-          "decRefs": [
-            "DEC-002"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 warn/strict sensors #33 (task-1037 exit 0; staleIndex strict -> continue + remediation, secret non-echoing verified) & live Stop remediation observed",
-          "locked": true
-        }
-      ],
-      "downstreamContracts": [
-        ".agents/policy-rules.cjs exports evaluateSqlMigration, evaluateProdConsole, evaluateLocalhostUrl, remediationForGate, prodConsoleRe (inspectSprintState supports STATE.json version 1|2)",
-        ".agents/post-edit.cjs emits warn-mode sensor & staleIndex drift notices",
-        ".agents/stop-quality.cjs enforces enforcement.staleIndex === strict and appends remediationForGate(gate)"
-      ],
-      "reviewVerdict": "APPROVE WITH NITS",
-      "commitSha": null
-    },
-    {
-      "id": "#34",
-      "wave": "Wave 2",
-      "title": "Ticketing v2 (Typed Slices, Contract/ADR Refs, --check-scope & initCommand)",
-      "file": "tickets/34-ticketing-v2-and-scope.md",
-      "status": "done",
-      "blockedBy": [
-        "#30"
-      ],
-      "externalBlocker": null,
-      "outOfScope": [
-        "Breaking legacy v1 STATE.json boards",
-        "Executing initCommand inside validate-board.mjs",
-        "bin/cli.mjs"
-      ],
-      "doNotInvent": [
-        "Do NOT weaken --check-locks, DAG cycle checks, or wave monotonicity"
-      ],
-      "touchpoints": [
-        "MODIFY .agents/skills/to-tickets/scripts/validate-board.mjs",
-        "MODIFY .agents/skills/to-tickets/resources/state-template.json",
-        "MODIFY .agents/skills/to-tickets/resources/ticket-template.md",
-        "MODIFY .agents/skills/to-tickets/SKILL.md",
-        "MODIFY tests/aac.test.mjs"
-      ],
-      "steps": [
-        {
-          "text": "Step 1: Extend validate-board.mjs with optional v2 fields, maxTouchpoints warning, enriched --brief, and --check-scope",
-          "done": true
-        },
-        {
-          "text": "Step 2: Update state-template.json, ticket-template.md, and to-tickets/SKILL.md",
-          "done": true
-        },
-        {
-          "text": "Step 3: Add v7 ticketing v2 & scope tests in tests/aac.test.mjs",
-          "done": true
-        },
-        {
-          "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
-          "done": true
-        }
-      ],
-      "acceptance": [
-        {
-          "id": "AC-01",
-          "ears": "WHEN validate-board.mjs validates a legacy v1 board and a typed v2 board, THE validator SHALL pass both, reject invalid type/sliceType enums, and emit a split warning when touchpoints.length > maxTouchpoints.",
-          "decRefs": [
-            "DEC-007"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 ticketing v2 & scope #34 (task-1037 exit 0; v1 & v2 pass, invalid enums rejected, 8 vs 9 maxTouchpoints warning verified)",
-          "locked": true
-        },
-        {
-          "id": "AC-02",
-          "ears": "WHEN --check-scope runs with edits outside the active ticket touchpoints[], THE validator SHALL warn (exit 0) in warn mode and fail (exit 1) in strict mode, listing each out-of-scope path.",
-          "decRefs": [
-            "DEC-002",
-            "DEC-007"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 ticketing v2 & scope #34 & live --check-scope (task-1037 exit 0; clean 0, warn 0, strict 1, live 13 files in scope)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "WHEN --brief=#<ID> renders a ticket declaring initCommand and contractRefs, THE validator SHALL display them as data without ever executing initCommand.",
-          "decRefs": [
-            "DEC-007"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 ticketing v2 & scope #34 (task-1037 exit 0; sentinel absent proving initCommand never executed)",
-          "locked": true
-        }
-      ],
-      "downstreamContracts": [
-        ".agents/skills/to-tickets/scripts/validate-board.mjs (v1|v2 STATE.json, type/sliceType/contractRefs/migrationRef/adrRefs, initCommand display-only, maxTouchpoints warn, --check-scope/--base/--strict, enriched --brief)",
-        ".agents/skills/to-tickets/resources/state-template.json (version: 2), ticket-template.md, and to-tickets/SKILL.md"
-      ],
-      "reviewVerdict": "APPROVE",
-      "commitSha": null
-    },
-    {
-      "id": "#35",
+      "id": "#39",
       "wave": "Wave 3",
-      "title": "Align Workflow Skills & Review Rubric to v7.0 Lifecycle & CODEMAP.md",
-      "file": "tickets/35-align-workflow-skills.md",
-      "status": "done",
-      "blockedBy": [
-        "#29",
-        "#31",
-        "#32",
-        "#33",
-        "#34"
-      ],
+      "type": "bug",
+      "sliceType": "vertical",
+      "title": "Restore tamper detection for the main suite",
+      "file": "tickets/39-suite-integrity.md",
+      "status": "ready",
+      "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
       "outOfScope": [
-        "Reintroducing invoke_subagent or wave-execute into implement/SKILL.md",
-        "README/CONTEXT/skill-directory (owned by #37)"
+        "Publishing or changing unrelated policies"
       ],
       "doNotInvent": [
-        "Do NOT reference nonexistent CLI flags or skills",
-        "Do NOT exceed 180-char skill description ceiling"
+        "Exempting tests/aac.test.mjs wholesale."
       ],
       "touchpoints": [
-        "MODIFY .agents/skills/discover/SKILL.md",
-        "MODIFY .agents/skills/to-spec/SKILL.md",
-        "MODIFY .agents/skills/implement/SKILL.md",
-        "MODIFY .agents/skills/code-review/SKILL.md",
-        "MODIFY .agents/skills/code-review/references/review-rubric.md",
-        "MODIFY .agents/skills/database-migration/SKILL.md"
+        "EDIT tests/aac.test.mjs",
+        "CREATE tests/fixtures/detector-samples.json",
+        "EDIT .agents/harness.json",
+        "EDIT .agents/policy-rules.cjs",
+        "EDIT .agents/stop-quality.cjs",
+        "EDIT .agents/skills/implement/scripts/audit-diff.mjs"
       ],
       "steps": [
         {
-          "text": "Step 1: Update discover/SKILL.md and to-spec/SKILL.md to reference docs/ canonical artifacts and CODEMAP.md",
-          "done": true
+          "text": "Red — In a disposable Git checkout compare an inert skip string with an executable skipped test. Exercise audit-diff, PreToolUse and Stop against both additions and assert redacted diagnostics.",
+          "done": false
         },
         {
-          "text": "Step 2: Update implement/SKILL.md with --check-stale, optional initCommand readiness, and --check-scope",
-          "done": true
+          "text": "Green — flag the executable skip across all three checks while accepting the fixture. Also report only the rule and location with redaction.",
+          "done": false
         },
         {
-          "text": "Step 3: Update code-review/SKILL.md, review-rubric.md, and database-migration/SKILL.md for v7 sensors",
-          "done": true
-        },
-        {
-          "text": "Step 4: Run npm test (P1-6, P1-7, P1-8), audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Refactor — Reuse tests/aac.test.mjs:543 and .agents/harness.json:3. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN discover, to-spec, implement, code-review, review-rubric.md, and database-migration are scanned, THE files SHALL reference CODEMAP.md / --check-stale, docs/ canonical artifacts, --check-scope, and sqlGuard consistently with zero broken relative links.",
+          "ears": "WHEN a real skip is added beside inert skip text, THE system SHALL flag the executable skip across all three checks while accepting the fixture",
           "decRefs": [
-            "DEC-001",
-            "DEC-002",
-            "DEC-005",
-            "DEC-007"
+            "DEC-011"
           ],
-          "passes": true,
-          "evidence": "npm test (task-1112 exit 0; v7 align workflow skills #35 + P1-7 0 broken links; audit-diff PASS)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN tests/aac.test.mjs runs P1-6, P1-7, and P1-8, THE checks SHALL pass with implement/SKILL.md free of invoke_subagent/wave-execute and all descriptions within budget.",
+          "ears": "WHEN a synthetic credential matches a protected pattern, THE system SHALL report only the rule and location with redaction",
           "decRefs": [
-            "DEC-004"
+            "DEC-011"
           ],
-          "passes": true,
-          "evidence": "npm test (task-1112 exit 0; 31/31 pass incl. P1-6, P1-7, P1-8)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "Core workflow skills (discover, to-spec, implement, code-review, review-rubric.md, database-migration) aligned to docs/ canonical artifacts, CODEMAP.md/--check-stale, display-only initCommand, --check-scope, and warn-first/strict v7 sensors"
+        "PreToolUse, audit-diff and Stop"
       ],
-      "reviewVerdict": "APPROVE",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#36",
+      "id": "#40",
       "wave": "Wave 3",
-      "title": "Add aac doctor Health & Doc-Gardening CLI Command",
-      "file": "tickets/36-aac-doctor-cli.md",
-      "status": "done",
-      "blockedBy": [
-        "#29",
-        "#30"
-      ],
+      "type": "refactor",
+      "sliceType": "vertical",
+      "title": "Measure and reduce full-suite Stop latency",
+      "file": "tickets/40-stop-budget.md",
+      "status": "ready",
+      "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
       "outOfScope": [
-        "Modifying init/upgrade/uninstall merge semantics",
-        "Implicit execution of initCommand"
+        "Publishing or changing unrelated policies"
       ],
       "doNotInvent": [
-        "Do NOT pass shell: true in runDoctor",
-        "Do NOT mutate user files during doctor"
+        "Izinkan subset lokal dengan status parsial, wajib suite penuh di CI"
       ],
       "touchpoints": [
-        "MODIFY bin/cli.mjs",
-        "MODIFY tests/aac.test.mjs"
+        "EDIT tests/aac.test.mjs",
+        "EDIT .agents/stop-quality.cjs",
+        "EDIT .github/workflows/verify.yml",
+        "EDIT docs/agents/antigravity-platform.md"
       ],
       "steps": [
         {
-          "text": "Step 1: Add doctor command flag parsing (--strict, --json, --run-init), runDoctor(), and help text in bin/cli.mjs",
-          "done": true
+          "text": "Red — Time the unchanged suite from cold startup. Compare runGate success, failure and deadline cleanup using controlled children. Keep the 60 s default, 110 s cap and 120 s host limit.",
+          "done": false
         },
         {
-          "text": "Step 2: Implement read-only symlink-safe checks for manifest, CONTEXT.md, CODEMAP.md drift, harness.json, markdown links, and initCommand status",
-          "done": true
+          "text": "Green — report success only after every selected gate passes. Also return incomplete verification before host timeout, reap children and leave no success cache.",
+          "done": false
         },
         {
-          "text": "Step 3: Add v7 aac doctor tests in tests/aac.test.mjs proving clean/warn/strict/JSON, symlink rejection, and no implicit initCommand run",
-          "done": true
-        },
-        {
-          "text": "Step 4: Run npm test, audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Refactor — Reuse .agents/stop-quality.cjs:360 and :439. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN bin/cli.mjs doctor --json runs on healthy vs stale/broken fixture repos, THE command SHALL emit valid JSON reporting manifest, CONTEXT.md, CODEMAP.md, harness.json, markdown links, and initCommand status with concrete remediation hints.",
+          "ears": "WHEN an uncached full run completes within budget, THE system SHALL report success only after every selected gate passes",
           "decRefs": [
-            "DEC-008"
+            "DEC-012"
           ],
-          "passes": true,
-          "evidence": "npm test v7 aac doctor #36 & live doctor --target . --json (task-1112 exit 0; 6 check IDs, 73 md files scanned, 0 broken links)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN a repo has warnings only, THE doctor command SHALL exit 0 by default and exit 1 with --strict.",
+          "ears": "WHEN a child exceeds the shared deadline or exits nonzero, THE system SHALL return incomplete verification before host timeout, reap children and leave no success cache",
           "decRefs": [
-            "DEC-002",
-            "DEC-008"
+            "DEC-012"
           ],
-          "passes": true,
-          "evidence": "npm test v7 aac doctor #36 (task-1112 exit 0; warn default exit 0, --strict exit 1)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "IF harness.json defines an initCommand that writes a sentinel file, THE doctor command SHALL NOT create the sentinel without --run-init, and SHALL execute safely via argv array (shell: false) when --run-init is explicitly passed.",
-          "decRefs": [
-            "DEC-008"
-          ],
-          "passes": true,
-          "evidence": "npm test v7 aac doctor #36 (task-1112 exit 0; sentinel absent without --run-init, created with --run-init, stderr tokens <REDACTED>)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "bin/cli.mjs doctor [--target <dir>] [--strict] [--json] [--run-init] ({ ok, status, targetDir, checks[] }, 6 symlink-safe checks, shell: false, explicit --run-init only, redacted output)"
+        "Stop JSON and npm test"
       ],
-      "reviewVerdict": "APPROVE WITH NITS",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#37",
+      "id": "#41",
+      "wave": "Wave 3",
+      "type": "bug",
+      "sliceType": "vertical",
+      "title": "Deny recoverable guard failures",
+      "file": "tickets/41-guard-errors.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
+      "outOfScope": [
+        "Publishing or changing unrelated policies"
+      ],
+      "doNotInvent": [
+        "Pertahankan force_ask dan perjelas dokumentasi"
+      ],
+      "touchpoints": [
+        "EDIT .agents/hooks.json",
+        "EDIT tests/aac.test.mjs",
+        "EDIT README.md",
+        "EDIT docs/agents/antigravity-platform.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Pipe malformed, oversized and valid payloads into each wrapper in isolation. Assert a single parsed JSON decision and exit 0. Simulate an unavailable module separately.",
+          "done": false
+        },
+        {
+          "text": "Green — emit one valid deny JSON response, exit 0 and expose no input. Also preserve normal allow, ask, force_ask and deny semantics.",
+          "done": false
+        },
+        {
+          "text": "Refactor — Reuse .agents/hooks.json:19 and :34. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN input is malformed, oversized or the module cannot load, THE system SHALL emit one valid deny JSON response, exit 0 and expose no input",
+          "decRefs": [
+            "DEC-013"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN a valid policy decision is returned, THE system SHALL preserve normal allow, ask, force_ask and deny semantics",
+          "decRefs": [
+            "DEC-013"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "both PreToolUse wrappers"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#42",
+      "wave": "Wave 3",
+      "type": "bug",
+      "sliceType": "vertical",
+      "title": "Prevent premature Stop evidence",
+      "file": "tickets/42-idle-state.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
+      "outOfScope": [
+        "Publishing or changing unrelated policies"
+      ],
+      "doNotInvent": [
+        "Assuming another Stop event will arrive."
+      ],
+      "touchpoints": [
+        "EDIT .agents/hooks.json",
+        "EDIT .agents/stop-quality.cjs",
+        "EDIT tests/aac.test.mjs",
+        "EDIT docs/agents/antigravity-platform.md"
+      ],
+      "steps": [
+        {
+          "text": "Red — Drive Stop with a delayed writer, then replay idle, missing flag, continuation and cancellation inputs. Inspect cache identity and ensure at most one continuation.",
+          "done": false
+        },
+        {
+          "text": "Green — withhold success, invalidate stale evidence and request one bounded recheck. Also avoid forced continuation and never manufacture a pass.",
+          "done": false
+        },
+        {
+          "text": "Refactor — Reuse .agents/hooks.json:77 and .agents/stop-quality.cjs:436. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN fullyIdle is false during a delayed write, THE system SHALL withhold success, invalidate stale evidence and request one bounded recheck",
+          "decRefs": [
+            "DEC-014"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN continuationActive is true or termination is user cancellation, THE system SHALL avoid forced continuation and never manufacture a pass",
+          "decRefs": [
+            "DEC-014"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "Stop stdin and cache"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#44",
+      "wave": "Wave 3",
+      "type": "chore",
+      "sliceType": "vertical",
+      "title": "Align runtime coverage and static checks",
+      "file": "tickets/44-node-matrix.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
+      "outOfScope": [
+        "Publishing or changing unrelated policies"
+      ],
+      "doNotInvent": [
+        "Claiming unsupported coverage."
+      ],
+      "touchpoints": [
+        "EDIT .github/workflows/verify.yml",
+        "EDIT CONTEXT.md",
+        "EDIT package.json",
+        "CREATE tests/check-syntax.mjs"
+      ],
+      "steps": [
+        {
+          "text": "Red — Inspect the expanded OS and Node matrix. In a disposable fixture compare node --check for valid and malformed CJS and MJS. Verify Windows Node 22 is retained alongside existing jobs.",
+          "done": false
+        },
+        {
+          "text": "Green — fail verification with a file location. Also include Windows Node 22, retain existing jobs and document actual versions.",
+          "done": false
+        },
+        {
+          "text": "Refactor — Reuse CONTEXT.md:10 and .github/workflows/verify.yml:24. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a tracked CJS or MJS file has invalid syntax, THE system SHALL fail verification with a file location",
+          "decRefs": [
+            "DEC-016"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN the compatibility matrix runs, THE system SHALL include Windows Node 22, retain existing jobs and document actual versions",
+          "decRefs": [
+            "DEC-016"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "Verify workflow"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#45",
+      "wave": "Wave 3",
+      "type": "chore",
+      "sliceType": "vertical",
+      "title": "Verify the distributable CLI offline",
+      "file": "tickets/45-package-contract.md",
+      "status": "ready",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
+      "outOfScope": [
+        "Publishing or changing unrelated policies"
+      ],
+      "doNotInvent": [
+        "Treating a dry-run listing as an assertion."
+      ],
+      "touchpoints": [
+        "EDIT package.json",
+        "CREATE tests/check-package.mjs",
+        "EDIT tests/aac.test.mjs"
+      ],
+      "steps": [
+        {
+          "text": "Red — Compare npm pack --dry-run --json inventory with a temporary tarball. Test missing CLI and forbidden workspace entries before invoking packed --help offline.",
+          "done": false
+        },
+        {
+          "text": "Green — run the packed CLI help in an empty temporary directory and clean up. Also fail before execution and identify only the offending path.",
+          "done": false
+        },
+        {
+          "text": "Refactor — Reuse package.json:53 and bin/cli.mjs. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN required CLI files exist and local configuration is absent, THE system SHALL run the packed CLI help in an empty temporary directory and clean up",
+          "decRefs": [
+            "DEC-017"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN a required file is absent or memory, credentials or workspace configuration are included, THE system SHALL fail before execution and identify only the offending path",
+          "decRefs": [
+            "DEC-017"
+          ],
+          "passes": false,
+          "evidence": "",
+          "locked": true
+        }
+      ],
+      "downstreamContracts": [
+        "npm run pack:check"
+      ],
+      "reviewVerdict": null,
+      "commitSha": null
+    },
+    {
+      "id": "#43",
       "wave": "Wave 4",
-      "title": "Zero-Network Mini Eval Suite & Full Docs / Test Parity (22 Skills)",
-      "file": "tickets/37-evals-and-docs-parity.md",
-      "status": "done",
+      "type": "chore",
+      "sliceType": "vertical",
+      "title": "Discover tests and enforce zero unexpected skips",
+      "file": "tickets/43-test-discovery.md",
+      "status": "blocked",
       "blockedBy": [
-        "#31",
-        "#32",
-        "#33",
-        "#34",
-        "#35",
-        "#36"
+        "#39"
       ],
       "externalBlocker": null,
+      "contractRefs": [],
+      "adrRefs": [],
+      "migrationRef": null,
       "outOfScope": [
-        "Version bump to 7.0.0 (owned by #38)",
-        "External LLM API calls or runtime deps"
+        "Publishing or changing unrelated policies"
       ],
       "doNotInvent": [
-        "Do NOT bump package.json version before #38",
-        "Do NOT add hype or unverified metrics to README.md"
+        "Relying on one explicit test path."
       ],
       "touchpoints": [
-        "CREATE tests/evals/run-evals.mjs",
-        "MODIFY package.json",
-        "MODIFY CONTEXT.md",
-        "MODIFY README.md",
-        "MODIFY docs/agents/skill-directory.md",
-        "MODIFY tests/aac.test.mjs"
+        "EDIT package.json",
+        "EDIT .github/workflows/verify.yml",
+        "CREATE tests/run-suite.mjs",
+        "EDIT tests/aac.test.mjs"
       ],
       "steps": [
         {
-          "text": "Step 1: Create tests/evals/run-evals.mjs with 5 hermetic zero-network scenarios",
-          "done": true
+          "text": "Red — Run npm test in an isolated fixture containing two nested modules. Count each once. Repeat with a failure, skip and empty discovery and inspect the CI exits.",
+          "done": false
         },
         {
-          "text": "Step 2: Wire scripts.eval:smoke in package.json and verify tests/evals/ excluded from tarball",
-          "done": true
+          "text": "Green — execute it once and propagate a failing assertion. Also fail CI with a count and preserve genuine runner failures.",
+          "done": false
         },
         {
-          "text": "Step 3: Update CONTEXT.md, README.md, and docs/agents/skill-directory.md (22 skills)",
-          "done": true
-        },
-        {
-          "text": "Step 4: Dogfood scan-repo.mjs --write-codemap, run npm test && npm run eval:smoke && npm run pack:check, audit-diff.mjs, and /code-review",
-          "done": true
+          "text": "Refactor — Reuse package.json:51 and .github/workflows/verify.yml:46. Verify both cases and run full checks, audit-diff and in-session review.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN npm run eval:smoke runs, THE suite SHALL pass all 5 zero-network scenarios in < 20 s and clean up all temp directories.",
+          "ears": "WHEN a second nested *.test.mjs module is introduced, THE system SHALL execute it once and propagate a failing assertion",
           "decRefs": [
-            "DEC-009"
+            "DEC-015"
           ],
-          "passes": true,
-          "evidence": "npm run eval:smoke (exit 0; 5/5 passed in 490ms; 0 leaked aac-eval-* temp dirs)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN npm run pack:check runs, THE tarball SHALL include .agents/skills/project-init/* and .agents/harness-presets/* while excluding tests/evals/.",
+          "ears": "WHEN a test is skipped or no tests are discovered, THE system SHALL fail CI with a count and preserve genuine runner failures",
           "decRefs": [
-            "DEC-009"
+            "DEC-015"
           ],
-          "passes": true,
-          "evidence": "npm run pack:check (exit 0; 103 files, project-init & harness-presets included, tests/evals excluded)",
-          "locked": true
-        },
-        {
-          "id": "AC-03",
-          "ears": "WHEN npm test runs, THE suite SHALL confirm 22 skills, valid relative links across README.md/CONTEXT.md/skill-directory.md, and AGENTS.md < 2,500 B.",
-          "decRefs": [
-            "DEC-003",
-            "DEC-004"
-          ],
-          "passes": true,
-          "evidence": "npm test (task-1189 exit 0; 32/32 pass incl. P1-6, P1-7, v7 agents map #31, v7 evals and docs parity #37) & doctor --target . --strict (exit 0, 74 md files, 0 broken links)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "tests/evals/run-evals.mjs (npm run eval:smoke; 5 zero-network scenarios in ~490ms, excluded from npm tarball)",
-        "Dogfooded .agents/memory/CODEMAP.md (note: #38 must re-run scan-repo.mjs --write-codemap after bumping package.json to 7.0.0)",
-        "CONTEXT.md, README.md, and docs/agents/skill-directory.md synced to 21 workflow skills + 1 hidden legacy skill (22 total)"
+        "npm test and CI"
       ],
-      "reviewVerdict": "APPROVE",
+      "reviewVerdict": null,
       "commitSha": null
     },
     {
-      "id": "#38",
-      "wave": "Wave 5",
-      "title": "Atomic Lockstep Bump 6.8.0 -> 7.0.0, CHANGELOG Migration Guide & Tier 2 Audit",
-      "file": "tickets/38-version-7-0-0-and-audit.md",
-      "status": "done",
-      "blockedBy": [
-        "#37"
-      ],
+      "id": "#56",
+      "wave": "Wave 4",
+      "title": "Evaluate actual agent work with paired cases",
+      "type": "chore",
+      "sliceType": "vertical",
+      "file": "tickets/56-output-evaluation.md",
+      "status": "ready",
+      "blockedBy": [],
       "externalBlocker": null,
+      "contractRefs": [],
+      "migrationRef": null,
+      "adrRefs": [],
       "outOfScope": [
-        "Unrequested git commit/tag/push/publish",
-        "Editing archived sprint files or historical changelog entries"
+        "Release actions, unrelated rewrites and live customer data"
       ],
       "doNotInvent": [
-        "Do NOT commit, tag, push, or publish without explicit authorization"
+        "Awarding a pass for checklist language or averaging away a critical failure."
       ],
       "touchpoints": [
-        "MODIFY package.json",
-        "MODIFY bin/cli.mjs",
-        "MODIFY install.sh",
-        "MODIFY install.ps1",
-        "MODIFY README.md",
-        "MODIFY CONTEXT.md",
-        "MODIFY CHANGELOG.md",
-        "MODIFY SECURITY.md"
+        "CREATE docs/agents/output-evaluation.md",
+        "CREATE tests/evals/agent-cases.md",
+        "EDIT .agents/skills/code-review/SKILL.md",
+        "EDIT .agents/rules/release-audit.md"
       ],
       "steps": [
         {
-          "text": "Step 1: Search 6.8.0 references via rg -n and bump all active anchors atomically to 7.0.0",
-          "done": true
+          "text": "Red — Run matched tasks for a shared limit, failed form and stale handoff. Blind the reviewer to labels. Include a missing render and a false PASS as controls. Capture the baseline gap or mark it unverified.",
+          "done": false
         },
         {
-          "text": "Step 2: Add [7.0.0] release & v1->v2 migration guide section to CHANGELOG.md",
-          "done": true
+          "text": "Green — Keep deterministic smoke checks separate from observed agent performance. Apply the change at tests/evals/run-evals.mjs:202–206.",
+          "done": false
         },
         {
-          "text": "Step 3: Run npm test && npm run eval:smoke && npm run pack:check, aac doctor --strict, and audit-diff.mjs",
-          "done": true
-        },
-        {
-          "text": "Step 4: Perform Tier 2 /code-review, update STATE.json/PROGRESS.md/HANDOFF.md, and sync board to DONE",
-          "done": true
+          "text": "Review — report missing evidence or a failed case separately and never infer agent quality from smoke results. Compare both outcomes and retain only the smallest effective guidance.",
+          "done": false
         }
       ],
       "acceptance": [
         {
           "id": "AC-01",
-          "ears": "WHEN all lockstep release files are inspected and npm test && npm run eval:smoke && npm run pack:check runs, THE suite SHALL exit 0 with every active version reference at 7.0.0.",
+          "ears": "WHEN two workflow revisions receive equivalent coding, UI and resume tasks, THE system SHALL blind the revision labels and compare actual diffs, rendered evidence and handoffs against predefined expected outcomes",
           "decRefs": [
-            "DEC-010"
+            "DEC-028"
           ],
-          "passes": true,
-          "evidence": "rg 6.8.0 -> NONE_FOUND; bin/cli.mjs --version -> 7.0.0; task-1237 exit 0 (npm test 32/32 pass, eval:smoke 5/5 in 493ms, pack:check 103 files rafaelghif-aac-core-7.0.0.tgz)",
+          "passes": false,
+          "evidence": "",
           "locked": true
         },
         {
           "id": "AC-02",
-          "ears": "WHEN node bin/cli.mjs doctor --target . --strict and audit-diff.mjs run, THE checks SHALL exit 0 with zero secret, stub, or test-tamper violations and CHANGELOG.md documenting v1->v2 migration notes.",
+          "ears": "WHEN a run is unavailable or a critical false success occurs, THE system SHALL report missing evidence or a failed case separately and never infer agent quality from smoke results",
           "decRefs": [
-            "DEC-003",
-            "DEC-010"
+            "DEC-028"
           ],
-          "passes": true,
-          "evidence": "task-1237 exit 0 (doctor --target . --strict: ok true, status pass, 6/6 checks, 74 md files, 0 broken links; audit-diff PASS on 17 files); CHANGELOG.md [7.0.0] Migration Guide added",
+          "passes": false,
+          "evidence": "",
           "locked": true
         }
       ],
       "downstreamContracts": [
-        "All active release anchors lockstepped at 7.0.0 (uncommitted; commit/tag/push/publish awaiting explicit user authorization)"
+        "agent output evaluation report"
       ],
-      "reviewVerdict": "APPROVE WITH NITS",
+      "reviewVerdict": null,
       "commitSha": null
     }
   ]
