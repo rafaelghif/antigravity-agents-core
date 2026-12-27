@@ -3916,12 +3916,13 @@ test('Wave 3 detectors protect the main suite across audit, write and Stop', () 
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 });
 
-test('Wave 3 packed inventory rejects missing CLI and local state before launch', async () => {
+test('Wave 3 packed inventory requires the CLI and README and rejects local state', async () => {
   const { checkInventory } = await import('./check-package.mjs');
-  const files = ['package.json', 'bin/cli.mjs', '.agents/hooks.json',
+  const files = ['package.json', 'README.md', 'bin/cli.mjs', '.agents/hooks.json',
     ...fs.readdirSync(path.join(repoRoot, '.agents')).filter(name => name.endsWith('.cjs')).map(name => '.agents/' + name)];
   checkInventory(files);
   assert.throws(() => checkInventory(files.filter(file => file !== 'bin/cli.mjs')), { message: 'Missing path: bin/cli.mjs' });
+  assert.throws(() => checkInventory(files.filter(file => file !== 'README.md')), { message: 'Missing path: README.md' });
   for (const item of ['.agents/memory/sprint/STATE.json', '.agents/mcp.env', '.agents/mcp_config.json', '.agents/harness.json', '.env.local', '.npmrc', 'auth/private.pem']) {
     assert.throws(() => checkInventory([...files, item]), { message: 'Forbidden path: ' + item });
   }

@@ -1,6 +1,6 @@
 {
   "name": "@rafaelghif/aac-core",
-  "version": "7.1.0",
+  "version": "7.1.1",
   "description": "Rules, skills, AGENTS.md, and lifecycle guardrails for Google Antigravity — stop AI hallucinations, prevent destructive Git, and enforce tests.",
   "publishConfig": {
     "access": "public"

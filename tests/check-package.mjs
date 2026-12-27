@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const required = ['package.json', 'bin/cli.mjs', '.agents/hooks.json', '.agents/policy-rules.cjs',
+const required = ['package.json', 'README.md', 'bin/cli.mjs', '.agents/hooks.json', '.agents/policy-rules.cjs',
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
   '.agents/session-start.cjs', '.agents/harness-config.cjs'];
 
@@ -49,6 +49,10 @@ function verifyPackage() {
       if (!actual.has(file) || !planned.has(file) || !packed.has(file)) throw new Error('Inventory mismatch: ' + file);
     }
     execFileSync('tar', ['-xzf', archive, '-C', tmp]);
+    const readme = fs.readFileSync(path.join(tmp, 'package/README.md'));
+    if (!readme.toString('utf8').trim() || !readme.equals(fs.readFileSync('README.md'))) {
+      throw new Error('Packed README does not match the source README');
+    }
     const cwd = path.join(tmp, 'empty');
     fs.mkdirSync(cwd);
     const help = execFileSync(process.execPath, [path.join(tmp, 'package/bin/cli.mjs'), '--help'],
@@ -63,7 +67,7 @@ function verifyPackage() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { verifyPackage(); }
   catch (error) {
-    process.stderr.write((/^(Missing path|Forbidden path|Unexpected path|Inventory mismatch):/.test(error.message)
+    process.stderr.write((/^(Missing path|Forbidden path|Unexpected path|Inventory mismatch):|^Packed README does not match/.test(error.message)
       ? error.message : 'Package verification failed') + '\n');
     process.exitCode = 1;
   }

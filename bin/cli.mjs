@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const readBounded = require('../.agents/bounded-file.cjs');
 const policy = require('../.agents/policy-rules.cjs');
-const VERSION = '7.1.0';
+const VERSION = '7.1.1';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

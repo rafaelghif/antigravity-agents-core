@@ -5,15 +5,15 @@
 # so there is no supported "no-Node" install path.
 #
 # Recommended (download, inspect, then run in its own process):
-#   Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.0/install.ps1 -OutFile install.ps1
+#   Invoke-WebRequest -Uri https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.1/install.ps1 -OutFile install.ps1
 #   notepad install.ps1
 #   powershell -NoProfile -File .\install.ps1 [-TargetDir <path>] [-Upgrade] [-Force] [-DryRun] [-WithSidecar] [-ProjectId <id>]
 #
 # Optional one-liner (same pinned tag; never a mutable branch):
-#   irm https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.0/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.1/install.ps1 | iex
 #
 # Pin a different tag or commit SHA explicitly: $env:AAC_REF="<commit-sha>"
-# Prefer `npx @rafaelghif/aac-core@7.1.0 init` for npm registry integrity.
+# Prefer `npx @rafaelghif/aac-core@7.1.1 init` for npm registry integrity.
 # Optional checksum gate: $env:AAC_SHA256="<expected-hex>"
 
 param(
@@ -29,7 +29,7 @@ $previousErrorActionPreference = $ErrorActionPreference
 $ErrorActionPreference = "Stop"
 
 $repo = "rafaelghif/antigravity-agents-core"
-$ref = if ([string]::IsNullOrWhiteSpace($env:AAC_REF)) { "v7.1.0" } else { $env:AAC_REF }
+$ref = if ([string]::IsNullOrWhiteSpace($env:AAC_REF)) { "v7.1.1" } else { $env:AAC_REF }
 
 $runId = [guid]::NewGuid().ToString("N")
 $tempZip = Join-Path ([System.IO.Path]::GetTempPath()) "aac-$runId.zip"

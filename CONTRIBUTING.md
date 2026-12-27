@@ -24,7 +24,7 @@ CI runs these checks on Node 26 (Linux, Intel macOS and Windows), Node 24 (Linux
 
 - **External PRs do not need to update `.agents/memory/sprint/`** (`STATE.json`, `SPRINT.md`, `PROGRESS.md`, `HANDOFF.md`). Those files track internal maintainer sprints only.
 - **Keep PRs focused:** one logical change per pull request.
-- **Do not bump the package version** in feature/fix PRs. Version lockstep (`7.1.0` across `package.json`, `bin/cli.mjs`, `install.sh`, `install.ps1`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTEXT.md`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/bug_report.yml`) is handled during releases.
+- **Do not bump the package version** in feature/fix PRs. Version lockstep (`7.1.1` across `package.json`, `bin/cli.mjs`, `install.sh`, `install.ps1`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTEXT.md`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/bug_report.yml`) is handled during releases.
 - **Never commit secrets** or edit `CONTEXT.md` / `.agents/harness.json` with personal paths.
 
 ## Repo Constraints Enforced by `npm test`

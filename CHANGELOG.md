@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.1.1] - 2026-12-27
+
+### Fixed
+
+- Resume from the selected brief and retrieve missing decisions or prior fixes on demand, with source verification before use.
+- Keep failure logs out of the active prompt and change the diagnosis before retrying a repeated failure.
+
 ## [7.1.0] - 2026-12-27
 
 ### Added
@@ -661,7 +668,8 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
 - **Comprehensive Antigravity Settings Sanitizer**: Implemented `sanitize_antigravity_settings` in `scripts/health_check.py`.
 - **Consumer Workspace Validation Scope**: Scoped global CLI settings validation in `scripts/validate.py` to framework development runs only.
 
-[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.0...HEAD
+[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.1...HEAD
+[7.1.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.0...v7.1.1
 [7.1.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.0.0...v7.1.0
 [7.0.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.8.0...v7.0.0
 [6.8.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.7.4...v6.8.0
