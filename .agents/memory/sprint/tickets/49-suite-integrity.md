@@ -1,4 +1,4 @@
-# Ticket #39: Restore tamper detection for the main suite
+# Ticket #49: Restore tamper detection for the main suite
 
 - **Wave**: `Wave 3` | **Type**: bug | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

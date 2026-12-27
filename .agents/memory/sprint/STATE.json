@@ -8,83 +8,11 @@
   "boardStatus": "READY",
   "decisions": [
     {
-      "id": "DEC-011",
-      "statement": "Keep executable tests under tamper and secret checks. Isolate inert detector samples.",
-      "rejected": "Exempting tests/aac.test.mjs wholesale.",
-      "locked": true,
-      "appliesTo": [
-        "#39"
-      ]
-    },
-    {
-      "id": "DEC-012",
-      "statement": "Pertahankan suite penuh, profil dan optimalkan dulu, laporkan timeout sebagai belum terverifikasi (Recommended)",
-      "rejected": "Izinkan subset lokal dengan status parsial, wajib suite penuh di CI",
-      "locked": true,
-      "appliesTo": [
-        "#40"
-      ]
-    },
-    {
-      "id": "DEC-013",
-      "statement": "Tolak kegagalan internal dengan deny, pertahankan keputusan normal (Recommended)",
-      "rejected": "Pertahankan force_ask dan perjelas dokumentasi",
-      "locked": true,
-      "appliesTo": [
-        "#41"
-      ]
-    },
-    {
-      "id": "DEC-014",
-      "statement": "Require stable evidence before claiming successful verification.",
-      "rejected": "Assuming another Stop event will arrive.",
-      "locked": true,
-      "appliesTo": [
-        "#42"
-      ]
-    },
-    {
-      "id": "DEC-015",
-      "statement": "Discover all project test modules and fail CI on unexpected skips.",
-      "rejected": "Relying on one explicit test path.",
-      "locked": true,
-      "appliesTo": [
-        "#43"
-      ]
-    },
-    {
-      "id": "DEC-016",
-      "statement": "Keep the documented CI matrix accurate and verify Windows Node 22.",
-      "rejected": "Claiming unsupported coverage.",
-      "locked": true,
-      "appliesTo": [
-        "#44"
-      ]
-    },
-    {
-      "id": "DEC-017",
-      "statement": "Check package inventory and run the packed CLI in isolation.",
-      "rejected": "Treating a dry-run listing as an assertion.",
-      "locked": true,
-      "appliesTo": [
-        "#45"
-      ]
-    },
-    {
-      "id": "DEC-018",
-      "statement": "Require public-seam failure and passing evidence per behavioral change.",
-      "rejected": "Inferring TDD order from a green snapshot.",
-      "locked": true,
-      "appliesTo": [
-        "#46"
-      ]
-    },
-    {
       "id": "DEC-019",
       "statement": "Keep bounded reads and one authoritative next action across size boundaries.",
       "rejected": "Increasing context reads with board size.",
       "appliesTo": [
-        "#47"
+        "#39"
       ],
       "locked": true
     },
@@ -93,7 +21,7 @@
       "statement": "Separate current work, historical evidence and reusable knowledge.",
       "rejected": "Treating a grep hit or old handoff as current authority.",
       "appliesTo": [
-        "#48"
+        "#40"
       ],
       "locked": true
     },
@@ -102,7 +30,7 @@
       "statement": "Require a cold reader to locate the seam and demonstrate an expected failure without a full board read.",
       "rejected": "Accepting populated headings as proof of readiness.",
       "appliesTo": [
-        "#49"
+        "#41"
       ],
       "locked": true
     },
@@ -111,7 +39,7 @@
       "statement": "Compare the simplest change and a shared abstraction by ownership, change pressure and failure modes.",
       "rejected": "Using duplication count or a fixed complexity slogan as the design decision.",
       "appliesTo": [
-        "#50"
+        "#42"
       ],
       "locked": true
     },
@@ -120,16 +48,25 @@
       "statement": "Use a relevant counterexample and a refactor control for risky behaviors.",
       "rejected": "Equating command history with effective assertions.",
       "appliesTo": [
-        "#51"
+        "#43"
       ],
       "locked": true
+    },
+    {
+      "id": "DEC-018",
+      "statement": "Require public-seam failure and passing evidence per behavioral change.",
+      "rejected": "Inferring TDD order from a green snapshot.",
+      "locked": true,
+      "appliesTo": [
+        "#44"
+      ]
     },
     {
       "id": "DEC-024",
       "statement": "Evaluate hierarchy, typography, spacing, copy and action placement against the actual workflow.",
       "rejected": "Applying one visual recipe or a universal style blacklist.",
       "appliesTo": [
-        "#52"
+        "#45"
       ],
       "locked": true
     },
@@ -138,7 +75,7 @@
       "statement": "Separate observed behavior, static inference and untested states for each relevant viewport.",
       "rejected": "Calling a static checklist a rendered or accessibility pass.",
       "appliesTo": [
-        "#53"
+        "#46"
       ],
       "locked": true
     },
@@ -147,7 +84,7 @@
       "statement": "Map each performance claim to a workload, a relevant budget and correctness checks.",
       "rejected": "Assuming asymptotic complexity proves measured performance.",
       "appliesTo": [
-        "#54"
+        "#47"
       ],
       "locked": true
     },
@@ -156,9 +93,72 @@
       "statement": "Read the brief first, expand only unresolved references and compare equivalent sessions.",
       "rejected": "Counting disk bytes as billed tokens or dropping constraints to optimize cost.",
       "appliesTo": [
-        "#55"
+        "#48"
       ],
       "locked": true
+    },
+    {
+      "id": "DEC-011",
+      "statement": "Keep executable tests under tamper and secret checks. Isolate inert detector samples.",
+      "rejected": "Exempting tests/aac.test.mjs wholesale.",
+      "locked": true,
+      "appliesTo": [
+        "#49"
+      ]
+    },
+    {
+      "id": "DEC-012",
+      "statement": "Pertahankan suite penuh, profil dan optimalkan dulu, laporkan timeout sebagai belum terverifikasi (Recommended)",
+      "rejected": "Izinkan subset lokal dengan status parsial, wajib suite penuh di CI",
+      "locked": true,
+      "appliesTo": [
+        "#50"
+      ]
+    },
+    {
+      "id": "DEC-013",
+      "statement": "Tolak kegagalan internal dengan deny, pertahankan keputusan normal (Recommended)",
+      "rejected": "Pertahankan force_ask dan perjelas dokumentasi",
+      "locked": true,
+      "appliesTo": [
+        "#51"
+      ]
+    },
+    {
+      "id": "DEC-014",
+      "statement": "Require stable evidence before claiming successful verification.",
+      "rejected": "Assuming another Stop event will arrive.",
+      "locked": true,
+      "appliesTo": [
+        "#52"
+      ]
+    },
+    {
+      "id": "DEC-016",
+      "statement": "Keep the documented CI matrix accurate and verify Windows Node 22.",
+      "rejected": "Claiming unsupported coverage.",
+      "locked": true,
+      "appliesTo": [
+        "#53"
+      ]
+    },
+    {
+      "id": "DEC-017",
+      "statement": "Check package inventory and run the packed CLI in isolation.",
+      "rejected": "Treating a dry-run listing as an assertion.",
+      "locked": true,
+      "appliesTo": [
+        "#54"
+      ]
+    },
+    {
+      "id": "DEC-015",
+      "statement": "Discover all project test modules and fail CI on unexpected skips.",
+      "rejected": "Relying on one explicit test path.",
+      "locked": true,
+      "appliesTo": [
+        "#55"
+      ]
     },
     {
       "id": "DEC-028",
@@ -172,12 +172,12 @@
   ],
   "tickets": [
     {
-      "id": "#47",
+      "id": "#39",
       "wave": "Wave 1",
       "title": "Resume the correct task with bounded context",
       "type": "bug",
       "sliceType": "vertical",
-      "file": "tickets/47-bounded-resume.md",
+      "file": "tickets/39-bounded-resume.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -239,12 +239,12 @@
       "commitSha": null
     },
     {
-      "id": "#48",
+      "id": "#40",
       "wave": "Wave 1",
       "title": "Retire stale instructions and isolate session memory",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/48-memory-lifecycle.md",
+      "file": "tickets/40-memory-lifecycle.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -266,7 +266,7 @@
       ],
       "steps": [
         {
-          "text": "Red — Resume a paused #39 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. Capture the baseline gap or mark it unverified.",
+          "text": "Red — Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. Capture the baseline gap or mark it unverified.",
           "done": false
         },
         {
@@ -307,12 +307,12 @@
       "commitSha": null
     },
     {
-      "id": "#49",
+      "id": "#41",
       "wave": "Wave 1",
       "title": "Make tickets independently executable",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/49-ticket-quality.md",
+      "file": "tickets/41-ticket-quality.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -333,11 +333,11 @@
       ],
       "steps": [
         {
-          "text": "Red — Give a cold reader only --brief=#39 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. Capture the baseline gap or mark it unverified.",
+          "text": "Red — Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. Capture the baseline gap or mark it unverified.",
           "done": false
         },
         {
-          "text": "Green — Require a cold reader to locate the seam and demonstrate an expected failure without a full board read. Apply the change at .agents/memory/sprint/tickets/39-suite-integrity.md:10–30.",
+          "text": "Green — Require a cold reader to locate the seam and demonstrate an expected failure without a full board read. Apply the change at .agents/memory/sprint/tickets/49-suite-integrity.md:10–30.",
           "done": false
         },
         {
@@ -374,12 +374,12 @@
       "commitSha": null
     },
     {
-      "id": "#50",
+      "id": "#42",
       "wave": "Wave 1",
       "title": "Choose the smallest correct design using real callers",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/50-simple-design.md",
+      "file": "tickets/42-simple-design.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -441,12 +441,12 @@
       "commitSha": null
     },
     {
-      "id": "#51",
+      "id": "#43",
       "wave": "Wave 1",
       "title": "Test the strength of behavioral assertions",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/51-behavioral-tdd.md",
+      "file": "tickets/43-behavioral-tdd.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -508,12 +508,12 @@
       "commitSha": null
     },
     {
-      "id": "#46",
+      "id": "#44",
       "wave": "Wave 2",
       "type": "chore",
       "sliceType": "vertical",
       "title": "Make Red Green Refactor evidence reproducible",
-      "file": "tickets/46-tdd-proof.md",
+      "file": "tickets/44-tdd-proof.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -575,12 +575,12 @@
       "commitSha": null
     },
     {
-      "id": "#52",
+      "id": "#45",
       "wave": "Wave 2",
       "title": "Design around the primary task and real content",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/52-product-design.md",
+      "file": "tickets/45-product-design.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -642,12 +642,12 @@
       "commitSha": null
     },
     {
-      "id": "#53",
+      "id": "#46",
       "wave": "Wave 2",
       "title": "Distinguish rendered UX evidence from static review",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/53-visual-evidence.md",
+      "file": "tickets/46-visual-evidence.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -709,12 +709,12 @@
       "commitSha": null
     },
     {
-      "id": "#54",
+      "id": "#47",
       "wave": "Wave 2",
       "title": "Prove performance changes against representative work",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/54-performance-evidence.md",
+      "file": "tickets/47-performance-evidence.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -775,15 +775,15 @@
       "commitSha": null
     },
     {
-      "id": "#55",
+      "id": "#48",
       "wave": "Wave 2",
       "title": "Measure context cost without losing decisions",
       "type": "chore",
       "sliceType": "vertical",
-      "file": "tickets/55-context-budget.md",
+      "file": "tickets/48-context-budget.md",
       "status": "blocked",
       "blockedBy": [
-        "#47"
+        "#39"
       ],
       "externalBlocker": null,
       "contractRefs": [],
@@ -803,7 +803,7 @@
       ],
       "steps": [
         {
-          "text": "Red — Replay #39 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. Capture the baseline gap or mark it unverified.",
+          "text": "Red — Replay #49 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. Capture the baseline gap or mark it unverified.",
           "done": false
         },
         {
@@ -844,12 +844,12 @@
       "commitSha": null
     },
     {
-      "id": "#39",
+      "id": "#49",
       "wave": "Wave 3",
       "type": "bug",
       "sliceType": "vertical",
       "title": "Restore tamper detection for the main suite",
-      "file": "tickets/39-suite-integrity.md",
+      "file": "tickets/49-suite-integrity.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -913,12 +913,12 @@
       "commitSha": null
     },
     {
-      "id": "#40",
+      "id": "#50",
       "wave": "Wave 3",
       "type": "refactor",
       "sliceType": "vertical",
       "title": "Measure and reduce full-suite Stop latency",
-      "file": "tickets/40-stop-budget.md",
+      "file": "tickets/50-stop-budget.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -980,12 +980,12 @@
       "commitSha": null
     },
     {
-      "id": "#41",
+      "id": "#51",
       "wave": "Wave 3",
       "type": "bug",
       "sliceType": "vertical",
       "title": "Deny recoverable guard failures",
-      "file": "tickets/41-guard-errors.md",
+      "file": "tickets/51-guard-errors.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -1047,12 +1047,12 @@
       "commitSha": null
     },
     {
-      "id": "#42",
+      "id": "#52",
       "wave": "Wave 3",
       "type": "bug",
       "sliceType": "vertical",
       "title": "Prevent premature Stop evidence",
-      "file": "tickets/42-idle-state.md",
+      "file": "tickets/52-idle-state.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -1114,12 +1114,12 @@
       "commitSha": null
     },
     {
-      "id": "#44",
+      "id": "#53",
       "wave": "Wave 3",
       "type": "chore",
       "sliceType": "vertical",
       "title": "Align runtime coverage and static checks",
-      "file": "tickets/44-node-matrix.md",
+      "file": "tickets/53-node-matrix.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -1181,12 +1181,12 @@
       "commitSha": null
     },
     {
-      "id": "#45",
+      "id": "#54",
       "wave": "Wave 3",
       "type": "chore",
       "sliceType": "vertical",
       "title": "Verify the distributable CLI offline",
-      "file": "tickets/45-package-contract.md",
+      "file": "tickets/54-package-contract.md",
       "status": "ready",
       "blockedBy": [],
       "externalBlocker": null,
@@ -1247,15 +1247,15 @@
       "commitSha": null
     },
     {
-      "id": "#43",
+      "id": "#55",
       "wave": "Wave 4",
       "type": "chore",
       "sliceType": "vertical",
       "title": "Discover tests and enforce zero unexpected skips",
-      "file": "tickets/43-test-discovery.md",
+      "file": "tickets/55-test-discovery.md",
       "status": "blocked",
       "blockedBy": [
-        "#39"
+        "#49"
       ],
       "externalBlocker": null,
       "contractRefs": [],

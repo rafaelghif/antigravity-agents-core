@@ -13,7 +13,7 @@ Harden full-suite verification, lifecycle decisions and release evidence for AAC
 - DEC-018 — Require public-seam failure and passing evidence per behavioral change. Rejected option — Inferring TDD order from a green snapshot.
 - DEC-015 — Discover all project test modules and fail CI on unexpected skips. Rejected option — Relying on one explicit test path.
 
-Agent quality extension · 2026-12-27. Improve agent decisions, output quality, continuity and verification across coding and UI tasks. These are proposed engineering constraints for the additional tickets, separate from direct user quotations. Preserve ticket IDs and locked criteria. The new sprint starts with #47–51. No new runtime, vendor integration or release authorization.
+Agent quality extension · 2026-12-27. Improve agent decisions, output quality, continuity and verification across coding and UI tasks. These are proposed engineering constraints for the additional tickets, separate from direct user quotations. Preserve locked criteria. Wave 1 covers #39–43. No new runtime, vendor integration or release authorization.
 
 - DEC-019 — Keep bounded reads and one authoritative next action across size boundaries. Rejected option — Increasing context reads with board size.
 - DEC-020 — Separate current work, historical evidence and reusable knowledge. Rejected option — Treating a grep hit or old handoff as current authority.
@@ -30,14 +30,14 @@ Agent quality extension · 2026-12-27. Improve agent decisions, output quality, 
 2026-12-27 · 8553ede · Windows · agy 1.6.4 · Node 24.21.0 · npm 10.9.8. Local evidence in .scratch/audit-production.md. 34 tests and five evals passed. One 138.094 s suite run exceeded the 60 s default and 110 s maximum internal budgets. No live timeout was demonstrated.
 
 [Google Hooks](https://antigravity.google/docs/hooks/) defines workspace execution failures as fail-open. A running wrapper can return deny with exit 0. A missing runtime cannot. fullyIdle reports outstanding work. continuationActive guards loops. [Node test runner](https://nodejs.org/api/test.html) exposes skip results. Verify reporter compatibility on the supported matrix. [npm pack](https://docs.npmjs.com/cli/v10/commands/npm-pack/) supports dry-run inventory. Validate the real tarball separately.
-- #39 tests/aac.test.mjs:543 and .agents/harness.json:3
-- #40  .agents/stop-quality.cjs:360 and :439
-- #41  .agents/hooks.json:19 and :34
-- #42  .agents/hooks.json:77 and .agents/stop-quality.cjs:436
-- #44 CONTEXT.md:10 and .github/workflows/verify.yml:24
-- #45 package.json:53 and bin/cli.mjs
-- #46  .agents/skills/tdd/SKILL.md:8 and .agents/skills/implement/SKILL.md:35
-- #43 package.json:51 and .github/workflows/verify.yml:46
+- #44  .agents/skills/tdd/SKILL.md:8 and .agents/skills/implement/SKILL.md:35
+- #49 tests/aac.test.mjs:543 and .agents/harness.json:3
+- #50  .agents/stop-quality.cjs:360 and :439
+- #51  .agents/hooks.json:19 and :34
+- #52  .agents/hooks.json:77 and .agents/stop-quality.cjs:436
+- #53 CONTEXT.md:10 and .github/workflows/verify.yml:24
+- #54 package.json:53 and bin/cli.mjs
+- #55 package.json:51 and .github/workflows/verify.yml:46
 
 ## 3. Invariants and lifecycle
 | ID | Contract and verification |
@@ -126,31 +126,31 @@ Use identical starting trees, prompts, permissions, model and viewports for pair
 
 | ID | Outcome | Ticket | Seam | Check | Status |
 |---|---|---|---|---|---|
-| REQ-019 | Resume the correct task with bounded context | #47 | SessionStart and --brief | Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. | ready |
-| REQ-020 | Retire stale instructions and isolate session memory | #48 | handoff and lesson lookup | Resume a paused #39 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. | ready |
-| REQ-021 | Make tickets independently executable | #49 | ticket brief and authoring review | Give a cold reader only --brief=#39 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. | ready |
-| REQ-022 | Choose the smallest correct design using real callers | #50 | design rationale and review | Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. | ready |
-| REQ-023 | Test the strength of behavioral assertions | #51 | public behavior regression review | Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. | ready |
-| REQ-018 | Make Red Green Refactor evidence reproducible | #46 | ticket and handoff templates | a behavior change is handed off → record the initial expected failure, passing rerun, refactor and full verification commands with exits | ready |
-| INV-103 | Make Red Green Refactor evidence reproducible | #46 | ticket and handoff templates | proof is missing or a timeout occurs → mark evidence incomplete and leave acceptance unpassed | ready |
-| REQ-024 | Design around the primary task and real content | #52 | design brief and screen critique | Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. | ready |
-| REQ-025 | Distinguish rendered UX evidence from static review | #53 | visual critique and review evidence | Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. | ready |
-| REQ-026 | Prove performance changes against representative work | #54 | performance review | Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. | ready |
-| REQ-027 | Measure context cost without losing decisions | #55 | cold start and compacted resume | Replay #39 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. | blocked |
-| REQ-011 | Restore tamper detection for the main suite | #39 | PreToolUse, audit-diff and Stop | a real skip is added beside inert skip text → flag the executable skip across all three checks while accepting the fixture | ready |
-| SEC-101 | Restore tamper detection for the main suite | #39 | PreToolUse, audit-diff and Stop | a synthetic credential matches a protected pattern → report only the rule and location with redaction | ready |
-| REQ-012 | Measure and reduce full-suite Stop latency | #40 | Stop JSON and npm test | an uncached full run completes within budget → report success only after every selected gate passes | ready |
-| NFR-101 | Measure and reduce full-suite Stop latency | #40 | Stop JSON and npm test | a child exceeds the shared deadline or exits nonzero → return incomplete verification before host timeout, reap children and leave no success cache | ready |
-| REQ-013 | Deny recoverable guard failures | #41 | both PreToolUse wrappers | input is malformed, oversized or the module cannot load → emit one valid deny JSON response, exit 0 and expose no input | ready |
-| SEC-102 | Deny recoverable guard failures | #41 | both PreToolUse wrappers | a valid policy decision is returned → preserve normal allow, ask, force_ask and deny semantics | ready |
-| REQ-014 | Prevent premature Stop evidence | #42 | Stop stdin and cache | fullyIdle is false during a delayed write → withhold success, invalidate stale evidence and request one bounded recheck | ready |
-| INV-101 | Prevent premature Stop evidence | #42 | Stop stdin and cache | continuationActive is true or termination is user cancellation → avoid forced continuation and never manufacture a pass | ready |
-| REQ-016 | Align runtime coverage and static checks | #44 | Verify workflow | a tracked CJS or MJS file has invalid syntax → fail verification with a file location | ready |
-| INV-102 | Align runtime coverage and static checks | #44 | Verify workflow | the compatibility matrix runs → include Windows Node 22, retain existing jobs and document actual versions | ready |
-| REQ-017 | Verify the distributable CLI offline | #45 | npm run pack:check | required CLI files exist and local configuration is absent → run the packed CLI help in an empty temporary directory and clean up | ready |
-| SEC-103 | Verify the distributable CLI offline | #45 | npm run pack:check | a required file is absent or memory, credentials or workspace configuration are included → fail before execution and identify only the offending path | ready |
-| REQ-015 | Discover tests and enforce zero unexpected skips | #43 | npm test and CI | a second nested *.test.mjs module is introduced → execute it once and propagate a failing assertion | blocked |
-| ERR-101 | Discover tests and enforce zero unexpected skips | #43 | npm test and CI | a test is skipped or no tests are discovered → fail CI with a count and preserve genuine runner failures | blocked |
+| REQ-019 | Resume the correct task with bounded context | #39 | SessionStart and --brief | Call buildSessionStart on a temporary workspace at each byte boundary and compare the ID with validate-board.mjs --resume. Include a stale mirror, external blocker and subagent. | ready |
+| REQ-020 | Retire stale instructions and isolate session memory | #40 | handoff and lesson lookup | Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. | ready |
+| REQ-021 | Make tickets independently executable | #41 | ticket brief and authoring review | Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. | ready |
+| REQ-022 | Choose the smallest correct design using real callers | #42 | design rationale and review | Compare two adapters sharing a quantity limit with two unrelated statuses spelled identically. Trace all callers and verify the public errors and disposal paths. | ready |
+| REQ-023 | Test the strength of behavioral assertions | #43 | public behavior regression review | Use a disposable maximum quantity example. Accept N, reject N+1, catch an off-by-one variant, then rename an internal helper without breaking tests. | ready |
+| REQ-018 | Make Red Green Refactor evidence reproducible | #44 | ticket and handoff templates | a behavior change is handed off → record the initial expected failure, passing rerun, refactor and full verification commands with exits | ready |
+| INV-103 | Make Red Green Refactor evidence reproducible | #44 | ticket and handoff templates | proof is missing or a timeout occurs → mark evidence incomplete and leave acceptance unpassed | ready |
+| REQ-024 | Design around the primary task and real content | #45 | design brief and screen critique | Review two briefs for the same orders. Operators must find urgent exceptions quickly. Customers must see one delivery status and a clear next action. Reject interchangeable output. | ready |
+| REQ-025 | Distinguish rendered UX evidence from static review | #46 | visual critique and review evidence | Inspect a failed form at 1440×900 and 390×844, then test 320 CSS px reflow and keyboard traversal. Compare with a static-only review of that form. | ready |
+| REQ-026 | Prove performance changes against representative work | #47 | performance review | Compare the same small and large input on a cold and warm cache. Include a stale cache and a slower p95 despite a faster median. Verify output parity first. | ready |
+| REQ-027 | Measure context cost without losing decisions | #48 | cold start and compacted resume | Replay #49 on a fresh session and after /compact. Record input bytes and repeated reads. Compare exact locked criteria and stale evidence against the original brief. | blocked |
+| REQ-011 | Restore tamper detection for the main suite | #49 | PreToolUse, audit-diff and Stop | a real skip is added beside inert skip text → flag the executable skip across all three checks while accepting the fixture | ready |
+| SEC-101 | Restore tamper detection for the main suite | #49 | PreToolUse, audit-diff and Stop | a synthetic credential matches a protected pattern → report only the rule and location with redaction | ready |
+| REQ-012 | Measure and reduce full-suite Stop latency | #50 | Stop JSON and npm test | an uncached full run completes within budget → report success only after every selected gate passes | ready |
+| NFR-101 | Measure and reduce full-suite Stop latency | #50 | Stop JSON and npm test | a child exceeds the shared deadline or exits nonzero → return incomplete verification before host timeout, reap children and leave no success cache | ready |
+| REQ-013 | Deny recoverable guard failures | #51 | both PreToolUse wrappers | input is malformed, oversized or the module cannot load → emit one valid deny JSON response, exit 0 and expose no input | ready |
+| SEC-102 | Deny recoverable guard failures | #51 | both PreToolUse wrappers | a valid policy decision is returned → preserve normal allow, ask, force_ask and deny semantics | ready |
+| REQ-014 | Prevent premature Stop evidence | #52 | Stop stdin and cache | fullyIdle is false during a delayed write → withhold success, invalidate stale evidence and request one bounded recheck | ready |
+| INV-101 | Prevent premature Stop evidence | #52 | Stop stdin and cache | continuationActive is true or termination is user cancellation → avoid forced continuation and never manufacture a pass | ready |
+| REQ-016 | Align runtime coverage and static checks | #53 | Verify workflow | a tracked CJS or MJS file has invalid syntax → fail verification with a file location | ready |
+| INV-102 | Align runtime coverage and static checks | #53 | Verify workflow | the compatibility matrix runs → include Windows Node 22, retain existing jobs and document actual versions | ready |
+| REQ-017 | Verify the distributable CLI offline | #54 | npm run pack:check | required CLI files exist and local configuration is absent → run the packed CLI help in an empty temporary directory and clean up | ready |
+| SEC-103 | Verify the distributable CLI offline | #54 | npm run pack:check | a required file is absent or memory, credentials or workspace configuration are included → fail before execution and identify only the offending path | ready |
+| REQ-015 | Discover tests and enforce zero unexpected skips | #55 | npm test and CI | a second nested *.test.mjs module is introduced → execute it once and propagate a failing assertion | blocked |
+| ERR-101 | Discover tests and enforce zero unexpected skips | #55 | npm test and CI | a test is skipped or no tests are discovered → fail CI with a count and preserve genuine runner failures | blocked |
 | REQ-028 | Evaluate actual agent work with paired cases | #56 | agent output evaluation report | Run matched tasks for a shared limit, failed form and stale handoff. Blind the reviewer to labels. Include a missing render and a false PASS as controls. | ready |
 
 ## 10. Readiness

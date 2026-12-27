@@ -1,4 +1,4 @@
-# Ticket #50: Choose the smallest correct design using real callers
+# Ticket #42: Choose the smallest correct design using real callers
 
 - **Wave**: `Wave 1` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`

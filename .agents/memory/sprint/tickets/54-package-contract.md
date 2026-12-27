@@ -1,4 +1,4 @@
-# Ticket #45: Verify the distributable CLI offline
+# Ticket #54: Verify the distributable CLI offline
 
 - **Wave**: `Wave 3` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

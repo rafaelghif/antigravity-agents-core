@@ -1,4 +1,4 @@
-# Ticket #41: Deny recoverable guard failures
+# Ticket #51: Deny recoverable guard failures
 
 - **Wave**: `Wave 3` | **Type**: bug | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

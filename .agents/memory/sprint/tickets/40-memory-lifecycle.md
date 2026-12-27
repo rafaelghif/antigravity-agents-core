@@ -1,4 +1,4 @@
-# Ticket #48: Retire stale instructions and isolate session memory
+# Ticket #40: Retire stale instructions and isolate session memory
 
 - **Wave**: `Wave 1` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`
@@ -15,7 +15,7 @@ Out of scope — release actions, unrelated rewrites, new production dependencie
 ## 2. User flow and ordered steps
 Given handoff and lesson lookup, when a new task supersedes a completed release after compaction, then produce one current handoff within 2048 bytes with branch, base, scope, pending checks and next action. When a matching lesson is promoted, superseded or conflicts with a current decision, then follow current locked scope, validate the referenced guard and surface unresolved conflicts before editing.
 
-- [ ] Step 1 — Red — Resume a paused #39 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. Capture the baseline gap or mark it unverified.
+- [ ] Step 1 — Red — Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives. Capture the baseline gap or mark it unverified.
 - [ ] Step 2 — Green — Separate current work, historical evidence and reusable knowledge. Apply the change at .agents/skills/handoff/SKILL.md:17–28.
 - [ ] Step 3 — Review — follow current locked scope, validate the referenced guard and surface unresolved conflicts before editing. Compare both outcomes and retain only the smallest effective guidance.
 
@@ -40,7 +40,7 @@ No inferred pass from matching prose. Inspect the actual artifact.
 - [ ] AC-02 WHEN a matching lesson is promoted, superseded or conflicts with a current decision, THE system SHALL follow current locked scope, validate the referenced guard and surface unresolved conflicts before editing
 
 ## 7. Completion proof
-Focused case — Resume a paused #39 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives.
+Focused case — Resume a paused #49 with a historical #38 release note, a promoted lesson and a changed branch. Confirm no release step or stale PASS survives.
 
 **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 

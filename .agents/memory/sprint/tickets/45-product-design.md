@@ -1,4 +1,4 @@
-# Ticket #52: Design around the primary task and real content
+# Ticket #45: Design around the primary task and real content
 
 - **Wave**: `Wave 2` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`

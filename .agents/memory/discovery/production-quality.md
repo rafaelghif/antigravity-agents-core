@@ -8,14 +8,14 @@ Harden full-suite verification, lifecycle decisions and release evidence for AAC
 
 [Google Hooks](https://antigravity.google/docs/hooks/) defines workspace execution failures as fail-open. A running wrapper can return deny with exit 0. A missing runtime cannot. fullyIdle reports outstanding work. continuationActive guards loops. [Node test runner](https://nodejs.org/api/test.html) exposes skip results. Verify reporter compatibility on the supported matrix. [npm pack](https://docs.npmjs.com/cli/v10/commands/npm-pack/) supports dry-run inventory. Validate the real tarball separately.
 
-- #39 tests/aac.test.mjs:543 and .agents/harness.json:3 → PreToolUse, audit-diff and Stop
-- #40  .agents/stop-quality.cjs:360 and :439 → Stop JSON and npm test
-- #41  .agents/hooks.json:19 and :34 → both PreToolUse wrappers
-- #42  .agents/hooks.json:77 and .agents/stop-quality.cjs:436 → Stop stdin and cache
-- #44 CONTEXT.md:10 and .github/workflows/verify.yml:24 → Verify workflow
-- #45 package.json:53 and bin/cli.mjs → npm run pack:check
-- #46  .agents/skills/tdd/SKILL.md:8 and .agents/skills/implement/SKILL.md:35 → ticket and handoff templates
-- #43 package.json:51 and .github/workflows/verify.yml:46 → npm test and CI
+- #44  .agents/skills/tdd/SKILL.md:8 and .agents/skills/implement/SKILL.md:35 → ticket and handoff templates
+- #49 tests/aac.test.mjs:543 and .agents/harness.json:3 → PreToolUse, audit-diff and Stop
+- #50  .agents/stop-quality.cjs:360 and :439 → Stop JSON and npm test
+- #51  .agents/hooks.json:19 and :34 → both PreToolUse wrappers
+- #52  .agents/hooks.json:77 and .agents/stop-quality.cjs:436 → Stop stdin and cache
+- #53 CONTEXT.md:10 and .github/workflows/verify.yml:24 → Verify workflow
+- #54 package.json:53 and bin/cli.mjs → npm run pack:check
+- #55 package.json:51 and .github/workflows/verify.yml:46 → npm test and CI
 
 ## 3. Decisions
 User direction verbatim — “+saya follow semua rekomendasimu research dulu”. Indonesian selections below preserve the recommended options. Other entries operationalize audit recommendations. Prior locked decisions remain in enterprise-harness-v7.md.
@@ -36,18 +36,18 @@ A green suite cannot establish Red provenance. No stale tree or incomplete run a
 Keep JSON protocol compatibility, bounded subprocesses and redacted diagnostics. Measure elapsed time separately from deterministic correctness tests. Retain existing escalation and cancellation limits.
 
 ## 6. Follow-up
-No blocking questions. #40 owns cold measurements. #42 must observe host scheduling before relying on another event. Historical #30 is complete, so retain its scope warning without rewriting evidence.
+No blocking questions. #50 owns cold measurements. #52 must observe host scheduling before relying on another event. Historical #30 is complete, so retain its scope warning without rewriting evidence.
 
 ## 7. Completeness
 Confirmed for specification. No implementation authorized by this planning step.
 
 ## 8. Agent quality extension
 
-Agent quality extension · 2026-12-27. Improve agent decisions, output quality, continuity and verification across coding and UI tasks. These are proposed engineering constraints for the additional tickets, separate from direct user quotations. Preserve ticket IDs and locked criteria. The new sprint starts with #47–51. No new runtime, vendor integration or release authorization.
+Agent quality extension · 2026-12-27. Improve agent decisions, output quality, continuity and verification across coding and UI tasks. These are proposed engineering constraints for the additional tickets, separate from direct user quotations. Preserve locked criteria. Wave 1 covers #39–43. No new runtime, vendor integration or release authorization.
 
 [Google skills](https://antigravity.google/docs/skills/), [rules](https://antigravity.google/docs/rules/), [compaction](https://antigravity.google/docs/commands/compact/) and [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Active rules and customization metadata have separate budgets. Disk bytes are a diagnostic proxy only.
 
-Before expansion, the #39 brief measured 1,440 bytes versus 61,616 bytes for state and progress. The handoff exceeded 2 KB. Existing smoke cases inspect tools only. No live agent quality result is inferred.
+Before expansion, the suite integrity brief (now #49) measured 1,440 bytes versus 61,616 bytes for state and progress. The handoff exceeded 2 KB. Existing smoke cases inspect tools only. No live agent quality result is inferred.
 
 - DEC-019 — Keep bounded reads and one authoritative next action across size boundaries. Rejected option — Increasing context reads with board size.
 - DEC-020 — Separate current work, historical evidence and reusable knowledge. Rejected option — Treating a grep hit or old handoff as current authority.
@@ -64,9 +64,9 @@ No blocking product UI choice. The UI cases assess agent design behavior using e
 
 ## 9. Sprint sequencing
 
-User direction verbatim — “karna kamu rekomendasikan 47 - 51 dulu, ya sekalian sorting la ticketnya”. Reset waves for the new sprint and preserve ticket IDs.
+User direction verbatim — “karna kamu rekomendasikan 47 - 51 dulu, ya sekalian sorting la ticketnya”. The quoted numbers refer to the previous board. The subsequent renumbering keeps the same work first under #39–43 and continues from archived #38.
 
-- Wave 1 — Agent continuity, tickets, design and behavioral TDD (#47, #48, #49, #50, #51)
-- Wave 2 — Evidence, UI quality, performance and context measurement (#46, #52, #53, #54, #55)
-- Wave 3 — Test integrity, lifecycle hooks, CI and package checks (#39, #40, #41, #42, #44, #45)
-- Wave 4 — Discovery enforcement and paired output evaluation (#43, #56)
+- Wave 1 — Agent continuity, tickets, design and behavioral TDD (#39, #40, #41, #42, #43)
+- Wave 2 — Evidence, UI quality, performance and context measurement (#44, #45, #46, #47, #48)
+- Wave 3 — Test integrity, lifecycle hooks, CI and package checks (#49, #50, #51, #52, #53, #54)
+- Wave 4 — Discovery enforcement and paired output evaluation (#55, #56)

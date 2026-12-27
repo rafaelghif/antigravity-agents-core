@@ -1,4 +1,4 @@
-# Ticket #51: Test the strength of behavioral assertions
+# Ticket #43: Test the strength of behavioral assertions
 
 - **Wave**: `Wave 1` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`
@@ -23,7 +23,7 @@ Given public behavior regression review, when a boundary implementation is delib
 N/A — no screen changes.
 
 ## 4. Upstream contracts and Exact File Touchpoints
-**Reusable Codebase Assets**: .agents/skills/tdd/SKILL.md:19–27 and .agents/memory/sprint/tickets/46-tdd-proof.md:1–15. Preserve the existing public behavior regression review contract.
+**Reusable Codebase Assets**: .agents/skills/tdd/SKILL.md:19–27 and .agents/memory/sprint/tickets/44-tdd-proof.md:1–15. Preserve the existing public behavior regression review contract.
 
 - EDIT .agents/skills/tdd/SKILL.md
 - EDIT .agents/skills/tdd/examples/tdd-seam-example.md

@@ -1,4 +1,4 @@
-# Ticket #42: Prevent premature Stop evidence
+# Ticket #52: Prevent premature Stop evidence
 
 - **Wave**: `Wave 3` | **Type**: bug | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

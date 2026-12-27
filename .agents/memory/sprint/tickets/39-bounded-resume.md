@@ -1,4 +1,4 @@
-# Ticket #47: Resume the correct task with bounded context
+# Ticket #39: Resume the correct task with bounded context
 
 - **Wave**: `Wave 1` | **Type**: bug | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

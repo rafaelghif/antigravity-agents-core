@@ -1,4 +1,4 @@
-# Ticket #54: Prove performance changes against representative work
+# Ticket #47: Prove performance changes against representative work
 
 - **Wave**: `Wave 2` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`

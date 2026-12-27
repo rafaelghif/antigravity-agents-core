@@ -1,4 +1,4 @@
-# Ticket #53: Distinguish rendered UX evidence from static review
+# Ticket #46: Distinguish rendered UX evidence from static review
 
 - **Wave**: `Wave 2` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`

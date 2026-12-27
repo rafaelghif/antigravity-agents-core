@@ -1,4 +1,4 @@
-# Ticket #46: Make Red Green Refactor evidence reproducible
+# Ticket #44: Make Red Green Refactor evidence reproducible
 
 - **Wave**: `Wave 2` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

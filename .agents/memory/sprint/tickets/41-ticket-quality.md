@@ -1,4 +1,4 @@
-# Ticket #49: Make tickets independently executable
+# Ticket #41: Make tickets independently executable
 
 - **Wave**: `Wave 1` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 1 | **Size**: M
 - **Status**: `ready`
@@ -15,15 +15,15 @@ Out of scope — release actions, unrelated rewrites, new production dependencie
 ## 2. User flow and ordered steps
 Given ticket brief and authoring review, when a ticket is created from a multi-outcome spec, then show one observable outcome, named caller and reusable symbol, exact focused check, fixture, failure oracle and exclusions. When a brief repeats generic steps or depends on an unfinished contract, then return it for clarification or splitting and keep the dependent work blocked.
 
-- [ ] Step 1 — Red — Give a cold reader only --brief=#39 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. Capture the baseline gap or mark it unverified.
-- [ ] Step 2 — Green — Require a cold reader to locate the seam and demonstrate an expected failure without a full board read. Apply the change at .agents/memory/sprint/tickets/39-suite-integrity.md:10–30.
+- [ ] Step 1 — Red — Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller. Capture the baseline gap or mark it unverified.
+- [ ] Step 2 — Green — Require a cold reader to locate the seam and demonstrate an expected failure without a full board read. Apply the change at .agents/memory/sprint/tickets/49-suite-integrity.md:10–30.
 - [ ] Step 3 — Review — return it for clarification or splitting and keep the dependent work blocked. Compare both outcomes and retain only the smallest effective guidance.
 
 ## 3. UI and UX
 N/A — no screen changes.
 
 ## 4. Upstream contracts and Exact File Touchpoints
-**Reusable Codebase Assets**: .agents/memory/sprint/tickets/39-suite-integrity.md:10–30 and .agents/skills/to-tickets/SKILL.md:18–27. Preserve the existing ticket brief and authoring review contract.
+**Reusable Codebase Assets**: .agents/memory/sprint/tickets/49-suite-integrity.md:10–30 and .agents/skills/to-tickets/SKILL.md:18–27. Preserve the existing ticket brief and authoring review contract.
 
 - EDIT .agents/skills/to-tickets/SKILL.md
 - EDIT .agents/skills/to-tickets/resources/ticket-template.md
@@ -39,7 +39,7 @@ No inferred pass from matching prose. Inspect the actual artifact.
 - [ ] AC-02 WHEN a brief repeats generic steps or depends on an unfinished contract, THE system SHALL return it for clarification or splitting and keep the dependent work blocked
 
 ## 7. Completion proof
-Focused case — Give a cold reader only --brief=#39 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller.
+Focused case — Give a cold reader only --brief=#49 and its named files. Require the exact repro and expected failure. Compare with a two-outcome ticket lacking a caller.
 
 **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 

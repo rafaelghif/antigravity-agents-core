@@ -1,4 +1,4 @@
-# Ticket #44: Align runtime coverage and static checks
+# Ticket #53: Align runtime coverage and static checks
 
 - **Wave**: `Wave 3` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`

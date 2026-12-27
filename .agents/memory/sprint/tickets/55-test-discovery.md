@@ -1,8 +1,8 @@
-# Ticket #43: Discover tests and enforce zero unexpected skips
+# Ticket #55: Discover tests and enforce zero unexpected skips
 
 - **Wave**: `Wave 4` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `blocked`
-- **Blocked by**: `#39`
+- **Blocked by**: `#49`
 - **External blocker**: None
 - **Spec / DDR**: .agents/memory/specs/production-quality.md, .agents/memory/discovery/production-quality.md
 - **Source Requirements**: REQ-015, ERR-101 | **Source Decisions**: DEC-015

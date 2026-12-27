@@ -1,4 +1,4 @@
-# Ticket #40: Measure and reduce full-suite Stop latency
+# Ticket #50: Measure and reduce full-suite Stop latency
 
 - **Wave**: `Wave 3` | **Type**: refactor | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
 - **Status**: `ready`
