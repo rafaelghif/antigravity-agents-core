@@ -341,7 +341,7 @@ AAC works without a config file and accepts both `version: 1` (backward-compatib
 
 - **Node.js `>= 22` required:** All CLI operations and lifecycle hooks execute via Node.js.
 - **Guardrails, not a security boundary:** Hooks complement Antigravity's native Terminal Sandbox (`Deny > Ask > Allow`) and CI; they do not replace OS isolation, branch protection, or code review.
-- **Host-level fail-open behavior:** On malformed/missing inputs, AAC's `PreToolUse` scripts emit `force_ask` JSON with exit `0`. However, if the Antigravity host itself crashes or times out a user/workspace hook, the host fails open (only org-required hooks fail closed).
+- **Host-level fail-open behavior:** For malformed or oversized JSON and unavailable guard modules, AAC's `PreToolUse` wrappers emit one `deny` decision with exit `0`. Valid policy decisions pass through unchanged. However, if the Antigravity host itself crashes or times out a user/workspace hook, the host fails open (only org-required hooks fail closed).
 - **Manifest-based auto-checks:** The `Stop` gate only runs checks it can discover from project manifests or explicit `.agents/harness.json` rules. Repositories with non-standard build tooling need explicit `gates` configured.
 - **No global skill management:** AAC never writes to or cleans up `~/.agents/skills/`. If unrelated global skills consume context budget, manage them manually.
 - **Workspace hooks, MCP servers, or agents are skipped:** Check **Workspace Trust** in Antigravity (`v2.43.0+`). Untrusted repositories open in Restricted Mode and skip workspace customizations until trusted.

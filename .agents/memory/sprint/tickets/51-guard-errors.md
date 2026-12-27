@@ -1,7 +1,7 @@
 # Ticket #51: Deny recoverable guard failures
 
 - **Wave**: `Wave 3` | **Type**: bug | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None`
 - **External blocker**: None
 - **Spec / DDR**: .agents/memory/specs/production-quality.md, .agents/memory/discovery/production-quality.md
@@ -15,9 +15,9 @@ Out of scope — publishing, unrelated policy and schema changes.
 ## 2. User flow and ordered steps
 Given both PreToolUse wrappers, when input is malformed, oversized or the module cannot load, then emit one valid deny JSON response, exit 0 and expose no input. When a valid policy decision is returned, then preserve normal allow, ask, force_ask and deny semantics.
 
-- [ ] Step 1 — Red — Pipe malformed, oversized and valid payloads into each wrapper in isolation. Assert a single parsed JSON decision and exit 0. Simulate an unavailable module separately.
-- [ ] Step 2 — Green — emit one valid deny JSON response, exit 0 and expose no input. Also preserve normal allow, ask, force_ask and deny semantics.
-- [ ] Step 3 — Refactor — Reuse .agents/hooks.json:19 and :34. Verify both cases and run full checks, audit-diff and in-session review.
+- [x] Step 1 — Red — Pipe malformed, oversized and valid payloads into each wrapper in isolation. Assert a single parsed JSON decision and exit 0. Simulate an unavailable module separately.
+- [x] Step 2 — Green — emit one valid deny JSON response, exit 0 and expose no input. Also preserve normal allow, ask, force_ask and deny semantics.
+- [x] Step 3 — Refactor — Reuse .agents/hooks.json:19 and :34. Verify both cases and run full checks, audit-diff and in-session review.
 
 ## 3. UI
 N/A — no UI.
@@ -35,10 +35,16 @@ a valid policy decision is returned → preserve normal allow, ask, force_ask an
 
 ## 6. Do-Not-Invent and acceptance
 Keep previous locked contracts. No synthetic passing evidence.
-- [ ] AC-01 WHEN input is malformed, oversized or the module cannot load, THE system SHALL emit one valid deny JSON response, exit 0 and expose no input
-- [ ] AC-02 WHEN a valid policy decision is returned, THE system SHALL preserve normal allow, ask, force_ask and deny semantics
+- [x] AC-01 WHEN input is malformed, oversized or the module cannot load, THE system SHALL emit one valid deny JSON response, exit 0 and expose no input
+- [x] AC-02 WHEN a valid policy decision is returned, THE system SHALL preserve normal allow, ask, force_ask and deny semantics
 
 ## 7. Completion proof
 **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 
-Record Red, Green and final exits plus review for both PreToolUse wrappers. Update STATE.json and sync.
+node --test --test-name-pattern="Wave 3" tests/aac.test.mjs exited 1 before the changes and 0 after the fixes. Malformed input initially produced force_ask. Both wrappers now return a single deny response and exit 0 on parse, size and load failures. Policy decisions still pass through. The first full run exposed a missing bounded-file dependency in the workspace precedence test. With the dependency absent the wrapper denies. With it installed the protected branch requires force_ask. node --test --test-name-pattern="v6.7.0 deep audit" tests/aac.test.mjs exited 0 after correcting the fixture.
+
+**Downstream Contracts**: both PreToolUse wrappers.
+
+**Verification Output**: npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.
+
+**Post-Ticket Review**: Tier 2 APPROVE. Local controls in .scratch are disposable.

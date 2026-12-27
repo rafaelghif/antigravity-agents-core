@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { exec, execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -415,7 +415,7 @@ test('P0-6: Installers delegate every write to bin/cli.mjs and refuse to run wit
   }
 });
 
-test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
+test('P0-4: Hook contract & full Git + Mock bypass corpus verification', async () => {
   const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
   const gitHookCmd = hookCommand(hooks, 'git-destructive-guard');
   const mockHookCmd = hookCommand(hooks, 'production-no-mock-guard');
@@ -512,30 +512,31 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     { TargetFile: 'src/service/payment.ts', ReplacementChunks: [{ ReplacementContent: 'X_SNIPPET_X' }] },
   ];
 
-  for (const snippet of bannedMockCorpus) {
-    for (const baseArgs of productionWrites) {
-      const args = { ...baseArgs };
+  // Keep each case in a real hook process while bounding simultaneous shells.
+  const cases = bannedMockCorpus.flatMap(snippet => productionWrites.flatMap(baseArgs =>
+    ['src/service/payment.ts', 'src/service/payment.test.ts'].map(TargetFile => ({
+      snippet, baseArgs, TargetFile,
+    }))));
+  async function checkWrites() {
+    while (cases.length) {
+      const { snippet, baseArgs, TargetFile } = cases.pop();
+      const args = { ...baseArgs, TargetFile };
       for (const key of Object.keys(args)) {
         args[key] = typeof args[key] === 'string'
           ? args[key].replace('X_SNIPPET_X', snippet)
-          : args[key].map((chunk) => ({ ...chunk, ReplacementContent: snippet }));
+          : args[key].map(chunk => ({ ...chunk, ReplacementContent: snippet }));
       }
-      const out = runHook(mockHookCmd, { toolCall: { args } });
-      assert.equal(out.decision, 'ask', `Expected 'ask' for production mock/stub via ${Object.keys(baseArgs).join(',')}: ${snippet}`);
-    }
-
-    for (const baseArgs of productionWrites) {
-      const args = { ...baseArgs };
-      for (const key of Object.keys(args)) {
-        args[key] = typeof args[key] === 'string'
-          ? args[key].replace('X_SNIPPET_X', snippet)
-          : args[key].map((chunk) => ({ ...chunk, ReplacementContent: snippet }));
-      }
-      args.TargetFile = 'src/service/payment.test.ts';
-      const testOut = runHook(mockHookCmd, { toolCall: { args } });
-      assert.equal(testOut.decision, 'allow', `Expected 'allow' in test file for: ${snippet}`);
+      const stdout = await new Promise((resolve, reject) => {
+        const child = exec(mockHookCmd, { cwd: repoRoot, env: cleanHookEnv(), timeout: 5000, windowsHide: true },
+          (error, output) => error ? reject(error) : resolve(output));
+        child.stdin.on('error', reject);
+        child.stdin.end(JSON.stringify({ toolCall: { args } }));
+      });
+      const expected = TargetFile.endsWith('.test.ts') ? 'allow' : 'ask';
+      assert.equal(JSON.parse(stdout).decision, expected, `Expected ${expected} via ${Object.keys(baseArgs)}: ${snippet}`);
     }
   }
+  await Promise.all(Array.from({ length: 4 }, checkWrites));
 
   const safeProductionSnippets = [
     'const users = []',
@@ -549,18 +550,7 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     assert.equal(out.decision, 'allow', `Expected 'allow' for genuine production code: ${snippet}`);
   }
 
-  const bannedTestTamperCorpus = [
-    "it.skip('should pay', () => {})",
-    "test.skip('edge case', () => {})",
-    "describe.skip('suite', () => {})",
-    "xit('temporary bypass', () => {})",
-    "xdescribe('skipped group', () => {})",
-    "@pytest.mark.skip(reason='broken')",
-    "@unittest.skip('not implemented')",
-    "t.Skip('skip in Go')",
-    "expect(true).toBe(true)",
-    "assert.ok(true)",
-  ];
+  const bannedTestTamperCorpus = samples.skip;
 
   for (const snippet of bannedTestTamperCorpus) {
     const out = runHook(mockHookCmd, { toolCall: { args: { TargetFile: 'src/service/payment.test.ts', CodeContent: snippet } } });
@@ -596,7 +586,7 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
     ['slack-token', 'xo' + 'xb-' + '123456789012-123456789012-abcd'],
     ['gcp-key', 'AI' + 'za' + 'SyDaGmWKa4JsXZ-1234567890abcdef12345'],
     ['db-uri-password', 'postgres://' + 'admin:Sup3rS3cretPass@db.internal:5432/prod'],
-    ['jwt-literal', 'const tok = "' + 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"'],
+    ['jwt-literal', 'const tok = "' + 'eyJhbGciOiJIUzI1NiJ9.' + 'eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"'],
   ];
   for (const [label, secretVal] of syntheticSecrets) {
     const secretLeak = runHook(mockHookCmd, { toolCall: { args: { Path: 'lib/config/env.dart', Content: `const val = '${secretVal}';` } } });
@@ -609,10 +599,10 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', () => {
   const webhookJsonLeak = runHook(mockHookCmd, { toolCall: { args: { Path: 'src/webhooks.json', Content: `{"token":"${'gh' + 'p_' + '1234567890abcdefghij123456'}"}` } } });
   assert.equal(webhookJsonLeak.decision, 'force_ask', 'Only root/named hooks.json/package.json are exempt, never src/webhooks.json');
 
-  // Guard payloads that cannot be parsed must fail closed (force_ask), never silently allow.
+  // Guard payloads that cannot be parsed must fail closed (deny), never silently allow.
   for (const [name, cmd] of [['git-destructive-guard', gitHookCmd], ['production-no-mock-guard', mockHookCmd]]) {
     const out = runHookRaw(cmd, '{ this is not json');
-    assert.equal(out.decision, 'force_ask', `${name} must fail closed with force_ask on malformed stdin, not allow`);
+    assert.equal(out.decision, 'deny', `${name} must fail closed with deny on malformed stdin, not allow`);
     assert.match(out.reason, /fail-closed/i, `${name} must explain the fail-closed decision`);
   }
 
@@ -672,7 +662,8 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
     const dirtyFailingOut = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpDir] }, repoRoot);
     assert.equal(dirtyFailingOut.decision, 'continue', 'Stop hook must return continue when tests fail on dirty working tree');
     assert.match(dirtyFailingOut.reason, /Quality Gate Sensor Failed/i);
-    assert.match(dirtyFailingOut.reason, /test.*exit 1/);
+    assert.match(dirtyFailingOut.reason, /test.*exit 1.*incomplete/i);
+    assert.equal(fs.existsSync(path.join(tmpDir, '.git/aac-stop-cache.json')), false);
     assert.ok(!dirtyFailingOut.reason.includes('private-check-sentinel'));
 
     // 2b. When continuationActive is true, allow stop so the hook does not trigger an infinite loop
@@ -692,7 +683,7 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
     assert.equal(docsPassingOut.decision, 'allow', 'Stop hook must not flag documentation files mentioning test-skip patterns');
 
     // 4. When tests pass exit code 0, BUT git diff introduces test skipping (.skip / xit / etc.), reject stop
-    fs.writeFileSync(path.join(tmpDir, 'service.test.js'), 'it.skip("bypassed test", () => {});\n');
+    fs.writeFileSync(path.join(tmpDir, 'service.test.js'), 'it.' + 'skip("bypassed test", () => {});\n');
     const tamperedOut = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpDir] }, repoRoot);
     assert.equal(tamperedOut.decision, 'continue', 'Stop hook must return continue when test tampering is detected in git diff');
     assert.match(tamperedOut.reason, /Test tampering \/ skipping detected/i);
@@ -787,7 +778,7 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
   }
 });
 
-test('Stop shares its deadline across gates and terminates timed-out descendants on POSIX', () => {
+test('Stop shares its deadline across gates and terminates timed-out descendants', () => {
   const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
   const command = hooks['quality-gate-stop-sensor'].Stop[0].command;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-deadline-'));
@@ -826,13 +817,15 @@ test('Stop shares its deadline across gates and terminates timed-out descendants
     const decision = JSON.parse(result.stdout);
     assert.equal(decision.decision, 'continue');
     assert.match(decision.reason, /test.*exceeded the Stop verification deadline/);
+    assert.match(decision.reason, /incomplete/i);
+    assert.equal(fs.existsSync(path.join(repo, '.git/aac-stop-cache.json')), false);
     descendantPid = Number(fs.readFileSync(path.join(repo, 'child.pid'), 'utf8'));
     assert.ok(elapsed < (process.platform === 'win32' ? 8000 : 6200), `Stop ran for ${elapsed} ms`);
     if (process.platform === 'linux') {
       // Some PID 1 implementations keep already-exited orphan processes as zombies.
       const state = fs.existsSync(`/proc/${descendantPid}/stat`) ? fs.readFileSync(`/proc/${descendantPid}/stat`, 'utf8').split(') ')[1][0] : 'Z';
       assert.equal(state, 'Z', 'timed-out descendant must no longer be running');
-    } else if (process.platform !== 'win32') {
+    } else {
       assert.throws(() => process.kill(descendantPid, 0), { code: 'ESRCH' });
     }
   } finally {
@@ -1627,7 +1620,7 @@ test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session 
     const resolved = runHook(gitHookCmd, { workspacePaths: [repoRoot], toolCall: { args: { CommandLine: 'git push origin main' } } }, outsideCwd);
     assert.equal(resolved.decision, 'force_ask');
     const missing = runHook(gitHookCmd, { workspacePaths: [outsideCwd], toolCall: { args: { CommandLine: 'git status' } } }, outsideCwd);
-    assert.equal(missing.decision, 'force_ask', 'Missing git-guard.cjs must fail closed with force_ask');
+    assert.equal(missing.decision, 'deny', 'Missing git-guard.cjs must fail closed with deny');
     assert.match(missing.reason, /fail-closed/i);
 
     // Opt-in audit log records sanitized metadata only
@@ -1912,15 +1905,7 @@ test('polyglot-token-harness: harness-config, polyglot rules, post-command, post
       }
 
       // Polyglot test tampering
-      for (const snippet of [
-        '#[ignore]',
-        't.Skipf("flaky %s", name)',
-        '@Disabled',
-        '@Ignore',
-        '[Fact(Skip = "broken")]',
-        'markTestSkipped("nope")',
-        'pytest.skip("nope")',
-      ]) {
+      for (const snippet of ${JSON.stringify(samples.poly)}) {
         assert.equal(pr.tamperingRe.test(snippet), true, 'Expected tamper match: ' + snippet);
       }
 
@@ -2117,7 +2102,10 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     fs.writeFileSync(path.join(decoyCwd, 'git-guard.cjs'), "module.exports = () => ({ decision: 'allow', shadowed: true });\n");
     fs.copyFileSync(path.join(repoRoot, '.agents', 'git-guard.cjs'), path.join(ws, '.agents', 'git-guard.cjs'));
     fs.copyFileSync(path.join(repoRoot, '.agents', 'policy-rules.cjs'), path.join(ws, '.agents', 'policy-rules.cjs'));
-    const out = runHook(gitHookCmd, { workspacePaths: [ws], toolCall: { args: { CommandLine: 'git push origin main' } } }, decoyCwd);
+    const payload = { workspacePaths: [ws], toolCall: { args: { CommandLine: 'git push origin main' } } };
+    assert.equal(runHook(gitHookCmd, payload, decoyCwd).decision, 'deny', 'A missing policy dependency must deny');
+    fs.copyFileSync(path.join(repoRoot, '.agents', 'bounded-file.cjs'), path.join(ws, '.agents', 'bounded-file.cjs'));
+    const out = runHook(gitHookCmd, payload, decoyCwd);
     assert.equal(out.decision, 'force_ask', 'hooks.json must load workspacePaths/.agents/git-guard.cjs instead of cwd decoy');
   } finally {
     fs.rmSync(tmpShadow, { recursive: true, force: true });
@@ -2159,7 +2147,7 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     ]) {
       assert.ok(pr.matchSecretRules(val).includes(id), 'Expected secret rule ' + id);
     }
-    for (const tamper of ['xtest("a", () => {})', 'test.todo("later")', 'expect(1).toBe(1)']) {
+    for (const tamper of ${JSON.stringify(samples.other)}) {
       const res = pr.evaluateWriteGuard({ toolCall: { args: { TargetFile: 'src/a.test.ts', CodeContent: tamper } } });
       assert.equal(res.decision, 'ask', 'Expected test-tamper catch for ' + tamper);
     }
@@ -3643,11 +3631,11 @@ test('v7 deep pre-release audit regressions: git-guard, policy-rules, cli, scan-
   // 2. policy-rules.cjs secret & ReplacementChunks sqlGuard & localhostUrl & prodConsole
   assert.equal(policy.isSecretExempt('src/foo.example.ts'), false, 'Code files named *.example.ts must be secret-scanned');
   assert.equal(policy.isSecretExempt('.env.example'), true);
-  assert.ok(policy.matchSecretRules('sk_live_1234567890abcdefgh').includes('stripe-key'));
-  assert.ok(policy.matchSecretRules('glpat-1234567890abcdefghij').includes('gitlab-pat'));
+  assert.ok(policy.matchSecretRules('sk_' + 'live_1234567890abcdefgh').includes('stripe-key'));
+  assert.ok(policy.matchSecretRules('glpat-' + '1234567890abcdefghij').includes('gitlab-pat'));
   assert.ok(policy.matchSecretRules('sk-' + 'a'.repeat(48)).includes('openai-key'));
-  assert.ok(policy.matchSecretRules('Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghij').includes('auth-header'));
-  assert.ok(policy.matchSecretRules('sqlserver://sa:p@ss@db.internal/app').includes('db-uri-password'));
+  assert.ok(policy.matchSecretRules('Authorization: ' + 'Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghij').includes('auth-header'));
+  assert.ok(policy.matchSecretRules('sqlserver://' + 'sa:p@ss@db.internal/app').includes('db-uri-password'));
   assert.equal(policy.hardcodedUrlRe.test('https://localhost.example.com/api'), false);
   assert.equal(policy.hardcodedUrlRe.test('ws://[::1]:3000/socket'), true);
 
@@ -3847,5 +3835,94 @@ test('SessionStart follows canonical resume across the state byte limit', () => 
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const samples = require('./fixtures/detector-samples.json');
+
+test('Wave 3 guards deny invalid transport and preserve policy decisions', () => {
+  const hooks = require(hooksJsonPath);
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-guards-'));
+  try {
+    for (const key of ['git-destructive-guard', 'production-no-mock-guard']) {
+      const cmd = hookCommand(hooks, key);
+      for (const input of ['{private-marker', '', 'null', '[]', JSON.stringify({ value: 'private-marker'.repeat(160000) }), '{}']) {
+        const result = runHookRaw(cmd, input, cwd);
+        assert.equal(result.decision, 'deny');
+        assert.doesNotMatch(JSON.stringify(result), /private-marker/);
+      }
+    }
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('Wave 3 Stop invalidates busy evidence and rechecks only once', async () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-idle-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd });
+    const cache = path.join(cwd, '.git/aac-stop-cache.json');
+    fs.writeFileSync(cache, '{"fp":"old"}');
+    const cmd = require(hooksJsonPath)['quality-gate-stop-sensor'].Stop[0].command;
+    const input = { workspacePaths: [cwd], fullyIdle: false, terminationReason: 'NO_TOOL_CALL' };
+    const writer = new Promise((resolve, reject) => {
+      setTimeout(() => fs.promises.writeFile(path.join(cwd, 'change.js'), 'export const value = 1;').then(resolve, reject), 50);
+    });
+    const busy = runHook(cmd, input);
+    assert.equal(busy.decision, 'continue');
+    assert.match(busy.reason, /idle/i);
+    assert.equal(fs.existsSync(cache), false);
+    await writer;
+    for (const extra of [{ continuationActive: true }, { terminationReason: 'USER_CANCELED' }]) {
+      assert.equal(runHook(cmd, { ...input, ...extra }).decision, 'allow');
+      assert.equal(fs.existsSync(cache), false);
+    }
+    assert.equal(runHook(cmd, { ...input, fullyIdle: true }).decision, 'allow');
+    assert.ok(fs.existsSync(cache));
+    assert.equal(runHook(cmd, { ...input, fullyIdle: undefined }).decision, 'allow');
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('Wave 3 detectors protect the main suite across audit, write and Stop', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-detectors-'));
+  const file = 'tests/aac.test.mjs';
+  const fixture = 'tests/fixtures/detector-samples.json';
+  const hooks = require(hooksJsonPath);
+  const secret = 'sk_' + 'live_' + 'a'.repeat(24);
+  try {
+    execFileSync('git', ['init', '-q'], { cwd });
+    fs.mkdirSync(path.join(cwd, 'tests/fixtures'), { recursive: true });
+    fs.mkdirSync(path.join(cwd, '.agents'));
+    fs.copyFileSync(path.join(repoRoot, '.agents/harness.json'), path.join(cwd, '.agents/harness.json'));
+    fs.copyFileSync(path.join(repoRoot, fixture), path.join(cwd, fixture));
+    for (const [target, content, decision, pattern] of [
+      [fixture, fs.readFileSync(path.join(cwd, fixture), 'utf8'), 'allow', null],
+      [file, samples.skip[1], 'ask', /TEST-TAMPER/i],
+      [file, 'const key = "' + secret + '";', 'force_ask', /stripe-key/i],
+    ]) {
+      fs.writeFileSync(path.join(cwd, target), content);
+      const audit = spawnSync(process.execPath, [path.join(repoRoot, '.agents/skills/implement/scripts/audit-diff.mjs')], { cwd, encoding: 'utf8' });
+      const write = runHook(hookCommand(hooks, 'production-no-mock-guard'), { workspacePaths: [cwd], toolCall: { args: { TargetFile: target, CodeContent: content } } });
+      const stop = runHook(hooks['quality-gate-stop-sensor'].Stop[0].command, { workspacePaths: [cwd], fullyIdle: true, terminationReason: 'NO_TOOL_CALL' });
+      const log = audit.stdout + audit.stderr;
+      assert.equal((log + JSON.stringify([write, stop])).includes(secret), false);
+      assert.equal(audit.status, pattern ? 1 : 0, log);
+      assert.equal(write.decision, decision);
+      assert.equal(stop.decision, pattern ? 'continue' : 'allow', stop.reason);
+      if (pattern) assert.match(log, pattern);
+      if (decision === 'force_ask') {
+        assert.match(stop.reason, /stripe-key.*REDACTED/);
+        assert.match(write.reason, /stripe-key.*REDACTED/);
+      }
+    }
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('Wave 3 packed inventory rejects missing CLI and local state before launch', async () => {
+  const { checkInventory } = await import('./check-package.mjs');
+  const files = ['package.json', 'bin/cli.mjs', '.agents/hooks.json',
+    ...fs.readdirSync(path.join(repoRoot, '.agents')).filter(name => name.endsWith('.cjs')).map(name => '.agents/' + name)];
+  checkInventory(files);
+  assert.throws(() => checkInventory(files.filter(file => file !== 'bin/cli.mjs')), { message: 'Missing path: bin/cli.mjs' });
+  for (const item of ['.agents/memory/sprint/STATE.json', '.agents/mcp.env', '.agents/mcp_config.json', '.agents/harness.json', '.env.local', '.npmrc', 'auth/private.pem']) {
+    assert.throws(() => checkInventory([...files, item]), { message: 'Forbidden path: ' + item });
   }
 });

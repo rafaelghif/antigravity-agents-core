@@ -7,7 +7,7 @@
 ## 1. Stack, Tooling & Exact Verification Commands
 
 - **Primary Purpose**: `@rafaelghif/aac-core` v7.0.0 — CLI package and `.agents/` engineering governance layer for single-agent delivery in Google Antigravity (21 workflow skills including `/project-init` and `/ui-ux-design`, one legacy compatibility skill, scoped rules, lifecycle hooks, 6 stack presets, `aac doctor`, and 6 optional sandboxed specialists).
-- **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`). CI resolves patched Node 22 across platforms and also verifies Node 24 on Linux.
+- **Languages, Runtimes & Package Manager**: Node.js `>=22.0.0` (ESM and CJS), `npm@10.9.0` declared in `package.json`, Bash (`install.sh`), PowerShell (`install.ps1`). CI runs Node 26 on Linux, Intel macOS and Windows, Node 24 on Linux and Node 22 on Linux and Windows.
 - **Frameworks & Core Libraries**: Zero third-party runtime npm dependencies (`node:test`, `node:assert/strict`, `node:fs`, `node:path`, `node:crypto`, `node:child_process`, `node:os`, `node:url`).
 - **UI Kit, Styling & Icon Library**: `N/A — CLI and markdown/hook governance package with no UI layer`.
 - **State, Validation & Data Layer**: File-based SHA-256 manifest (`.agents/.aac-manifest.json`), Markdown-based Sprint DAG (`.agents/memory/sprint/SPRINT.md`, `.agents/memory/sprint/HANDOFF.md`), and stdin/stdout JSON hook protocol (`.agents/hooks.json`).
@@ -17,7 +17,7 @@
   - Eval Smoke: `npm run eval:smoke` (`node tests/evals/run-evals.mjs`, 5 zero-network scenarios, `< 20 s`)
   - Health Check: `node bin/cli.mjs doctor --target . --strict`
   - Static Analysis / Typecheck: `N/A — plain JavaScript ESM/CJS with no TypeScript compiler configured`
-  - Lint / Package Check: `npm run pack:check` (`npm pack --dry-run`)
+  - Static checks: `npm run check:syntax` (tracked CJS/MJS) and `npm run pack:check` (offline inventory and packed CLI help, requires tar)
   - Build: `N/A — zero build step`
 
 ---

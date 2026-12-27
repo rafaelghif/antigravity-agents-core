@@ -40,6 +40,9 @@ const secretRules = [
 const isSecretExempt = (file) => /\.md$|(?:^|[\\/])\.env\.example$|\.example(?:\.(?:json|ya?ml|toml|ini|conf|cfg|txt|env))?$/i.test(file);
 const isDocOrExample = (file) => isSecretExempt(file) || /(?:^|[\\/])(?:hooks|package|harness)\.json$/i.test(file);
 const isTestFile = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift|cs|php))|(?:^|[\\/])(?:test|tests|__tests__|integration_test|fixtures?|mocks?)[\\/]/i.test(file) && !/\.(?:md|json)$/i.test(file);
+// Inert data only. Keep secret scanning active even in this corpus.
+const isDetectorSample = (file, root) =>
+  path.relative(root, path.resolve(root, file)).split(path.sep).join('/') === 'tests/fixtures/detector-samples.json';
 const isTestOnly = (file) => /(\.(?:test|spec)\.[cm]?[jt]sx?|_(?:test)\.(?:dart|go|py|rb)|(?:^|[\\/])test_.*\.py|(?:Test|Tests)\.(?:kt|java|swift|cs|php))|(?:^|[\\/])(?:test|tests|__tests__|integration_test)[\\/]/i.test(file);
 const isSyntheticExempt = (file) => isTestFile(file) || isDocOrExample(file);
 
@@ -344,7 +347,7 @@ function evaluateWriteGuard(payload) {
     return {
       decision: 'force_ask',
       rule: `secret:${matchedSecrets.join(',')}`,
-      reason: `Blocked by V6 Secret Leak Guard (${matchedSecrets.join(', ')}): credential/private-key literal detected (<REDACTED>). Load secrets from env/config instead.`,
+      reason: `Blocked by V6 Secret Leak Guard (${matchedSecrets.join(', ')}): literal in ${path.basename(file)} (<REDACTED>).`,
     };
   }
 
@@ -356,7 +359,7 @@ function evaluateWriteGuard(payload) {
         reason: 'Blocked by V6 production-no-mock-guard: fake/mock stores, dummy IDs/tokens, and deferred TODO stubs are prohibited in production paths.',
       };
     }
-  } else if (!docOrExample && tamperingRe.test(body)) {
+  } else if (!docOrExample && !isDetectorSample(file, rootDir) && tamperingRe.test(body)) {
     return {
       decision: 'ask',
       rule: 'anti-test-tampering',
@@ -625,6 +628,7 @@ module.exports = {
   isDocOrExample,
   isTestFile,
   isTestOnly,
+  isDetectorSample,
   isSyntheticExempt,
   isConfigExempt,
   disallowedPatternRe,

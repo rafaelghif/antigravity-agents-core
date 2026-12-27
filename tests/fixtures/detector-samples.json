@@ -1,0 +1,28 @@
+{
+  "skip": [
+    "it.skip('should pay', () => {})",
+    "test.skip('edge case', () => {})",
+    "describe.skip('suite', () => {})",
+    "xit('temporary bypass', () => {})",
+    "xdescribe('skipped group', () => {})",
+    "@pytest.mark.skip(reason='broken')",
+    "@unittest.skip('not implemented')",
+    "t.Skip('skip in Go')",
+    "expect(true).toBe(true)",
+    "assert.ok(true)"
+  ],
+  "poly": [
+    "#[ignore]",
+    "t.Skipf(\"flaky %s\", name)",
+    "@Disabled",
+    "@Ignore",
+    "[Fact(Skip = \"broken\")]",
+    "markTestSkipped(\"nope\")",
+    "pytest.skip(\"nope\")"
+  ],
+  "other": [
+    "xtest(\"a\", () => {})",
+    "test.todo(\"later\")",
+    "expect(1).toBe(1)"
+  ]
+}

@@ -1,7 +1,7 @@
 # Ticket #54: Verify the distributable CLI offline
 
 - **Wave**: `Wave 3` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None`
 - **External blocker**: None
 - **Spec / DDR**: .agents/memory/specs/production-quality.md, .agents/memory/discovery/production-quality.md
@@ -15,9 +15,9 @@ Out of scope — publishing, unrelated policy and schema changes.
 ## 2. User flow and ordered steps
 Given npm run pack:check, when required CLI files exist and local configuration is absent, then run the packed CLI help in an empty temporary directory and clean up. When a required file is absent or memory, credentials or workspace configuration are included, then fail before execution and identify only the offending path.
 
-- [ ] Step 1 — Red — Compare npm pack --dry-run --json inventory with a temporary tarball. Test missing CLI and forbidden workspace entries before invoking packed --help offline.
-- [ ] Step 2 — Green — run the packed CLI help in an empty temporary directory and clean up. Also fail before execution and identify only the offending path.
-- [ ] Step 3 — Refactor — Reuse package.json:53 and bin/cli.mjs. Verify both cases and run full checks, audit-diff and in-session review.
+- [x] Step 1 — Red — Compare npm pack --dry-run --json inventory with a temporary tarball. Test missing CLI and forbidden workspace entries before invoking packed --help offline.
+- [x] Step 2 — Green — run the packed CLI help in an empty temporary directory and clean up. Also fail before execution and identify only the offending path.
+- [x] Step 3 — Refactor — Reuse package.json:53 and bin/cli.mjs. Verify both cases and run full checks, audit-diff and in-session review.
 
 ## 3. UI
 N/A — no UI.
@@ -34,10 +34,16 @@ a required file is absent or memory, credentials or workspace configuration are 
 
 ## 6. Do-Not-Invent and acceptance
 Keep previous locked contracts. No synthetic passing evidence.
-- [ ] AC-01 WHEN required CLI files exist and local configuration is absent, THE system SHALL run the packed CLI help in an empty temporary directory and clean up
-- [ ] AC-02 WHEN a required file is absent or memory, credentials or workspace configuration are included, THE system SHALL fail before execution and identify only the offending path
+- [x] AC-01 WHEN required CLI files exist and local configuration is absent, THE system SHALL run the packed CLI help in an empty temporary directory and clean up
+- [x] AC-02 WHEN a required file is absent or memory, credentials or workspace configuration are included, THE system SHALL fail before execution and identify only the offending path
 
 ## 7. Completion proof
 **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 
-Record Red, Green and final exits plus review for npm run pack:check. Update STATE.json and sync.
+Baseline: npm pack --dry-run listed contents without asserting them. The initial parser rejected npm 12's keyed JSON. After normalizing inventory results, dry run, pack and archive listings agreed on 104 paths and the extracted CLI printed Usage in an empty directory. node .scratch/w3-pack-controls.cjs (exit 0 with npm_execpath set) tested missing CLI, mcp.env, harness.json and sprint memory. Each failed with exit 1 and only the offending path before CLI execution.
+
+**Downstream Contracts**: npm run pack:check.
+
+**Verification Output**: npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.
+
+**Post-Ticket Review**: Tier 2 APPROVE. Local controls in .scratch are disposable.

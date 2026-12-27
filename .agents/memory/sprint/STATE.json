@@ -850,7 +850,7 @@
       "sliceType": "vertical",
       "title": "Restore tamper detection for the main suite",
       "file": "tickets/49-suite-integrity.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -863,25 +863,25 @@
         "Exempting tests/aac.test.mjs wholesale."
       ],
       "touchpoints": [
-        "EDIT tests/aac.test.mjs",
-        "CREATE tests/fixtures/detector-samples.json",
-        "EDIT .agents/harness.json",
-        "EDIT .agents/policy-rules.cjs",
-        "EDIT .agents/stop-quality.cjs",
-        "EDIT .agents/skills/implement/scripts/audit-diff.mjs"
+        "tests/aac.test.mjs",
+        "tests/fixtures/detector-samples.json",
+        ".agents/harness.json",
+        ".agents/policy-rules.cjs",
+        ".agents/stop-quality.cjs",
+        ".agents/skills/implement/scripts/audit-diff.mjs"
       ],
       "steps": [
         {
           "text": "Red - In a disposable clean checkout append test.skip('probe', () => {}) to tests/aac.test.mjs. Run node .agents/skills/implement/scripts/audit-diff.mjs (scanLines -> policy.tamperingRe). Expect TEST-TAMPER and nonzero exit, currently silent due to exemptFiles. Exercise audit-diff, PreToolUse and Stop against both additions and assert redacted diagnostics.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — flag the executable skip across all three checks while accepting the fixture. Also report only the rule and location with redaction.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse tests/aac.test.mjs:543 and .agents/harness.json:3. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -891,8 +891,8 @@
           "decRefs": [
             "DEC-011"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -901,15 +901,15 @@
           "decRefs": [
             "DEC-011"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "PreToolUse, audit-diff and Stop"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -919,7 +919,7 @@
       "sliceType": "vertical",
       "title": "Measure and reduce full-suite Stop latency",
       "file": "tickets/50-stop-budget.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -932,23 +932,23 @@
         "Izinkan subset lokal dengan status parsial, wajib suite penuh di CI"
       ],
       "touchpoints": [
-        "EDIT tests/aac.test.mjs",
-        "EDIT .agents/stop-quality.cjs",
-        "EDIT .github/workflows/verify.yml",
-        "EDIT docs/agents/antigravity-platform.md"
+        "tests/aac.test.mjs",
+        ".agents/stop-quality.cjs",
+        ".github/workflows/verify.yml",
+        "docs/agents/antigravity-platform.md"
       ],
       "steps": [
         {
           "text": "Red — Time the unchanged suite from cold startup. Compare runGate success, failure and deadline cleanup using controlled children. Keep the 60 s default, 110 s cap and 120 s host limit.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — report success only after every selected gate passes. Also return incomplete verification before host timeout, reap children and leave no success cache.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse .agents/stop-quality.cjs:360 and :439. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -958,8 +958,8 @@
           "decRefs": [
             "DEC-012"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -968,15 +968,15 @@
           "decRefs": [
             "DEC-012"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "Stop JSON and npm test"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -986,7 +986,7 @@
       "sliceType": "vertical",
       "title": "Deny recoverable guard failures",
       "file": "tickets/51-guard-errors.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -999,23 +999,23 @@
         "Pertahankan force_ask dan perjelas dokumentasi"
       ],
       "touchpoints": [
-        "EDIT .agents/hooks.json",
-        "EDIT tests/aac.test.mjs",
-        "EDIT README.md",
-        "EDIT docs/agents/antigravity-platform.md"
+        ".agents/hooks.json",
+        "tests/aac.test.mjs",
+        "README.md",
+        "docs/agents/antigravity-platform.md"
       ],
       "steps": [
         {
           "text": "Red — Pipe malformed, oversized and valid payloads into each wrapper in isolation. Assert a single parsed JSON decision and exit 0. Simulate an unavailable module separately.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — emit one valid deny JSON response, exit 0 and expose no input. Also preserve normal allow, ask, force_ask and deny semantics.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse .agents/hooks.json:19 and :34. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -1025,8 +1025,8 @@
           "decRefs": [
             "DEC-013"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -1035,15 +1035,15 @@
           "decRefs": [
             "DEC-013"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "both PreToolUse wrappers"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -1053,7 +1053,7 @@
       "sliceType": "vertical",
       "title": "Prevent premature Stop evidence",
       "file": "tickets/52-idle-state.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -1066,23 +1066,23 @@
         "Assuming another Stop event will arrive."
       ],
       "touchpoints": [
-        "EDIT .agents/hooks.json",
-        "EDIT .agents/stop-quality.cjs",
-        "EDIT tests/aac.test.mjs",
-        "EDIT docs/agents/antigravity-platform.md"
+        ".agents/hooks.json",
+        ".agents/stop-quality.cjs",
+        "tests/aac.test.mjs",
+        "docs/agents/antigravity-platform.md"
       ],
       "steps": [
         {
           "text": "Red — Drive Stop with a delayed writer, then replay idle, missing flag, continuation and cancellation inputs. Inspect cache identity and ensure at most one continuation.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — withhold success, invalidate stale evidence and request one bounded recheck. Also avoid forced continuation and never manufacture a pass.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse .agents/hooks.json:77 and .agents/stop-quality.cjs:436. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -1092,8 +1092,8 @@
           "decRefs": [
             "DEC-014"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -1102,15 +1102,15 @@
           "decRefs": [
             "DEC-014"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "Stop stdin and cache"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -1120,7 +1120,7 @@
       "sliceType": "vertical",
       "title": "Align runtime coverage and static checks",
       "file": "tickets/53-node-matrix.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -1133,23 +1133,23 @@
         "Claiming unsupported coverage."
       ],
       "touchpoints": [
-        "EDIT .github/workflows/verify.yml",
-        "EDIT CONTEXT.md",
-        "EDIT package.json",
-        "CREATE tests/check-syntax.mjs"
+        ".github/workflows/verify.yml",
+        "CONTEXT.md",
+        "package.json",
+        "tests/check-syntax.mjs"
       ],
       "steps": [
         {
           "text": "Red — Inspect the expanded OS and Node matrix. In a disposable fixture compare node --check for valid and malformed CJS and MJS. Verify Windows Node 22 is retained alongside existing jobs.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — fail verification with a file location. Also include Windows Node 22, retain existing jobs and document actual versions.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse CONTEXT.md:10 and .github/workflows/verify.yml:24. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -1159,8 +1159,8 @@
           "decRefs": [
             "DEC-016"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -1169,15 +1169,15 @@
           "decRefs": [
             "DEC-016"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "Verify workflow"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -1187,7 +1187,7 @@
       "sliceType": "vertical",
       "title": "Verify the distributable CLI offline",
       "file": "tickets/54-package-contract.md",
-      "status": "ready",
+      "status": "done",
       "blockedBy": [],
       "externalBlocker": null,
       "contractRefs": [],
@@ -1200,22 +1200,22 @@
         "Treating a dry-run listing as an assertion."
       ],
       "touchpoints": [
-        "EDIT package.json",
-        "CREATE tests/check-package.mjs",
-        "EDIT tests/aac.test.mjs"
+        "package.json",
+        "tests/check-package.mjs",
+        "tests/aac.test.mjs"
       ],
       "steps": [
         {
           "text": "Red — Compare npm pack --dry-run --json inventory with a temporary tarball. Test missing CLI and forbidden workspace entries before invoking packed --help offline.",
-          "done": false
+          "done": true
         },
         {
           "text": "Green — run the packed CLI help in an empty temporary directory and clean up. Also fail before execution and identify only the offending path.",
-          "done": false
+          "done": true
         },
         {
           "text": "Refactor — Reuse package.json:53 and bin/cli.mjs. Verify both cases and run full checks, audit-diff and in-session review.",
-          "done": false
+          "done": true
         }
       ],
       "acceptance": [
@@ -1225,8 +1225,8 @@
           "decRefs": [
             "DEC-017"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         },
         {
@@ -1235,15 +1235,15 @@
           "decRefs": [
             "DEC-017"
           ],
-          "passes": false,
-          "evidence": "",
+          "passes": true,
+          "evidence": "See ticket section 7 for cases and limitations. npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.",
           "locked": true
         }
       ],
       "downstreamContracts": [
         "npm run pack:check"
       ],
-      "reviewVerdict": null,
+      "reviewVerdict": "APPROVE",
       "commitSha": null
     },
     {
@@ -1253,7 +1253,7 @@
       "sliceType": "vertical",
       "title": "Discover tests and enforce zero unexpected skips",
       "file": "tickets/55-test-discovery.md",
-      "status": "blocked",
+      "status": "ready",
       "blockedBy": [
         "#49"
       ],

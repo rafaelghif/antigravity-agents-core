@@ -1,5 +1,6 @@
-# Wave 2 handoff
+# Wave 4 handoff
 
-Branch main at 26dea66 with uncommitted Wave 2 changes. #44–47 done. #48 AC-01 pending.
-Read ONLY the #48 brief, matching progress tail and #48 section 7. Recheck Git state before reusing evidence.
-**Next Action**: In an isolated Antigravity session, run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#49 before and after /compact. Match model, effort, tools and Git diff. Record payload bytes, repeated reads and available host counters. Verify DEC-011, both pending criteria, blockers and next step. Do not implement #49 during replay.
+Branch main at 409269e with uncommitted Wave 3 changes. #49–54 complete. #55 unblocked. Full local suite exceeds Stop budget. Use direct verification.
+Read ONLY the #55 brief, upstream #49 section 7, latest progress row and cited sources. Confirm current Git state before reusing checks.
+**Next Action**: Run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --brief=#55 for test discovery.
+Separate open item #48 AC-01 requires native Antigravity /compact. Capture a fresh #49 brief on both sides of compaction. Its status and evidence have changed since the local simulation.

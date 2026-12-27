@@ -131,7 +131,7 @@ function scanLines(rel, label, linesToScan) {
   const configExempt = harnessConfig.isExemptFromConfig(rel, repoRoot, loadedHarnessConfig);
   const secretExempt = policy.isSecretExempt(rel) || configExempt;
   const exemptFromSynthetic = policy.isSyntheticExempt(rel) || configExempt;
-  const testOnly = policy.isTestOnly(rel);
+  const testOnly = policy.isTestOnly(rel) && !policy.isDetectorSample(rel, repoRoot);
   const joinedText = linesToScan.map((l) => l.text).join('\n');
   for (const { ln, text } of linesToScan) {
     if (!secretExempt) {

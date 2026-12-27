@@ -50,7 +50,8 @@
   "scripts": {
     "test": "node --test tests/aac.test.mjs",
     "eval:smoke": "node tests/evals/run-evals.mjs",
-    "pack:check": "npm pack --dry-run"
+    "check:syntax": "node tests/check-syntax.mjs",
+    "pack:check": "node tests/check-package.mjs"
   },
   "files": [
     "bin/",

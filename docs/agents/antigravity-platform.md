@@ -210,3 +210,9 @@ Rules versus skills: a **rule** states a constraint or invariant; a **skill** pa
 ## Measuring resume cost
 
 Use the [handoff comparison protocol](../../.agents/skills/handoff/SKILL.md) for paired cold and compacted runs. Keep host token counts separate from file payload estimates. A changed MCP tool set needs its own baseline.
+
+## Hook verification boundaries
+
+When the wrapper runs, malformed or oversized input, module load errors and invalid decisions produce a single redacted `deny` response with exit 0. Normal allow, ask, force_ask and deny decisions pass through. Host failures remain subject to the [Antigravity hook contract](https://antigravity.google/docs/hooks/).
+
+Stop with fullyIdle=false invalidates cached evidence and requests one recheck after background work settles. A missing flag uses the legacy verification path. Cancellation and active continuation end the loop without attesting to success. The shared budget defaults to 60 seconds, caps at 110 seconds and reserves cleanup time before the 120-second host limit. Failure or timeout means incomplete verification. Run the full suite directly when it exceeds the budget. Never substitute a subset or reuse a timed-out result.

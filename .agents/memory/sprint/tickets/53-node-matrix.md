@@ -1,7 +1,7 @@
 # Ticket #53: Align runtime coverage and static checks
 
 - **Wave**: `Wave 3` | **Type**: chore | **Slice**: vertical | **Risk Tier**: Tier 2 | **Size**: M
-- **Status**: `ready`
+- **Status**: `done`
 - **Blocked by**: `None`
 - **External blocker**: None
 - **Spec / DDR**: .agents/memory/specs/production-quality.md, .agents/memory/discovery/production-quality.md
@@ -15,9 +15,9 @@ Out of scope — publishing, unrelated policy and schema changes.
 ## 2. User flow and ordered steps
 Given Verify workflow, when a tracked CJS or MJS file has invalid syntax, then fail verification with a file location. When the compatibility matrix runs, then include Windows Node 22, retain existing jobs and document actual versions.
 
-- [ ] Step 1 — Red — Inspect the expanded OS and Node matrix. In a disposable fixture compare node --check for valid and malformed CJS and MJS. Verify Windows Node 22 is retained alongside existing jobs.
-- [ ] Step 2 — Green — fail verification with a file location. Also include Windows Node 22, retain existing jobs and document actual versions.
-- [ ] Step 3 — Refactor — Reuse CONTEXT.md:10 and .github/workflows/verify.yml:24. Verify both cases and run full checks, audit-diff and in-session review.
+- [x] Step 1 — Red — Inspect the expanded OS and Node matrix. In a disposable fixture compare node --check for valid and malformed CJS and MJS. Verify Windows Node 22 is retained alongside existing jobs.
+- [x] Step 2 — Green — fail verification with a file location. Also include Windows Node 22, retain existing jobs and document actual versions.
+- [x] Step 3 — Refactor — Reuse CONTEXT.md:10 and .github/workflows/verify.yml:24. Verify both cases and run full checks, audit-diff and in-session review.
 
 ## 3. UI
 N/A — no UI.
@@ -35,10 +35,16 @@ the compatibility matrix runs → include Windows Node 22, retain existing jobs 
 
 ## 6. Do-Not-Invent and acceptance
 Keep previous locked contracts. No synthetic passing evidence.
-- [ ] AC-01 WHEN a tracked CJS or MJS file has invalid syntax, THE system SHALL fail verification with a file location
-- [ ] AC-02 WHEN the compatibility matrix runs, THE system SHALL include Windows Node 22, retain existing jobs and document actual versions
+- [x] AC-01 WHEN a tracked CJS or MJS file has invalid syntax, THE system SHALL fail verification with a file location
+- [x] AC-02 WHEN the compatibility matrix runs, THE system SHALL include Windows Node 22, retain existing jobs and document actual versions
 
 ## 7. Completion proof
 **Verification Command**: `npm test && npm run eval:smoke && npm run pack:check`
 
-Record Red, Green and final exits plus review for Verify workflow. Update STATE.json and sync.
+Baseline: npm run check:syntax was missing and the matrix omitted Windows 22. node .scratch/w3-controls.cjs (exit 0) exercised tracked CJS and MJS files including spaces. Valid input exited 0 and invalid input exited 1 with file and line. Reviewed six jobs: Node 26 on Linux, Intel macOS and Windows, Node 24 on Linux, Node 22 on Linux and Windows. Local checks used Windows Node 24.21.0. Remote jobs not executed.
+
+**Downstream Contracts**: Verify workflow.
+
+**Verification Output**: npm test (39/39), npm run check:syntax, npm run eval:smoke (5/5), npm run pack:check and node .agents/skills/implement/scripts/audit-diff.mjs exited 0.
+
+**Post-Ticket Review**: Tier 2 APPROVE. Local controls in .scratch are disposable.

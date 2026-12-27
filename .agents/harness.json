@@ -1,8 +1,5 @@
 {
   "version": 1,
-  "exemptFiles": [
-    "tests/aac.test.mjs"
-  ],
   "stop": {
     "verifyMarkdown": true
   }

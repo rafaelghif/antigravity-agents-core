@@ -4,7 +4,7 @@ const { execFileSync, spawn } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const readBounded = require('./bounded-file.cjs');
-const { isTestFile, diffTamperingRe, redactText, appendAuditLog, inspectSprintState, remediationForGate, isContainedScratchDir } = require('./policy-rules.cjs');
+const { isTestFile, tamperingRe, matchSecretRules, redactText, appendAuditLog, inspectSprintState, remediationForGate, isContainedScratchDir } = require('./policy-rules.cjs');
 
 let harnessConfig = null;
 try {
@@ -62,7 +62,7 @@ function buildPlan(repoRoot, scope, git, options) {
   if (changes.length === 0) return null;
   if (changes.length > 4096) throw new Error('Changed-file limit');
 
-  const hash = createHash('sha256').update('aac-stop-v4\0');
+  const hash = createHash('sha256').update('aac-stop-v5\0');
   const add = (value) => hash.update(String(Buffer.byteLength(value))).update(':').update(value);
   const convScope = options.crossSessionCache ? '' : options.conversationId;
   add(JSON.stringify([process.version, options.typecheck, options.lint, options.build, convScope, options.archHash || '', verifyMarkdown]));
@@ -117,7 +117,8 @@ function buildPlan(repoRoot, scope, git, options) {
       if (configExempt) continue;
       if (entry.startsWith('?? ')) {
         if (!bytes) throw new Error('Untracked test could not be inspected');
-        if (diffTamperingRe.test('+' + bytes.toString('utf8').replace(/\n/g, '\n+'))) return { tampered: true };
+        const finding = inspectTestLines(file, bytes.toString('utf8').split('\n'));
+        if (finding) return { finding };
       } else {
         tests.push(file);
       }
@@ -168,12 +169,31 @@ function checkSprintTransition(scope, changedPaths, gatesPassed) {
   return null;
 }
 
+function inspectTestLines(file, lines) {
+  for (const line of lines) {
+    const [rule] = matchSecretRules(line);
+    if (rule) return { rule: 'secret:' + rule, reason: rule + ' in ' + file + ' (<REDACTED>)' };
+    if (tamperingRe.test(line)) return { rule: 'anti-test-tampering', reason: 'Test tampering / skipping detected in ' + file };
+  }
+}
+
 function auditTests(plan, git) {
-  if (plan.tests.length === 0) return true;
+  if (!plan.tests.length) return;
   const args = ['diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '--no-renames', '--unified=0'];
-  const target = ['--', ...plan.tests];
-  return !diffTamperingRe.test(git(...args, '--cached', ...target).toString('utf8'))
-    && !diffTamperingRe.test(git(...args, ...target).toString('utf8'));
+  for (const flags of [['--cached'], []]) {
+    const diff = git(...args, ...flags, '--', ...plan.tests).toString('utf8');
+    let file;
+    let inHunk = false;
+    for (const line of diff.split('\n')) {
+      if (line.startsWith('diff --git ')) inHunk = false;
+      else if (!inHunk && line.startsWith('+++ ')) file = line.slice(4).replace(/^b\//, '');
+      else if (line.startsWith('@@ ')) inHunk = true;
+      else if (inHunk && line.startsWith('+')) {
+        const finding = inspectTestLines(file, [line.slice(1)]);
+        if (finding) return finding;
+      }
+    }
+  }
 }
 
 function workspaceGates(root, { dir, manifest }, { lint, typecheck, build, cfg }) {
@@ -415,7 +435,11 @@ function runGate(command, args, cwd, env, timeout, signal) {
       child.stdout?.destroy();
       child.stderr?.destroy();
       terminate();
-      resolve({ error, tail: tail.toString('utf8') });
+      const complete = () => resolve({ error, tail: tail.toString('utf8') });
+      if (child.pid && child.exitCode === null && child.signalCode === null) {
+        child.once('exit', complete);
+        setTimeout(complete, 1000).unref();
+      } else complete();
     };
     const interrupt = () => finish('was interrupted');
     const onAbort = () => finish('was canceled');
@@ -429,7 +453,7 @@ function runGate(command, args, cwd, env, timeout, signal) {
 }
 
 const allow = { decision: 'allow' };
-const fail = (reason) => ({ decision: 'continue', reason: `Quality Gate Sensor Failed: ${reason}` });
+const fail = (reason) => ({ decision: 'continue', reason: `Quality Gate Sensor Failed: ${reason} Verification incomplete.` });
 
 module.exports = async function checkStop(payload) {
   const startedAt = Date.now();
@@ -519,6 +543,11 @@ module.exports = async function checkStop(payload) {
     const scope = fs.realpathSync.native(workspace);
     if (checked.has(scope)) continue;
     checked.add(scope);
+    if (payload.fullyIdle === false) {
+      const cache = git('rev-parse', '--git-path', 'aac-stop-cache.json').toString().trimEnd();
+      fs.rmSync(path.resolve(root, cache), { force: true });
+      continue;
+    }
 
     let cfg = null;
     if (harnessConfig) {
@@ -537,7 +566,7 @@ module.exports = async function checkStop(payload) {
 
     const plan = buildPlan(root, scope, git, options);
     if (!plan) continue;
-    if (plan.tampered) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
+    if (plan.finding) return finishWithAudit(scope, fail(plan.finding.reason), plan.finding.rule);
     if (cfg?.enforcement?.staleIndex === 'strict') {
       const scanScript = path.join(root, '.agents', 'skills', 'index-project', 'scripts', 'scan-repo.mjs');
       let staleHint = '';
@@ -586,8 +615,10 @@ module.exports = async function checkStop(payload) {
       } catch {
         // Missing or unreadable evidence requires a fresh verification.
       }
+      fs.rmSync(cacheFile, { force: true });
     }
-    if (!auditTests(plan, git)) return finishWithAudit(scope, fail('Test tampering / skipping detected in changed tests.'), 'anti-test-tampering');
+    const finding = auditTests(plan, git);
+    if (finding) return finishWithAudit(scope, fail(finding.reason), finding.rule);
 
     const controller = new AbortController();
     let failure = null;
@@ -652,5 +683,7 @@ module.exports = async function checkStop(payload) {
     clearFailureStreak(scope, options.conversationId);
     finishWithAudit(scope, allow, 'verified');
   }
-  return allow;
+  return payload.fullyIdle === false
+    ? fail('Wait until background tasks are idle and recheck once.')
+    : allow;
 };
