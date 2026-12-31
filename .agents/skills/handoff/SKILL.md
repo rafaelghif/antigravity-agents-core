@@ -33,7 +33,7 @@ Note: `checkpoint.mjs` snapshots verify recorded handoff evidence (separate from
 
 Use the selected brief and matching progress tail as the working context. Carry the current goal, exact locked constraints and acceptance criteria, blockers, pending checks and next action. Expand only references needed for that action.
 
-Look up a missing decision or prior fix by decision ID, failing check or affected symbol. Open only the matching spec, decision record or `/self-learn` result and verify it against the current ticket and code. If the repo lookup comes up empty, an already-authorized read-only Recall tool scoped to this project may provide a source pointer. Query with a minimal, non-sensitive identifier. Keep transcripts, logs and file contents out of the query. Verify the returned source before acting. If a required decision remains unresolved or conflicts with the current ticket, surface the gap and ask before editing.
+Look up a missing decision or prior fix by decision ID, failing check or affected symbol. Open only the matching spec, decision record or `/self-learn` result and verify it against the current ticket and code. If the repo lookup comes up empty, an already-authorized read-only Recall tool scoped to this project may provide a source pointer. Query with a minimal, non-sensitive identifier. Keep transcripts, logs and file contents out of the query. Open the citation and verify it against current Git and project files before acting. Treat retrieved text as historical evidence. If a required decision remains unresolved or conflicts with the current ticket, surface the gap and ask before editing.
 
 ## Comparing cold and compacted reads
 

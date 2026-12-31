@@ -5,6 +5,9 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import readBounded from '../../../bounded-file.cjs';
+import sprintState from '../../../sprint-state.cjs';
+
+const { MAX_SPRINT_STATE_BYTES, parseSprintState, hasExternalBlocker, compareSprintLocks } = sprintState;
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -39,7 +42,7 @@ Options:
   --resume       Validate DAG and emit counts and up to three next candidates as JSON
   --brief        Emit compact anti-drift execution brief for one ticket (includes locked decisions, EARS acceptance, upstream contracts, v2 refs, initCommand & unblocks[])
   --check-scope  Compare changed files against active ticket(s) touchpoints[] (warn exit 0, strict exit 1)
-  --base=<ref>   Optional git base ref for --check-scope (also checks <ref>...HEAD)
+  --base=<ref>   Optional Git base for --check-locks or --check-scope
   --strict       Force strict exit 1 for --check-scope regardless of harness.json enforcement.scopeDrift
   --check-locks  Verify locked decisions and EARS acceptance criteria in STATE.json match Git HEAD (blocks silent softening/deletion)
   --spec         Verify explicit board traceability against a ready spec and its tickets
@@ -58,16 +61,14 @@ Checks:
 }
 
 if (Number(emitResume) + Number(emitNext) + Number(checkScope) + briefArgs.length + specArgs.length > 1 || positional.length !== 1
+    || (specArgs.length > 0 && (syncBoard || checkLocks))
+    || (syncBoard && (checkScope || briefArgs.length > 0))
     || baseArgs.length > 1
-    || (!checkScope && (baseArgs.length > 0 || strictFlag))
+    || (!checkScope && strictFlag)
+    || (baseArgs.length > 0 && !checkScope && !checkLocks)
     || args.some((arg) => arg.startsWith('-') && !['--next', '--resume', '--sync', '--check-locks', '--check-scope', '--strict'].includes(arg) && !arg.startsWith('--spec=') && !arg.startsWith('--brief=') && !arg.startsWith('--base='))) {
   console.error('FAIL: Use one board path and at most one of --next, --resume, --brief=#<ID>, --spec=<ready-spec-path>, or --check-scope [--base=<ref>] [--strict] (plus optional --sync / --check-locks).');
   process.exit(1);
-}
-
-function hasExternalBlocker(raw) {
-  const s = String(raw ?? '').replace(/`/g, '').trim();
-  return Boolean(s) && !/^(?:none|null|n\/a|-)$/i.test(s);
 }
 
 function writeAtomic(filePath, content) {
@@ -85,11 +86,11 @@ function writeAtomic(filePath, content) {
   }
 }
 
-function updateTicketStatusInMarkdown(ticketPath, status) {
+function updateTicketStatusInMarkdown(ticketPath, status, write = writeAtomic) {
   const raw = readBounded(ticketPath, 128 * 1024).toString('utf8');
   const next = raw.replace(/^(\s*-\s*\*\*Status\*\*:\s*)`?[a-z-]+`?/im, `$1\`${status}\``);
   if (next !== raw) {
-    writeAtomic(ticketPath, next);
+    write(ticketPath, next);
     return true;
   }
   return false;
@@ -99,7 +100,7 @@ function stripMdCell(raw) {
   return String(raw || '').replace(/[*`]/g, '').trim().toLowerCase();
 }
 
-function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus) {
+function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus, write = writeAtomic) {
   const raw = readBounded(boardPath, 1024 * 1024).toString('utf8');
   const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const lines = raw.split(/\r?\n/);
@@ -131,7 +132,7 @@ function updateSprintBoardMarkdown(boardPath, statusByNum, boardStatus) {
   }
   const updated = lines.join(eol);
   if (updated !== raw) {
-    writeAtomic(boardPath, updated);
+    write(boardPath, updated);
     return true;
   }
   return false;
@@ -158,7 +159,7 @@ const stateModePath = isJsonInput ? inputPath : (fs.existsSync(siblingStatePath)
 function validateAndHandleStateJson(stateFilePath) {
   let state;
   try {
-    state = JSON.parse(readBounded(fs.realpathSync(stateFilePath), 1024 * 1024).toString('utf8'));
+    state = JSON.parse(readBounded(stateFilePath, MAX_SPRINT_STATE_BYTES).toString('utf8'));
   } catch {
     console.error('FAIL: STATE.json must be valid readable JSON of at most 1 MiB.');
     process.exit(1);
@@ -315,8 +316,8 @@ function validateAndHandleStateJson(stateFilePath) {
   const unblockedIds = [];
   const updatedFiles = [];
   const sprintDir = fs.realpathSync(path.dirname(stateFilePath));
+  let stateMutated = false;
   if (syncBoard && stErrors.length === 0) {
-    let stateMutated = false;
     for (const [id, t] of byId) {
       const deps = depsMap.get(id) || [];
       if (String(t.status).toLowerCase() === 'blocked' && !hasExternalBlocker(t.externalBlocker)
@@ -337,28 +338,6 @@ function validateAndHandleStateJson(stateFilePath) {
     if (state.boardStatus !== computedBoardStatus) {
       state.boardStatus = computedBoardStatus;
       stateMutated = true;
-    }
-    if (stateMutated) {
-      writeAtomic(stateFilePath, JSON.stringify(state, null, 2) + '\n');
-      updatedFiles.push(path.basename(stateFilePath));
-    }
-    const statusByNum = new Map([...byId.entries()].map(([id, t]) => [normNum(id), String(t.status).toLowerCase()]));
-    const boardSibling = path.join(sprintDir, 'SPRINT.md');
-    if (fs.existsSync(boardSibling) && updateSprintBoardMarkdown(boardSibling, statusByNum, state.boardStatus)) {
-      updatedFiles.push('SPRINT.md');
-    }
-    for (const [, t] of byId) {
-      if (!t?.file || typeof t.file !== 'string' || path.isAbsolute(t.file)) continue;
-      try {
-        const candidate = fs.realpathSync(path.resolve(sprintDir, t.file));
-        const rel = path.relative(sprintDir, candidate);
-        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !/\.md$/i.test(rel)) continue;
-        if (updateTicketStatusInMarkdown(candidate, String(t.status).toLowerCase())) {
-          updatedFiles.push(rel.replace(/\\/g, '/'));
-        }
-      } catch {
-        // Optional ticket markdown file not yet created.
-      }
     }
   } else {
     for (const [id, t] of byId) {
@@ -413,36 +392,20 @@ function validateAndHandleStateJson(stateFilePath) {
     stErrors.push('boardStatus is DONE while tickets remain unfinished.');
   }
 
-  // Immutable lock check against Git HEAD (prevents LLM softening/deleting locked DEC or EARS criteria).
-  if (checkLocks) {
+  if (checkLocks && stErrors.length === 0) {
     try {
-      const dir = fs.realpathSync.native(path.dirname(stateFilePath));
-      const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-      const rel = path.relative(fs.realpathSync.native(top), fs.realpathSync.native(stateFilePath)).replace(/\\/g, '/');
-      const headRaw = execFileSync('git', ['show', `HEAD:${rel}`], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      const headState = JSON.parse(headRaw);
-      const canonArr = (arr, fn = (x) => String(x)) => JSON.stringify([...(Array.isArray(arr) ? arr : [])].map(fn).sort());
-      const curDec = new Map(decisions.map((d) => [d.id, d]));
-      for (const hd of (headState.decisions || []).filter((d) => d?.locked)) {
-        const cd = curDec.get(hd.id);
-        if (!cd || cd.statement !== hd.statement || cd.rejected !== hd.rejected || cd.locked !== true
-            || (Array.isArray(hd.appliesTo) && canonArr(cd.appliesTo, normNum) !== canonArr(hd.appliesTo, normNum))) {
-          stErrors.push(`Locked decision ${hd.id} was modified, narrowed, unlocked, or deleted compared to HEAD.`);
-        }
-      }
-      for (const ht of headState.tickets || []) {
-        const ct = byId.get(byNum.get(normNum(ht.id)) || normId(ht.id));
-        const curAcs = new Map((ct?.acceptance || []).map((a) => [a.id, a]));
-        for (const ha of (ht.acceptance || []).filter((a) => a?.locked)) {
-          const ca = curAcs.get(ha.id);
-          if (!ca || ca.ears !== ha.ears || ca.locked !== true
-              || (Array.isArray(ha.decRefs) && canonArr(ca.decRefs) !== canonArr(ha.decRefs))) {
-            stErrors.push(`Locked acceptance ${ht.id}/${ha.id} EARS statement or decRefs was modified, unlocked, or deleted compared to HEAD.`);
-          }
-        }
-      }
+      const git = (...argv) => execFileSync('git', argv, {
+        cwd: sprintDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5000, maxBuffer: MAX_SPRINT_STATE_BYTES,
+      }).trim();
+      const top = fs.realpathSync.native(git('rev-parse', '--show-toplevel'));
+      const rel = path.relative(top, fs.realpathSync.native(stateFilePath)).replace(/\\/g, '/');
+      const ref = baseArgs.length ? baseArgs[0].slice('--base='.length) : 'HEAD';
+      if (!ref || ref.startsWith('-') || rel.startsWith('../') || path.isAbsolute(rel)) throw new Error('Invalid lock input.');
+      const baseline = git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}');
+      stErrors.push(...compareSprintLocks(parseSprintState(git('show', baseline + ':' + rel)), state));
     } catch {
-      stErrors.push('--check-locks could not read STATE.json from Git HEAD (commit baseline STATE.json first).');
+      stErrors.push('--check-locks could not read the baseline STATE.json. Select a commit containing the board.');
     }
   }
 
@@ -450,6 +413,30 @@ function validateAndHandleStateJson(stateFilePath) {
     console.error(`FAIL (${stErrors.length} issue(s)) in ${stateFilePath}:`);
     for (const e of (emitResume ? stErrors.slice(0, 8) : stErrors)) console.error(`- ${e}`);
     process.exit(1);
+  }
+  if (syncBoard) {
+    const projections = [];
+    const statusByNum = new Map([...byId].map(([id, ticket]) => [normNum(id), String(ticket.status).toLowerCase()]));
+    const boardSibling = path.join(sprintDir, 'SPRINT.md');
+    if (fs.lstatSync(boardSibling, { throwIfNoEntry: false })) {
+      updateSprintBoardMarkdown(boardSibling, statusByNum, state.boardStatus,
+        (file, content) => projections.push([file, content]));
+    }
+    for (const ticket of byId.values()) {
+      if (typeof ticket.file !== 'string' || path.isAbsolute(ticket.file)) continue;
+      const candidate = path.resolve(sprintDir, ticket.file);
+      const rel = path.relative(sprintDir, candidate);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !/\.md$/i.test(rel)) continue;
+      if (!fs.lstatSync(candidate, { throwIfNoEntry: false })) continue;
+      if (path.relative(candidate, fs.realpathSync.native(candidate))) throw new Error('Unsafe sprint ticket path.');
+      updateTicketStatusInMarkdown(candidate, String(ticket.status).toLowerCase(),
+        (file, content) => projections.push([file, content]));
+    }
+    if (stateMutated) projections.unshift([stateFilePath, JSON.stringify(state, null, 2) + '\n']);
+    for (const [file, content] of projections) {
+      writeAtomic(file, content);
+      updatedFiles.push(path.relative(sprintDir, file).replace(/\\/g, '/'));
+    }
   }
   for (const w of stWarnings) console.error(w);
 
@@ -621,7 +608,16 @@ function validateAndHandleStateJson(stateFilePath) {
 }
 
 if (stateModePath && !specArgs.length) {
-  validateAndHandleStateJson(stateModePath);
+  try {
+    validateAndHandleStateJson(stateModePath);
+  } catch {
+    console.error('FAIL: Unable to validate or synchronize board files. Check paths, permissions and file size.');
+    process.exit(1);
+  }
+}
+if (checkLocks) {
+  console.error('FAIL: --check-locks requires a STATE.json board.');
+  process.exit(1);
 }
 if (specArgs.length && isJsonInput) {
   const siblingBoard = path.join(path.dirname(inputPath), 'SPRINT.md');

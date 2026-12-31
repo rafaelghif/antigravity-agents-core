@@ -5,16 +5,23 @@ import path from 'node:path';
 import readBounded from '../../../bounded-file.cjs';
 import policy from '../../../policy-rules.cjs';
 import harnessConfig from '../../../harness-config.cjs';
+import sprintState from '../../../sprint-state.cjs';
 
 const maxFileBytes = 8 * 1024 * 1024;
 const maxFindings = 40;
+const commitIdRe = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '--no-renames', '--no-relative', '--ignore-submodules=none'];
+const sprintBoardPath = /^\.agents\/memory\/sprint\/(?:[^/]+\/)*STATE\.json$/;
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
   console.log(`audit-diff.mjs - Audits git diff and untracked files for production quality violations.
 
 Usage:
-  node .agents/skills/implement/scripts/audit-diff.mjs [--root <dir>]
+  node .agents/skills/implement/scripts/audit-diff.mjs [--root <dir>] [--base <ref> --head <ref>]
+
+With both refs, scan committed changes from the merge base to head using the
+merge-base harness policy. With neither, scan the local working tree and index.
 
 Checks added/modified lines for:
   - Credential/secret literals (AWS, GitHub, Slack, GCP, Stripe, DB URIs, JWTs, private keys; non-echoing)
@@ -24,28 +31,25 @@ Checks added/modified lines for:
   process.exit(0);
 }
 
-let rootDir = process.cwd();
+const options = new Map([['--root', process.cwd()]]);
 for (let i = 0; i < args.length; i++) {
-  const a = args[i];
-  if (a === '--root') {
-    const val = args[i + 1];
-    if (!val || val.startsWith('-')) {
-      console.error('FAIL: --root requires a directory path.');
-      process.exit(1);
-    }
-    rootDir = path.resolve(val);
-    i++;
-  } else if (a.startsWith('--root=')) {
-    const val = a.slice('--root='.length);
-    if (!val) {
-      console.error('FAIL: --root requires a non-empty directory path.');
-      process.exit(1);
-    }
-    rootDir = path.resolve(val);
-  } else {
-    console.error(`FAIL: Unknown flag: ${a}`);
+  const arg = args[i];
+  const separator = arg.indexOf('=');
+  const flag = separator === -1 ? arg : arg.slice(0, separator);
+  if (!['--root', '--base', '--head'].includes(flag)) {
+    console.error(`FAIL: Unknown flag: ${arg}`);
     process.exit(1);
   }
+  const value = separator === -1 ? args[++i] : arg.slice(separator + 1);
+  if (!value?.trim() || (value.startsWith('-') && (flag !== '--root' || separator === -1))) {
+    console.error(`FAIL: ${flag} requires a value.`);
+    process.exit(1);
+  }
+  options.set(flag, value);
+}
+if (options.has('--base') !== options.has('--head')) {
+  console.error('FAIL: --base and --head must be provided together.');
+  process.exit(1);
 }
 
 function parseAddedLinesFromDiff(diffText) {
@@ -81,29 +85,80 @@ function parseAddedLinesFromDiff(diffText) {
   return added;
 }
 
-let entries;
-let repoRoot;
-let git;
-let loadedHarnessConfig;
-let step = 'resolve the Git repository';
-try {
-  git = (cwd, ...gitArgs) => execFileSync('git', ['--literal-pathspecs', ...gitArgs], {
-    cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, killSignal: 'SIGKILL', maxBuffer: maxFileBytes,
+function decodePaths(raw) {
+  const text = raw.toString('utf8');
+  if (!raw.equals(Buffer.from(text)) || (text && !text.endsWith('\0'))) throw new Error('Invalid Git path list');
+  return text.split('\0').slice(0, -1);
+}
+
+function committedEntries(raw) {
+  const fields = decodePaths(raw);
+  if (fields.length % 2 !== 0) throw new Error('Invalid raw diff');
+  const result = [];
+  for (let i = 0; i < fields.length; i += 2) {
+    const meta = /^:([0-7]{6}) ([0-7]{6}) ([a-f0-9]+) ([a-f0-9]+) ([AMTD])$/.exec(fields[i]);
+    if (!meta || !fields[i + 1]) throw new Error('Invalid raw diff entry');
+    result.push({ rel: fields[i + 1], oldMode: meta[1], mode: meta[2], oldOid: meta[3], oid: meta[4], status: meta[5] });
+  }
+  return result;
+}
+
+const deadline = options.has('--base') ? Date.now() + 60000 : Infinity;
+function git(cwd, ...gitArgs) {
+  const timeout = Math.min(5000, deadline - Date.now());
+  if (timeout < 1) throw new Error('Audit deadline reached');
+  return execFileSync('git', ['--literal-pathspecs', ...gitArgs], {
+    cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout, killSignal: 'SIGKILL', maxBuffer: maxFileBytes,
     env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
   });
-  const directory = fs.realpathSync.native(rootDir);
+}
+
+function loadMergeBaseConfig(root, commit) {
+  const configPath = '.agents/harness.json';
+  const entries = decodePaths(git(root, 'ls-tree', '-z', commit, '--', configPath));
+  if (!entries.length) return harnessConfig.defaultHarnessConfig();
+  const [header, rel] = entries[0].split('\t');
+  const [mode, type, oid] = header.split(' ');
+  if (entries.length !== 1 || rel !== configPath || type !== 'blob' || (mode !== '100644' && mode !== '100755') || !commitIdRe.test(oid)) {
+    throw new Error('Invalid committed harness configuration');
+  }
+  return harnessConfig.parseHarnessConfig(git(root, 'cat-file', 'blob', oid));
+}
+
+let entries;
+let repoRoot;
+let loadedHarnessConfig;
+let range;
+let step = 'resolve the Git repository';
+try {
+  const directory = fs.realpathSync.native(path.resolve(options.get('--root')));
   const prefix = git(directory, 'rev-parse', '--show-prefix').toString().replace(/\r?\n$/, '');
   repoRoot = path.resolve(directory, ...prefix.split('/').filter(Boolean).map(() => '..'));
-  step = 'load .agents/harness.json';
-  loadedHarnessConfig = harnessConfig.loadHarnessConfig(repoRoot);
-  step = 'read the scoped Git status';
-  const raw = git(directory, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', '.');
-  const status = raw.toString('utf8');
-  if (!raw.equals(Buffer.from(status))) throw new Error('Unsupported path encoding');
-  entries = status.split('\0').slice(0, -1).map((entry) => ({
-    xy: entry.slice(0, 2),
-    rel: entry.slice(3),
-  }));
+  if (options.has('--base')) {
+    const resolveRef = (name) => {
+      step = `resolve the ${name} commit`;
+      const id = git(repoRoot, 'rev-parse', '--verify', '--end-of-options', `${options.get(`--${name}`)}^{commit}`).toString().trim();
+      if (!commitIdRe.test(id)) throw new Error('Unexpected commit ID');
+      return id;
+    };
+    const base = resolveRef('base');
+    const head = resolveRef('head');
+    step = 'find a merge base for the selected commits';
+    const ancestor = git(repoRoot, 'merge-base', base, head).toString().trim();
+    if (!commitIdRe.test(ancestor)) throw new Error('Unexpected merge-base ID');
+    range = [ancestor, head];
+    step = 'load .agents/harness.json from the merge base';
+    loadedHarnessConfig = loadMergeBaseConfig(repoRoot, ancestor);
+    step = 'read the scoped committed diff';
+    entries = committedEntries(git(directory, ...diffArgs, '--raw', '--no-abbrev', '-z', '--diff-filter=AMTD', ...range, '--', '.'))
+      .filter(({ status, rel }) => status !== 'D' || sprintBoardPath.test(rel));
+  } else {
+    step = 'load .agents/harness.json';
+    loadedHarnessConfig = harnessConfig.loadHarnessConfig(repoRoot);
+    step = 'read the scoped Git status';
+    entries = decodePaths(git(directory, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--', '.'))
+      .map((entry) => ({ xy: entry.slice(0, 2), rel: entry.slice(3) }));
+  }
   if (entries.length > 4096) throw new Error('Changed-file limit');
 } catch (error) {
   const detail = Number.isInteger(error.status) ? ` (exit ${error.status})`
@@ -128,7 +183,7 @@ const addWarning = (warning) => {
 };
 
 function scanLines(rel, label, linesToScan) {
-  const configExempt = harnessConfig.isExemptFromConfig(rel, repoRoot, loadedHarnessConfig);
+  const configExempt = harnessConfig.isExemptFromConfig(rel, range ? null : repoRoot, loadedHarnessConfig);
   const secretExempt = policy.isSecretExempt(rel) || configExempt;
   const exemptFromSynthetic = policy.isSyntheticExempt(rel) || configExempt;
   const testOnly = policy.isTestOnly(rel) && !policy.isDetectorSample(rel, repoRoot);
@@ -168,9 +223,80 @@ function scanLines(rel, label, linesToScan) {
   }
 }
 
-for (const { xy, rel } of entries) {
+const regularBlob = (mode) => mode === '100644' || mode === '100755';
+const pathLabel = (rel) => /[\u0000-\u001f\u007f]/.test(rel) ? JSON.stringify(rel) : rel;
+
+function checkCommittedBoard(entry) {
+  const label = pathLabel(entry.rel);
+  try {
+    const readBoard = (mode, oid) => {
+      if (!regularBlob(mode) || !commitIdRe.test(oid)) throw new Error('Invalid board blob');
+      return sprintState.parseSprintState(git(repoRoot, 'cat-file', 'blob', oid));
+    };
+    const next = entry.status === 'D' ? null : readBoard(entry.mode, entry.oid);
+    if (entry.status === 'A') return;
+    const base = readBoard(entry.oldMode, entry.oldOid);
+    for (const message of sprintState.compareSprintLocks(base, next)) {
+      addFinding(`${label} [BOARD-LOCK] ${policy.redactText(message)}`);
+    }
+  } catch {
+    addFinding(`${label} [BOARD-LOCK] Unable to validate the committed sprint board.`);
+  }
+}
+
+function scanCommittedBatch(batch) {
+  try {
+    const raw = git(repoRoot, ...diffArgs, '--unified=0', ...range, '--', ...batch.map(({ rel }) => rel));
+    if (raw.length > remaining) throw new Error('Committed diff byte budget reached');
+    const patch = raw.toString('utf8');
+    const offsets = batch.length > 1 ? [...patch.matchAll(/^diff --git /gm)].map(({ index }) => index) : [0];
+    if (offsets.length !== batch.length || offsets[0] !== 0) throw new Error('Unexpected patch layout');
+    remaining -= raw.length;
+    for (const [index, { rel }] of batch.entries()) {
+      scanLines(rel, pathLabel(rel), parseAddedLinesFromDiff(patch.slice(offsets[index], offsets[index + 1])));
+      scanned++;
+    }
+  } catch {
+    if (batch.length > 1) {
+      const middle = Math.ceil(batch.length / 2);
+      scanCommittedBatch(batch.slice(0, middle));
+      scanCommittedBatch(batch.slice(middle));
+    } else {
+      addFinding(`${pathLabel(batch[0].rel)} [UNVERIFIED] Unable to audit the committed diff within the verification budget.`);
+    }
+  }
+}
+
+if (range) {
+  let batch = [];
+  let argumentBytes = 0;
+  for (const entry of entries) {
+    const { rel, mode, status } = entry;
+    if (sprintBoardPath.test(rel)) checkCommittedBoard(entry);
+    if (status === 'D') continue;
+    if (!regularBlob(mode)) {
+      addFinding(`${pathLabel(rel)} [UNVERIFIED] Committed change is not a regular file. Inspect it directly.`);
+      continue;
+    }
+    if (status === 'T') {
+      scanCommittedBatch([entry]);
+      continue;
+    }
+    const bytes = Buffer.byteLength(rel) + 1;
+    if (batch.length >= 64 || (batch.length && argumentBytes + bytes > 8192)) {
+      scanCommittedBatch(batch);
+      batch = [];
+      argumentBytes = 0;
+    }
+    batch.push(entry);
+    argumentBytes += bytes;
+  }
+  if (batch.length) scanCommittedBatch(batch);
+}
+
+for (const { xy, rel } of range ? [] : entries) {
+  const label = pathLabel(rel);
   const full = path.join(repoRoot, rel);
-  const label = /[\u0000-\u001f\u007f]/.test(rel) ? JSON.stringify(rel) : rel;
   const info = fs.lstatSync(full, { throwIfNoEntry: false });
   if (!info) continue;
 
@@ -199,9 +325,8 @@ for (const { xy, rel } of entries) {
 
   // Tracked file: scan ONLY added/modified lines from staged + unstaged unified=0 diffs.
   try {
-    const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '--no-renames', '--unified=0'];
-    const stagedDiff = git(repoRoot, ...diffArgs, '--cached', '--', rel).toString('utf8');
-    const unstagedDiff = git(repoRoot, ...diffArgs, '--', rel).toString('utf8');
+    const stagedDiff = git(repoRoot, ...diffArgs, '--unified=0', '--cached', '--', rel).toString('utf8');
+    const unstagedDiff = git(repoRoot, ...diffArgs, '--unified=0', '--', rel).toString('utf8');
     const seen = new Set();
     const added = [];
     for (const item of [...parseAddedLinesFromDiff(stagedDiff), ...parseAddedLinesFromDiff(unstagedDiff)]) {
@@ -228,4 +353,5 @@ if (findingCount) {
   process.exit(1);
 }
 
-console.log(`PASS: Audited ${scanned} modified/untracked file(s) with zero secret, stub, or test-tamper violations.`);
+const scope = range ? 'committed' : 'modified/untracked';
+process.stdout.write(`PASS: Audited ${scanned} ${scope} file(s) with zero secret, stub, or test-tamper violations.\n`);

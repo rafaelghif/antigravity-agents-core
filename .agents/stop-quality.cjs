@@ -27,6 +27,8 @@ const maxHookStateBytes = 64 * 1024;
 const maxHookStateEntries = 32;
 const maxWorkspaceConcurrency = 2;
 const windows = process.platform === 'win32';
+const legacyDotnetManifestRe = /\.(?:csproj|sln)$/i;
+const slnxRe = /\.slnx$/i;
 const ignoredEphemeral = new Set([
   '.scratch/last-gate.log',
   '.scratch/last-cmd.log',
@@ -44,8 +46,11 @@ function findManifest(dir) {
   const named = manifests.find((name) => fs.existsSync(path.join(dir, name)));
   if (named) return named;
   try {
-    const entries = fs.readdirSync(dir);
-    return entries.find((name) => /\.(?:csproj|sln)$/i.test(name)) || null;
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    // Preserve manifest-specific gates when a repo adds an SLNX during migration.
+    const legacy = entries.find(({ name }) => legacyDotnetManifestRe.test(name));
+    if (legacy) return legacy.name;
+    return entries.find((entry) => entry.isFile() && slnxRe.test(entry.name))?.name ?? null;
   } catch {
     return null;
   }
@@ -62,7 +67,7 @@ function buildPlan(repoRoot, scope, git, options) {
   if (changes.length === 0) return null;
   if (changes.length > 4096) throw new Error('Changed-file limit');
 
-  const hash = createHash('sha256').update('aac-stop-v5\0');
+  const hash = createHash('sha256').update('aac-stop-v6\0');
   const add = (value) => hash.update(String(Buffer.byteLength(value))).update(':').update(value);
   const convScope = options.crossSessionCache ? '' : options.conversationId;
   add(JSON.stringify([process.version, options.typecheck, options.lint, options.build, convScope, options.archHash || '', verifyMarkdown]));
@@ -197,8 +202,9 @@ function auditTests(plan, git) {
 }
 
 function workspaceGates(root, { dir, manifest }, { lint, typecheck, build, cfg }) {
+  const isDotnet = legacyDotnetManifestRe.test(manifest) || slnxRe.test(manifest);
   if (cfg?.gates) {
-    const custom = cfg.gates[manifest] || (/\.(?:csproj|sln)$/i.test(manifest) ? cfg.gates['*.csproj'] : null);
+    const custom = cfg.gates[manifest] || (isDotnet ? cfg.gates['*.csproj'] : null);
     if (Array.isArray(custom)) {
       return custom.map(({ gate, command }) => [gate, command[0], ...command.slice(1)]);
     }
@@ -242,7 +248,7 @@ function workspaceGates(root, { dir, manifest }, { lint, typecheck, build, cfg }
   if (manifest === 'Gemfile') {
     return fs.existsSync(path.join(dir, 'spec')) ? [['test', 'bundle', 'exec', 'rspec']] : [['test', 'bundle', 'exec', 'rake', 'test']];
   }
-  if (/\.(?:csproj|sln)$/i.test(manifest)) {
+  if (isDotnet) {
     return [['test', 'dotnet', 'test']];
   }
   // Python ecosystems (pyproject.toml / pytest.ini / uv.lock / poetry.lock)
@@ -448,7 +454,7 @@ function runGate(command, args, cwd, env, timeout, signal) {
     process.once('SIGTERM', interrupt);
     signal?.addEventListener('abort', onAbort, { once: true });
     child.once('error', () => finish('could not start'));
-    child.once('exit', (code) => finish(code === 0 ? null : `failed (exit ${code ?? 'signal'})`));
+    child.once('close', (code) => finish(code === 0 ? null : `failed (exit ${code ?? 'signal'})`));
   });
 }
 
@@ -462,12 +468,15 @@ module.exports = async function checkStop(payload) {
   const rawTimeout = Number(process.env.AAC_STOP_TEST_TIMEOUT_MS);
   const deadline = performance.now() + (Number.isInteger(rawTimeout) && rawTimeout >= 5000 ? Math.min(rawTimeout, 110000) : 60000);
   const left = () => Math.floor(deadline - performance.now());
+  const crossSessionCache = /^(1|true)$/i.test(process.env.AAC_STOP_CACHE_CROSS_SESSION ?? '');
   const baseOptions = {
     typecheck: !/^(0|false)$/i.test(process.env.AAC_STOP_RUN_TYPECHECK ?? ''),
     lint: !/^(0|false)$/i.test(process.env.AAC_STOP_RUN_LINT ?? ''),
     build: /^(1|true)$/i.test(process.env.AAC_STOP_RUN_BUILD ?? ''),
-    cache: !/^(1|true)$/i.test(process.env.AAC_STOP_NO_CACHE ?? ''),
-    crossSessionCache: /^(1|true)$/i.test(process.env.AAC_STOP_CACHE_CROSS_SESSION ?? ''),
+    // Gates can depend on ignored files, external tools, or environment values outside Git.
+    cache: !/^(1|true)$/i.test(process.env.AAC_STOP_NO_CACHE ?? '')
+      && (crossSessionCache || /^(1|true)$/i.test(process.env.AAC_STOP_CACHE ?? '')),
+    crossSessionCache,
     conversationId: payload.conversationId ?? '',
   };
   const roots = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [process.cwd()];
@@ -554,7 +563,7 @@ module.exports = async function checkStop(payload) {
       try {
         cfg = harnessConfig.loadHarnessConfig(root);
       } catch (err) {
-        return finishWithAudit(scope, fail(`${err.message}`), 'harness-config-error');
+        return finishWithAudit(scope, fail(redactText(err.message)), 'harness-config-error');
       }
     }
     const options = {
@@ -568,24 +577,21 @@ module.exports = async function checkStop(payload) {
     if (!plan) continue;
     if (plan.finding) return finishWithAudit(scope, fail(plan.finding.reason), plan.finding.rule);
     if (cfg?.enforcement?.staleIndex === 'strict') {
-      const scanScript = path.join(root, '.agents', 'skills', 'index-project', 'scripts', 'scan-repo.mjs');
+      const scanScript = path.join(__dirname, 'skills', 'index-project', 'scripts', 'scan-repo.mjs');
       let staleHint = '';
-      if (fs.existsSync(scanScript)) {
-        try {
-          execFileSync(process.execPath, [scanScript, '--root', root, '--check-stale'], {
-            cwd: root,
-            stdio: ['ignore', 'pipe', 'pipe'],
-            timeout: Math.min(left(), 5000),
-            killSignal: 'SIGKILL',
-          });
-        } catch (err) {
-          if (err.status === 2) {
-            staleHint = String(err.stderr || err.stdout || '').trim() || 'Stale CODEMAP.md: run scan-repo.mjs --write-codemap.';
-          }
+      if (left() < 1) return finishWithAudit(scope, fail('CODEMAP check exceeded the verification deadline.'), 'stale-index-unavailable');
+      try {
+        execFileSync(process.execPath, [scanScript, '--root', root, '--check-stale'], {
+          cwd: root,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          timeout: Math.min(left(), 5000),
+          killSignal: 'SIGKILL',
+        });
+      } catch (err) {
+        if (err.status !== 2) {
+          return finishWithAudit(scope, fail('Strict CODEMAP verification unavailable. Run scan-repo.mjs --check-stale directly.'), 'stale-index-unavailable');
         }
-      } else if (sessionStart) {
-        const driftHints = sessionStart.checkIndexDrift(root);
-        staleHint = driftHints.find((h) => /Stale CODEMAP\.md|Missing CONTEXT\.md|Unindexed CONTEXT\.md/i.test(h)) || '';
+        staleHint = 'CODEMAP.md is missing or stale';
       }
       if (!staleHint && sessionStart) {
         const ctxHint = sessionStart.checkIndexDrift(root).find((h) => /Missing CONTEXT\.md|Unindexed CONTEXT\.md/i.test(h));
@@ -669,11 +675,13 @@ module.exports = async function checkStop(payload) {
       return handleFailureWithBreaker(scope, 'sprint-state', 'STATE.json', [], postSprintErr, '', maxRetries, plan.fingerprint);
     }
 
-    if (cacheFile) {
+    if (plan.fingerprint) {
       const verified = buildPlan(root, scope, git, options);
       if (verified?.fingerprint !== plan.fingerprint) {
         return finishWithAudit(scope, fail('Files changed while checks ran. Review generated changes and revalidate.'), 'worktree-changed');
       }
+    }
+    if (cacheFile) {
       try {
         writeAtomic(cacheFile, JSON.stringify({ fp: plan.fingerprint }));
       } catch {

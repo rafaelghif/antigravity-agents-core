@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { mountedRoots, contains, workspaceFor } = require('./hook-context.cjs');
 const cp = require('node:child_process');
 const {
   redactText,
@@ -24,29 +25,10 @@ try {
 }
 
 const MAX_SENSOR_FILE_BYTES = 262144;
-const MANIFEST_BASENAME_RE = /^(?:package\.json|pubspec\.yaml|go\.mod|go\.work|Cargo\.toml|pyproject\.toml|requirements\.txt|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|mix\.exs)$|\.(?:csproj|sln)$/i;
+const MANIFEST_BASENAME_RE = /^(?:package\.json|pubspec\.yaml|go\.mod|go\.work|Cargo\.toml|pyproject\.toml|requirements\.txt|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|Package\.swift|mix\.exs)$|\.(?:csproj|slnx?)$/i;
 
-const MAX_STDIN_BYTES = 262144;
 const MAX_FILE_BYTES = 1048576;
 const SYNTAX_TIMEOUT_MS = 3000;
-
-function resolveRoots(payload) {
-  return Array.isArray(payload?.workspacePaths)
-    ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
-    : [];
-}
-
-function resolveRoot(payload, targetPath) {
-  const roots = resolveRoots(payload);
-  if (targetPath && path.isAbsolute(targetPath)) {
-    const matched = roots.find((r) => {
-      const rel = path.relative(r, targetPath);
-      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-    });
-    if (matched) return matched;
-  }
-  return roots[0] || process.cwd();
-}
 
 function hasSymlinkBetween(root, targetDir) {
   let cur = path.resolve(targetDir);
@@ -92,10 +74,14 @@ function resolveTargetFile(payload) {
   const args = payload?.toolCall?.args || payload?.tool_input || {};
   const rawFile = String(args.TargetFile || args.Path || '').trim();
   if (!rawFile || rawFile.includes('\0')) return null;
-  const roots = resolveRoots(payload);
+  const roots = mountedRoots(payload);
+  const cwd = payload?.cwd;
+  const bases = typeof cwd === 'string' && path.isAbsolute(cwd) && roots.some((root) => contains(root, cwd))
+    ? [cwd, ...roots]
+    : [...roots, workspaceFor(payload)];
   const candidates = path.isAbsolute(rawFile)
     ? [rawFile]
-    : [...roots, process.cwd()].map((base) => path.resolve(base, rawFile));
+    : [...new Set(bases)].map((base) => path.resolve(base, rawFile));
   return candidates.find((file) => isContainedRegularFile(file, roots)) || null;
 }
 
@@ -240,7 +226,7 @@ function processPostEdit(payload) {
   const target = resolveTargetFile(payload);
   if (!target) return {};
   const ext = path.extname(target).toLowerCase();
-  const rootDir = resolveRoot(payload, target);
+  const rootDir = workspaceFor(payload, target);
 
   let cfg = null;
   let customSyntax = {};
@@ -266,23 +252,5 @@ function processPostEdit(payload) {
   return { overwriteResult: origResult ? `${origResult}\n\n${notice}` : notice };
 }
 
-if (require.main === module) {
-  let parts = [];
-  let size = 0;
-  const out = (j) => process.stdout.write(JSON.stringify(j) + '\n');
-  process.stdin.on('data', (chunk) => {
-    size += chunk.length;
-    if (size <= MAX_STDIN_BYTES) parts.push(chunk);
-  }).on('end', () => {
-    try {
-      if (size > MAX_STDIN_BYTES) return out({});
-      const payload = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
-      parts = [];
-      out(processPostEdit(payload));
-    } catch {
-      out({});
-    }
-  });
-} else {
-  module.exports = { processPostEdit };
-}
+module.exports = { processPostEdit };
+if (require.main === module) void require('./run-hook.cjs')('edit');

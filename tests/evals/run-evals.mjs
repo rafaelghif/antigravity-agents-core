@@ -193,7 +193,7 @@ function evalPresetAndDoctor() {
     assert.equal(report.ok, true);
     assert.equal(report.status, 'pass');
     const checkIds = report.checks.map((c) => c.id).sort();
-    assert.deepEqual(checkIds, ['codemap', 'context', 'harness-config', 'init-command', 'manifest', 'markdown-links']);
+    assert.deepEqual(checkIds, ['codemap', 'context', 'harness-config', 'hooks', 'init-command', 'manifest', 'markdown-links']);
     assert.ok(report.checks.every((c) => c.status === 'pass'), `Expected all checks pass: ${JSON.stringify(report.checks)}`);
   });
 }

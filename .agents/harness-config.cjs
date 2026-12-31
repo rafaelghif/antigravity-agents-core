@@ -296,20 +296,22 @@ function validateHarnessConfig(raw) {
   return out;
 }
 
-function loadHarnessConfig(rootDir) {
-  if (!rootDir || typeof rootDir !== 'string' || !path.isAbsolute(rootDir)) {
-    return defaultHarnessConfig();
-  }
-  const configPath = path.join(rootDir, HARNESS_CONFIG_REL);
-  if (!fs.existsSync(configPath)) return defaultHarnessConfig();
-  const rawText = readBounded(configPath, MAX_CONFIG_BYTES).toString('utf8');
+function parseHarnessConfig(bytes) {
+  if (bytes.length > MAX_CONFIG_BYTES) throw new Error('Invalid harness.json: config exceeds 64 KiB.');
   let parsed;
   try {
-    parsed = JSON.parse(rawText);
+    parsed = JSON.parse(bytes.toString('utf8'));
   } catch (err) {
     throw new Error(`Invalid harness.json: malformed JSON (${err.message}).`);
   }
   return validateHarnessConfig(parsed);
+}
+
+function loadHarnessConfig(rootDir) {
+  if (!rootDir || typeof rootDir !== 'string' || !path.isAbsolute(rootDir)) return defaultHarnessConfig();
+  const configPath = path.join(rootDir, HARNESS_CONFIG_REL);
+  if (!fs.existsSync(configPath)) return defaultHarnessConfig();
+  return parseHarnessConfig(readBounded(configPath, MAX_CONFIG_BYTES));
 }
 
 function isExemptFromConfig(filePath, rootDir, config) {
@@ -346,6 +348,7 @@ module.exports = {
   HARNESS_CONFIG_REL,
   defaultHarnessConfig,
   validateHarnessConfig,
+  parseHarnessConfig,
   loadHarnessConfig,
   isExemptFromConfig,
   normalizeRelPath,

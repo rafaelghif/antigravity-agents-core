@@ -1,7 +1,9 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { workspaceFor } = require('./hook-context.cjs');
 const readBounded = require('./bounded-file.cjs');
+const { MAX_SPRINT_STATE_BYTES, normalizeTicketId, hasExternalBlocker, parseSprintState } = require('./sprint-state.cjs');
 
 let harnessConfig = null;
 try {
@@ -300,18 +302,8 @@ function extractWriteBody(payload) {
   ].filter(Boolean).join('\n');
 }
 
-function resolveRootForFile(payload, file) {
-  const roots = Array.isArray(payload?.workspacePaths)
-    ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
-    : [];
-  if (file && path.isAbsolute(file)) {
-    const matched = roots.find((r) => {
-      const rel = path.relative(r, file);
-      return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
-    });
-    if (matched) return matched;
-  }
-  return roots[0] || process.cwd();
+function resolveWriteRoot(payload) {
+  return workspaceFor(payload, resolveGuardTarget(payload));
 }
 
 function isConfigExempt(file, rootDir, config) {
@@ -321,7 +313,7 @@ function isConfigExempt(file, rootDir, config) {
 
 function evaluateWriteGuard(payload) {
   const file = resolveGuardTarget(payload);
-  const rootDir = resolveRootForFile(payload, file);
+  const rootDir = workspaceFor(payload, file);
   let cfg = null;
   let configExempt = false;
   if (harnessConfig) {
@@ -388,9 +380,8 @@ function isSprintPlaceholder(value) {
 }
 
 function normTicketNum(raw) {
-  const digits = String(raw || '').trim().replace(/^#/, '');
-  if (!/^\d+$/.test(digits)) return '';
-  return String(Number(digits));
+  const id = normalizeTicketId(raw);
+  return /^\d+$/.test(id) ? id : '';
 }
 
 function readSmallRegularFile(filePath, maxBytes) {
@@ -399,11 +390,6 @@ function readSmallRegularFile(filePath, maxBytes) {
   } catch {
     return null;
   }
-}
-
-function isExternalBlockerActive(value) {
-  const s = String(value || '').trim();
-  return Boolean(s) && !/^(?:none|null|n\/a|-)$/i.test(s);
 }
 
 function parseSprintBoardRows(markdown) {
@@ -453,7 +439,7 @@ function inspectSprintState(rootDir) {
   let stateRaw = null;
   let boardRaw = null;
   try {
-    stateRaw = readSmallRegularFile(statePath, 65536);
+    stateRaw = readSmallRegularFile(statePath, MAX_SPRINT_STATE_BYTES);
   } catch {
     stateRaw = null;
   }
@@ -470,7 +456,7 @@ function inspectSprintState(rootDir) {
   if (stateRaw !== null) {
     let state;
     try {
-      state = JSON.parse(stateRaw);
+      state = parseSprintState(stateRaw);
     } catch {
       return {
         mode: 'state',
@@ -486,22 +472,6 @@ function inspectSprintState(rootDir) {
       };
     }
     const errors = [];
-    if (!state || typeof state !== 'object' || Array.isArray(state) || (state.version !== 1 && state.version !== 2) || !Array.isArray(state.tickets)) {
-      errors.push('STATE.json must be a version: 1 or 2 object with a tickets array.');
-      return {
-        mode: 'state',
-        done: false,
-        hasActive: false,
-        hasInReview: false,
-        doneCount: 0,
-        totalCount: 0,
-        eligibleToUnblock: [],
-        nextTicket: null,
-        errors,
-        statusById: new Map(),
-      };
-    }
-
     const statusById = new Map();
     const list = [];
     for (const t of state.tickets) {
@@ -543,7 +513,7 @@ function inspectSprintState(rootDir) {
         num,
         status,
         blockedBy,
-        externalBlocker: isExternalBlockerActive(t?.externalBlocker),
+        externalBlocker: hasExternalBlocker(t?.externalBlocker),
         file: String(t?.file || 'tickets/<NN>-<slug>.md'),
         doneSteps: steps.filter((s) => s?.done === true).length,
         totalSteps: steps.length,
@@ -646,5 +616,6 @@ module.exports = {
   isContainedScratchDir,
   appendAuditLog,
   evaluateWriteGuard,
+  resolveWriteRoot,
   inspectSprintState,
 };

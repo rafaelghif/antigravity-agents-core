@@ -1,11 +1,11 @@
-<!-- aac-codemap: indexedAtCommit=27f3fb52713d manifestHash=331adab988d0b88a schemaHash=e3b0c44298fc1c14 fileCount=40 -->
+<!-- aac-codemap: indexedAtCommit=8e38686d1ada manifestHash=58fe29ce75e20cdf schemaHash=e3b0c44298fc1c14 configHash=c9f37d6ce0196e70 fileCount=41 -->
 <!-- aac-manifests: ["package.json"] -->
 
-# Codebase Map (antigravity-agents-core)
+# Codebase Map (repo)
 
 > Zero-LLM deterministic index (bounded summary). Verify dynamic re-exports or macro routes with `rg -n` / `read_file`.
 
-- **Indexed Commit**: `27f3fb52713d` | **Manifest Hash**: `331adab988d0b88a` | **Schema Hash**: `e3b0c44298fc1c14` | **Files**: `40`
+- **Indexed Commit**: `8e38686d1ada` | **Manifest Hash**: `58fe29ce75e20cdf` | **Schema Hash**: `e3b0c44298fc1c14` | **Files**: `41`
 - **Workspaces (1)**: `.`
 
 ## Legacy / Deprecated Paths (Do Not Copy)
@@ -22,4 +22,5 @@
 - `HOME`
 
 ## Exported Symbols (Sample)
-- None detected
+- bin/install-hooks.mjs: `managedHookStatus`
+- bin/install-hooks.mjs: `migrateHookGroup`

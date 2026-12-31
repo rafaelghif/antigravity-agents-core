@@ -1,14 +1,15 @@
-const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const readBounded = require('./bounded-file.cjs');
-
-const MAX_STDIN_BYTES = 262144;
-const MAX_STATE_BYTES = 65536;
+const { mountedRoots } = require('./hook-context.cjs');
+const hashCodemapFiles = require('./codemap-hash.cjs');
+const { normalizeTicketId, hasExternalBlocker, parseSprintState } = require('./sprint-state.cjs');
+const MAX_SESSION_HASH_BYTES = 4 * 1024 * 1024;
+const MAX_SESSION_STATE_BYTES = 64 * 1024;
 const MAX_BOARD_BYTES = 131072;
 const HEADER_PROBE_BYTES = 65536;
-const MAX_MANIFEST_BYTES = 1048576;
 const STATUS_RANK = { 'in-review': 0, 'in-progress': 1, ready: 2, blocked: 3 };
 
 function readHeader(filePath) {
@@ -29,27 +30,17 @@ function readHeader(filePath) {
   }
 }
 
-function normTicketNum(raw) {
-  return String(Number(String(raw || '').replace(/^#/, '')));
-}
-
-function hasExternalBlocker(value) {
-  const text = String(value || '').trim();
-  return Boolean(text) && !/^(?:none|null|n\/a|-)$/i.test(text);
-}
-
 function reciteState(root) {
   const resume = 'Run node .agents/skills/to-tickets/scripts/validate-board.mjs .agents/memory/sprint/STATE.json --resume before selecting work.';
   try {
     const stateFile = path.join(root, '.agents', 'memory', 'sprint', 'STATE.json');
-    const state = JSON.parse(readBounded(stateFile, MAX_STATE_BYTES).toString('utf8'));
-    if (!Array.isArray(state.tickets)) return resume;
+    const state = parseSprintState(readBounded(stateFile, MAX_SESSION_STATE_BYTES));
     if (String(state.boardStatus || '').toUpperCase() === 'DONE') return '';
-    const statusByNum = new Map(state.tickets.map((t) => [normTicketNum(t.id), String(t.status || '').toLowerCase()]));
+    const statusByNum = new Map(state.tickets.map((t) => [normalizeTicketId(t.id), String(t.status || '').toLowerCase()]));
     const staleBlocked = state.tickets
       .filter((t) => t && t.status === 'blocked' && !hasExternalBlocker(t.externalBlocker)
         && Array.isArray(t.blockedBy) && t.blockedBy.length > 0
-        && t.blockedBy.every((dep) => statusByNum.get(normTicketNum(dep)) === 'done'))
+        && t.blockedBy.every((dep) => statusByNum.get(normalizeTicketId(dep)) === 'done'))
       .map((t) => t.id);
     if (staleBlocked.length) {
       return (`UNBLOCK ${staleBlocked.join(', ')} -> ready (run validate-board.mjs .agents/memory/sprint/STATE.json --sync).`).slice(0, 320);
@@ -95,41 +86,11 @@ function reciteState(root) {
 }
 
 function computeManifestHash(root, relPaths) {
-  const hash = crypto.createHash('sha256');
-  const sorted = [...new Set(relPaths)].sort();
-  let realRoot;
   try {
-    realRoot = fs.realpathSync.native(root);
+    return hashCodemapFiles(root, relPaths, MAX_SESSION_HASH_BYTES);
   } catch {
     return null;
   }
-  for (const rel of sorted) {
-    if (typeof rel !== 'string' || !rel || rel.includes('\0')) return null;
-    const normalized = rel.replace(/\\/g, '/');
-    if (path.isAbsolute(normalized) || normalized.split('/').some((seg) => seg === '..' || seg === '.')) return null;
-    const abs = path.resolve(root, normalized);
-    try {
-      const st = fs.lstatSync(abs);
-      if (!st.isFile() || st.size > MAX_MANIFEST_BYTES) {
-        hash.update(`${normalized}:MISSING\0`);
-        continue;
-      }
-      const realParent = fs.realpathSync.native(path.dirname(abs));
-      const relCheck = path.relative(realRoot, realParent);
-      if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) return null;
-      hash.update(`${normalized}:`);
-      const buf = fs.readFileSync(abs);
-      if (!buf.includes(0)) {
-        hash.update(Buffer.from(buf.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
-      } else {
-        hash.update(buf);
-      }
-      hash.update('\0');
-    } catch {
-      hash.update(`${normalized}:MISSING\0`);
-    }
-  }
-  return hash.digest('hex').slice(0, 16);
 }
 
 const ROOT_MANIFESTS = [
@@ -141,7 +102,8 @@ const ROOT_MANIFESTS = [
 function hasProjectManifest(root) {
   if (ROOT_MANIFESTS.some((name) => fs.existsSync(path.join(root, name)))) return true;
   try {
-    return fs.readdirSync(root).some((name) => /\.(?:csproj|sln)$/i.test(name));
+    return fs.readdirSync(root, { withFileTypes: true }).some((entry) =>
+      /\.(?:csproj|sln)$/i.test(entry.name) || (entry.isFile() && /\.slnx$/i.test(entry.name)));
   } catch {
     return false;
   }
@@ -185,6 +147,25 @@ function checkIndexDrift(root) {
   return hints;
 }
 
+function isMatchingHandoff(root, file, maxAgeMs) {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || (maxAgeMs && Date.now() - stat.mtimeMs > maxAgeMs)) return false;
+    const base = /^-\s+\*\*Git Base\*\*:\s*`([^\r\n`]+)@([a-f0-9]{40}|[a-f0-9]{64})`/im.exec(readHeader(file));
+    if (!base) return true;
+    const git = (...args) => execFileSync('git', args, {
+      cwd: root, timeout: 500, killSignal: 'SIGKILL', maxBuffer: 4096,
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (git('rev-parse', '--verify', 'HEAD') !== base[2].toLowerCase()) return false;
+    const ref = git('rev-parse', '--symbolic-full-name', 'HEAD');
+    const branch = ref === 'HEAD' ? 'HEAD' : ref.replace(/^refs\/heads\//, '');
+    return base[1] === branch || base[1] === ref;
+  } catch {
+    return false;
+  }
+}
+
 function buildSessionStart(event) {
   const safeEvent = event && typeof event === 'object' ? event : {};
   const steps = [];
@@ -194,21 +175,14 @@ function buildSessionStart(event) {
   const isSubagent = Boolean(safeEvent.rootConversationId && safeEvent.conversationId && safeEvent.rootConversationId !== safeEvent.conversationId);
 
   if (!isSubagent) {
-    const mounted = Array.isArray(safeEvent.workspacePaths) ? safeEvent.workspacePaths : [];
-    const candidates = mounted.length ? mounted : [safeEvent.cwd === undefined ? process.cwd() : safeEvent.cwd];
-    const roots = [...new Set(candidates.filter((root) => typeof root === 'string' && path.isAbsolute(root)))];
+    const mounted = mountedRoots(safeEvent);
+    const cwd = safeEvent.cwd === undefined ? process.cwd() : safeEvent.cwd;
+    const declaredMounts = Array.isArray(safeEvent.workspacePaths) && safeEvent.workspacePaths.length > 0;
+    const roots = [...new Set(declaredMounts ? mounted : typeof cwd === 'string' && path.isAbsolute(cwd) ? [cwd] : [])];
     const notes = [];
 
     for (const [index, root] of roots.entries()) {
       const exists = (rel) => fs.existsSync(path.join(root, rel));
-      const isFresh = (rel) => {
-        try {
-          const st = fs.statSync(path.join(root, rel));
-          return maxAgeMs === 0 || (Date.now() - st.mtimeMs) <= maxAgeMs;
-        } catch {
-          return false;
-        }
-      };
       const located = (preferred, legacy) => [preferred, legacy].find(exists);
       const scratch = '.scratch/handoff.md';
       const stateLine = reciteState(root);
@@ -217,7 +191,7 @@ function buildSessionStart(event) {
       const boardDone = board && /Board Status\*\*:\s*`?DONE\b/i.test(readHeader(path.join(root, board)));
       const handoffDone = handoff && !board && /Next action\*\*:\s*Complete\b/i.test(readHeader(path.join(root, handoff)));
       const done = boardDone || handoffDone;
-      const pointers = [!stateLine && exists(scratch) && isFresh(scratch) && scratch, !done && !stateLine && (handoff || board)].filter(Boolean);
+      const pointers = [!stateLine && isMatchingHandoff(root, path.join(root, scratch), maxAgeMs) && scratch, !done && !stateLine && (handoff || board)].filter(Boolean);
       const hints = [];
 
       if (stateLine) hints.push(stateLine);
@@ -237,23 +211,5 @@ function buildSessionStart(event) {
   return { injectSteps: steps };
 }
 
-if (require.main === module) {
-  let parts = [];
-  let size = 0;
-  const out = (j) => process.stdout.write(JSON.stringify(j) + '\n');
-  process.stdin.on('data', (chunk) => {
-    size += chunk.length;
-    if (size <= MAX_STDIN_BYTES) parts.push(chunk);
-  }).on('end', () => {
-    try {
-      if (size > MAX_STDIN_BYTES) return out({ injectSteps: [] });
-      const event = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
-      parts = [];
-      out(buildSessionStart(event));
-    } catch {
-      out({ injectSteps: [] });
-    }
-  });
-} else {
-  module.exports = { buildSessionStart, checkIndexDrift, computeManifestHash };
-}
+module.exports = { buildSessionStart, checkIndexDrift, computeManifestHash };
+if (require.main === module) void require('./run-hook.cjs')('session');
