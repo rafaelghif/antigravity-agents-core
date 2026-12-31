@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Load hook handlers from their own installation in multi-root workspaces. Preserve recognized installed hook settings during upgrades and validate configuration before managed writes or uninstall.
-- Report unavailable strict CODEMAP checks as incomplete verification. Validate sprint locks before syncing the board.
+- Report unavailable strict CODEMAP checks as incomplete verification. Validate sprint locks before syncing the board and normalize Windows path aliases for ticket projections.
 
 ## [7.1.1] - 2026-12-27
 

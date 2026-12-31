@@ -178,14 +178,15 @@ function validateAndHandleStateJson(stateFilePath) {
   };
   const isSafeRef = (r) => typeof r === 'string' && r.trim() && !r.includes('\0') && !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(r);
 
+  // Use the same canonical path form for the board root and ticket projection checks.
+  const sprintDir = fs.realpathSync.native(path.dirname(stateFilePath));
   let loadedCfg = null;
   try {
-    const dir = fs.realpathSync.native(path.dirname(stateFilePath));
-    let repoRoot = dir;
+    let repoRoot = sprintDir;
     try {
-      repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || dir;
+      repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: sprintDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || sprintDir;
     } catch {
-      repoRoot = dir;
+      repoRoot = sprintDir;
     }
     loadedCfg = harnessConfig ? harnessConfig.loadHarnessConfig(repoRoot) : null;
   } catch (err) {
@@ -315,7 +316,6 @@ function validateAndHandleStateJson(stateFilePath) {
 
   const unblockedIds = [];
   const updatedFiles = [];
-  const sprintDir = fs.realpathSync(path.dirname(stateFilePath));
   let stateMutated = false;
   if (syncBoard && stErrors.length === 0) {
     for (const [id, t] of byId) {
@@ -432,7 +432,9 @@ function validateAndHandleStateJson(stateFilePath) {
       updateTicketStatusInMarkdown(candidate, String(ticket.status).toLowerCase(),
         (file, content) => projections.push([file, content]));
     }
-    if (stateMutated) projections.unshift([stateFilePath, JSON.stringify(state, null, 2) + '\n']);
+    if (stateMutated) {
+      projections.unshift([path.join(sprintDir, path.basename(stateFilePath)), JSON.stringify(state, null, 2) + '\n']);
+    }
     for (const [file, content] of projections) {
       writeAtomic(file, content);
       updatedFiles.push(path.relative(sprintDir, file).replace(/\\/g, '/'));
@@ -477,8 +479,7 @@ function validateAndHandleStateJson(stateFilePath) {
 
     let repoRoot;
     try {
-      const dir = fs.realpathSync.native(path.dirname(stateFilePath));
-      repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: sprintDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     } catch {
       console.error('FAIL: --check-scope requires a Git repository.');
       process.exit(1);

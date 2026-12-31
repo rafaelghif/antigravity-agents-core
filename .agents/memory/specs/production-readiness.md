@@ -21,6 +21,7 @@ Use the existing installer plan, bounded file loader, harness validation, Git di
 | REQ-043 | Use the canonical harness parser and remove repeated processing on large repositories. |
 | REQ-044 | Keep platform skills and rules focused on behavior evidenced by the consumer project. |
 | REQ-045 | Integrate the audited patch with upstream v7.1.1 context and verification behavior and ship a version-consistent v7.2.0 artifact. |
+| REQ-046 | Synchronize valid sprint boards under Windows path aliases while rejecting symlinked ticket paths. |
 
 ## 5. Runtime flow
 ```mermaid
@@ -48,3 +49,4 @@ Run deterministic checks before review. Validate the packed artifact with older-
 | REQ-043 | Bounded workspace scans | Use the canonical harness parser and remove repeated processing on large repositories. |
 | REQ-044 | Focused agent instructions | Keep platform skills and rules focused on behavior evidenced by the consumer project. |
 | REQ-045 | Packed upgrade and scoped resume | Integrate the audited patch with upstream v7.1.1 context and verification behavior and ship a version-consistent v7.2.0 artifact. |
+| REQ-046 | Board sync | Synchronize valid sprint boards under Windows path aliases while rejecting symlinked ticket paths. |

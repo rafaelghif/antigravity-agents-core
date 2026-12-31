@@ -244,6 +244,46 @@
         }
       ],
       "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#58",
+      "title": "Normalize Windows board sync paths",
+      "wave": "Wave 6",
+      "size": "S",
+      "status": "done",
+      "file": "tickets/58-windows-board-sync.md",
+      "type": "bug",
+      "sliceType": "vertical",
+      "blockedBy": [
+        "#57"
+      ],
+      "externalBlocker": null,
+      "decisionRefs": [],
+      "sourceRequirements": [
+        "REQ-046"
+      ],
+      "touchpoints": [
+        "UPDATE .agents/skills/to-tickets/scripts/validate-board.mjs",
+        "UPDATE CHANGELOG.md"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Synchronize valid sprint boards under Windows path aliases while rejecting symlinked ticket paths.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a sprint board is reached through a Windows path alias, THE board validator SHALL synchronize its valid local projections and preserve the ticket path containment check.",
+          "decRefs": [],
+          "locked": true,
+          "passes": true,
+          "evidence": "The release PR failed the existing board sync regression on native Windows Node 22 and 26. A focused alias-boundary reproduction rejected valid paths before the fix and passed afterward, preserving symlink rejection and board-relative results. npm test, eval:smoke, pack:check, and the focused board tests exited 0 on Linux Node 26."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
     }
   ]
 }

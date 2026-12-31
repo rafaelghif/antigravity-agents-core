@@ -11,6 +11,7 @@
 | Wave 3 | [`#43`](tickets/43-codemap.md) | Bounded workspace scans | `done` | None |
 | Wave 4 | [`#44`](tickets/44-instructions.md) | Focused agent instructions | `done` | None |
 | Wave 5 | [`#57`](tickets/57-integrate-release.md) | Integrate v7.2.0 | `done` | #41, #42, #43, #44 |
+| Wave 6 | [`#58`](tickets/58-windows-board-sync.md) | Normalize Windows board sync paths | `done` | #57 |
 
 ## Traceability Matrix
 
@@ -21,3 +22,4 @@
 | REQ-043 | Use the canonical harness parser and remove repeated processing on large repositories. | #43 | Bounded workspace scans | Public regression and suite |
 | REQ-044 | Keep platform skills and rules focused on behavior evidenced by the consumer project. | #44 | Focused agent instructions | Public regression and suite |
 | REQ-045 | Integrate the audited patch with upstream v7.1.1 context and verification behavior and ship a version-consistent v7.2.0 artifact. | #57 | Packed upgrade and scoped resume | Public regression and suite |
+| REQ-046 | Synchronize valid sprint boards under Windows path aliases while rejecting symlinked ticket paths. | #58 | Board sync | Windows Verify and existing auto-unblock regression |
