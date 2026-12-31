@@ -1,9 +1,9 @@
 const path = require('node:path');
+const { workspaceFor } = require('./hook-context.cjs');
 const { appendAuditLog } = require('./policy-rules.cjs');
 
 const PROTECTED_BRANCH_RE = /^(?:refs\/heads\/)?(?:main|master|production|staging|release\/[^\s]+)$/i;
 const PROTECTED_BRANCH_TOKEN_RE = /\b(?:refs\/heads\/)?(?:main|master|production|staging|release\/[^\s]+)\b/i;
-const MAX_STDIN_BYTES = 262144;
 const MAX_RECURSION_DEPTH = 6;
 
 function extractSubstitutions(raw) {
@@ -444,9 +444,7 @@ function checkGitGuard(payload) {
   const mode = String(process.env.AAC_GIT_GUARD_MODE || 'strict').trim().toLowerCase();
   const hit = inspectCommand(raw, mode);
   const out = hit ? { decision: 'force_ask', reason: hit.reason } : { decision: 'allow' };
-  const root = Array.isArray(payload?.workspacePaths) && payload.workspacePaths[0] && path.isAbsolute(payload.workspacePaths[0])
-    ? payload.workspacePaths[0]
-    : process.cwd();
+  const root = workspaceFor(payload);
   appendAuditLog(root, {
     hook: 'git-destructive-guard',
     decision: out.decision,
@@ -457,24 +455,5 @@ function checkGitGuard(payload) {
   return out;
 }
 
-if (require.main === module) {
-  let parts = [];
-  let size = 0;
-  process.stdin.on('data', (d) => {
-    size += d.length;
-    if (size <= MAX_STDIN_BYTES) parts.push(d);
-  }).on('end', () => {
-    try {
-      if (size > MAX_STDIN_BYTES) {
-        process.stdout.write(JSON.stringify({ decision: 'force_ask', reason: 'Guard fail-closed: payload exceeded limit.' }) + '\n');
-        return;
-      }
-      const payload = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
-      process.stdout.write(JSON.stringify(checkGitGuard(payload)) + '\n');
-    } catch {
-      process.stdout.write(JSON.stringify({ decision: 'force_ask', reason: 'Guard fail-closed on unparseable payload.' }) + '\n');
-    }
-  });
-} else {
-  module.exports = checkGitGuard;
-}
+module.exports = checkGitGuard;
+if (require.main === module) void require('./run-hook.cjs')('git');

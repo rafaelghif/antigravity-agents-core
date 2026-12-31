@@ -1,0 +1,289 @@
+{
+  "version": 2,
+  "boardStatus": "DONE",
+  "decisions": [
+    {
+      "id": "DEC-013",
+      "statement": "Correct the verified release blockers and remove measured duplication while retaining existing public interfaces and testing upgrades from supported inputs.",
+      "locked": true,
+      "appliesTo": [
+        "#41",
+        "#42",
+        "#43",
+        "#44"
+      ]
+    }
+  ],
+  "tickets": [
+    {
+      "id": "#41",
+      "title": "Installed hook lifecycle",
+      "wave": "Wave 1",
+      "size": "M",
+      "status": "done",
+      "file": "tickets/41-installed-hooks.md",
+      "type": "bug",
+      "sliceType": "vertical",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "decisionRefs": [
+        "DEC-013"
+      ],
+      "sourceRequirements": [
+        "REQ-041"
+      ],
+      "touchpoints": [
+        "UPDATE bin/cli.mjs",
+        "UPDATE .agents/hooks.json",
+        "UPDATE .agents/run-hook.cjs",
+        "UPDATE tests/aac.test.mjs"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Verify and preserve installed hook ownership and run the handler relative to its own configuration.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN an installed workspace has custom hooks or an invalid hook configuration, THE the CLI and hook runner SHALL preserve custom settings, report invalid health, and dispatch the installed handler.",
+          "decRefs": [
+            "DEC-013"
+          ],
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test and npm run pack:smoke (exit 0); v6.7.4, v6.8.0, and v7.0.0 lifecycle fixtures and concurrent same-target install passed."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#42",
+      "title": "Verification outcomes",
+      "wave": "Wave 2",
+      "size": "M",
+      "status": "done",
+      "file": "tickets/42-verification.md",
+      "type": "bug",
+      "sliceType": "vertical",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "decisionRefs": [
+        "DEC-013"
+      ],
+      "sourceRequirements": [
+        "REQ-042"
+      ],
+      "touchpoints": [
+        "UPDATE .agents/stop-quality.cjs",
+        "UPDATE .agents/skills/to-tickets/scripts/validate-board.mjs",
+        "UPDATE .github/workflows/publish-package.yml",
+        "UPDATE .agents/skills/implement/scripts/audit-diff.mjs",
+        "UPDATE tests/aac.test.mjs"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Make Stop and board verification report unavailable or invalid evidence accurately.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a Stop check is unavailable or a board change violates a lock, THE verification SHALL reject the invalid evidence and leave a rejected board unchanged.",
+          "decRefs": [
+            "DEC-013"
+          ],
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test (exit 0) on Node 22.24.0, 24.24.0, and 26.15.1; strict unavailable index, ignored-input freshness, and board lock regression passed."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#43",
+      "title": "Bounded workspace scans",
+      "wave": "Wave 3",
+      "size": "M",
+      "status": "done",
+      "file": "tickets/43-codemap.md",
+      "type": "refactor",
+      "sliceType": "vertical",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "decisionRefs": [
+        "DEC-013"
+      ],
+      "sourceRequirements": [
+        "REQ-043"
+      ],
+      "touchpoints": [
+        "UPDATE .agents/skills/index-project/scripts/scan-repo.mjs",
+        "UPDATE .agents/session-start.cjs",
+        "UPDATE .agents/policy-rules.cjs",
+        "UPDATE tests/aac.test.mjs"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Use the canonical harness parser and remove repeated processing on large repositories.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN the operator checks CODEMAP with exclusion globs or a small byte limit, THE CODEMAP SHALL enforce the configured limit and reuse validated scan inputs.",
+          "decRefs": [
+            "DEC-013"
+          ],
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test (exit 0) on all three Node lines; 50,000-file/64-glob CODEMAP median 313 ms versus 3,177 ms on audit fixture."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#44",
+      "title": "Focused agent instructions",
+      "wave": "Wave 4",
+      "size": "M",
+      "status": "done",
+      "file": "tickets/44-instructions.md",
+      "type": "refactor",
+      "sliceType": "vertical",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "decisionRefs": [
+        "DEC-013"
+      ],
+      "sourceRequirements": [
+        "REQ-044"
+      ],
+      "touchpoints": [
+        "UPDATE .agents/skills/implement/SKILL.md",
+        "UPDATE .agents/skills/project-init/SKILL.md",
+        "UPDATE .agents/skills/project-init/resources/openapi-template.yaml",
+        "UPDATE .agents/skills/project-init/resources/schema-template.md",
+        "UPDATE .agents/rules/coding-standards.md",
+        "UPDATE .agents/rules/database-migrations.md",
+        "UPDATE .agents/sidecars/repo-health/sidecar.json",
+        "UPDATE .agents/skills/wave-execute/SKILL.md"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Keep platform skills and rules focused on behavior evidenced by the consumer project.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN an agent initializes or changes a project, THE AAC guidance SHALL match the verified project scope and require applicable public checks.",
+          "decRefs": [
+            "DEC-013"
+          ],
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test, npm run eval:smoke, and npm run pack:smoke (exit 0); live Flash probe stopped at authentication."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#57",
+      "title": "Integrate v7.2.0",
+      "wave": "Wave 5",
+      "size": "M",
+      "status": "done",
+      "file": "tickets/57-integrate-release.md",
+      "type": "chore",
+      "sliceType": "vertical",
+      "blockedBy": [
+        "#41",
+        "#42",
+        "#43",
+        "#44"
+      ],
+      "externalBlocker": null,
+      "decisionRefs": [],
+      "sourceRequirements": [
+        "REQ-045"
+      ],
+      "touchpoints": [
+        "UPDATE .agents/session-start.cjs",
+        "UPDATE .agents/skills/implement/SKILL.md",
+        "UPDATE .agents/stop-quality.cjs",
+        "UPDATE .github/workflows/verify.yml",
+        "UPDATE package.json",
+        "UPDATE bin/install-hooks.mjs",
+        "UPDATE tests/aac.test.mjs",
+        "UPDATE tests/check-package.mjs"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Integrate the audited patch with upstream v7.1.1 context and verification behavior and ship a version-consistent v7.2.0 artifact.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a workspace upgrades from v7.1.1 to v7.2.0, THE AAC package SHALL preserve scoped resume, existing project data, and the new verification and installer behavior.",
+          "decRefs": [],
+          "locked": true,
+          "passes": true,
+          "evidence": "npm run check:syntax, npm test (49 tests), npm run eval:smoke (5 scenarios), and npm run pack:check (110 paths) exited 0 on Linux Node 22.24.0, 24.24.0, and 26.15.1. Packed upgrades from v7.1.0 and v7.1.1 verified scoped resume and preserved project context."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#58",
+      "title": "Normalize Windows board sync paths",
+      "wave": "Wave 6",
+      "size": "S",
+      "status": "done",
+      "file": "tickets/58-windows-board-sync.md",
+      "type": "bug",
+      "sliceType": "vertical",
+      "blockedBy": [
+        "#57"
+      ],
+      "externalBlocker": null,
+      "decisionRefs": [],
+      "sourceRequirements": [
+        "REQ-046"
+      ],
+      "touchpoints": [
+        "UPDATE .agents/skills/to-tickets/scripts/validate-board.mjs",
+        "UPDATE CHANGELOG.md"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "text": "Synchronize valid sprint boards under Windows path aliases while rejecting symlinked ticket paths.",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN a sprint board is reached through a Windows path alias, THE board validator SHALL synchronize its valid local projections and preserve the ticket path containment check.",
+          "decRefs": [],
+          "locked": true,
+          "passes": true,
+          "evidence": "The release PR failed the existing board sync regression on native Windows Node 22 and 26. A focused alias-boundary reproduction rejected valid paths before the fix and passed afterward, preserving symlink rejection and board-relative results. npm test, eval:smoke, pack:check, and the focused board tests exited 0 on Linux Node 26."
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    }
+  ]
+}

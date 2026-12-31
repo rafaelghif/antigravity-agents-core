@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-31
+
+### Added
+
+- Discover `.slnx` solutions for indexing and verification. Preserve existing manifest-specific gate selection in mixed workspaces.
+- Audit committed PR changes and locked sprint state against the Git merge base. Verify the packed install lifecycle offline.
+
+### Changed
+
+- Preserve scoped resume and redacted failure diagnostics. Use existing, authorized Recall sources only when repository evidence is missing.
+- Use a bounded CODEMAP scan and concise, on-demand engineering guidance. Make Stop cache reuse opt-in and invalidate cached evidence during background work.
+
+### Fixed
+
+- Load hook handlers from their own installation in multi-root workspaces. Preserve recognized installed hook settings during upgrades and validate configuration before managed writes or uninstall.
+- Report unavailable strict CODEMAP checks as incomplete verification. Validate sprint locks before syncing the board and normalize Windows path aliases for ticket projections.
+
 ## [7.1.1] - 2026-12-27
 
 ### Fixed
@@ -668,7 +685,8 @@ Version 5.0.0 is a complete rewrite and architectural evolution, moving from cus
 - **Comprehensive Antigravity Settings Sanitizer**: Implemented `sanitize_antigravity_settings` in `scripts/health_check.py`.
 - **Consumer Workspace Validation Scope**: Scoped global CLI settings validation in `scripts/validate.py` to framework development runs only.
 
-[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.1...HEAD
+[Unreleased]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.2.0...HEAD
+[7.2.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.1...v7.2.0
 [7.1.1]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.1.0...v7.1.1
 [7.1.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v7.0.0...v7.1.0
 [7.0.0]: https://github.com/rafaelghif/antigravity-agents-core/compare/v6.8.0...v7.0.0

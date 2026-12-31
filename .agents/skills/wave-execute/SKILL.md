@@ -1,12 +1,12 @@
 ---
 name: wave-execute
-description: Compatibility entry point for explicitly running a legacy Wave in ticket order. Prefer /implement for new work.
+description: Run an explicitly requested legacy wave in ticket order.
 disable-slash-command: true
 ---
 
 # Wave Execute
 
-This compatibility skill is deprecated. Use [`/implement`](../implement/SKILL.md) for one ticket or a sequential sprint. Load this skill only when the user explicitly invokes `/wave-execute`.
+This compatibility skill is deprecated. Use [`/implement`](../implement/SKILL.md) for one ticket or a sequential sprint. Use this skill if the user requests a legacy wave by name. The slash menu entry is disabled.
 
 ## Decision tree
 

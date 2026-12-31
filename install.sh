@@ -6,21 +6,21 @@
 # so there is no supported "no-Node" install path.
 #
 # Recommended (download, inspect, then run — no remote code is executed sight-unseen):
-#   curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.1/install.sh
+#   curl -fsSL -o install.sh https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.2.0/install.sh
 #   less install.sh
 #   bash install.sh [target_dir] [--upgrade] [--force] [--dry-run] [--with-sidecar --project-id <id>]
 #
 # Optional one-liner (same pinned tag; never a mutable branch):
-#   curl -fsSL https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.1.1/install.sh | bash -s -- [args]
+#   curl -fsSL https://raw.githubusercontent.com/rafaelghif/antigravity-agents-core/v7.2.0/install.sh | bash -s -- [args]
 #
 # Pin a different tag or commit SHA explicitly: AAC_REF=<commit-sha> bash install.sh
-# Prefer `npx @rafaelghif/aac-core@7.1.1 init` for npm registry integrity.
+# Prefer `npx @rafaelghif/aac-core@7.2.0 init` for npm registry integrity.
 # Optional checksum gate: AAC_SHA256=<expected-hex> bash install.sh
 
 set -euo pipefail
 
 REPO="rafaelghif/antigravity-agents-core"
-AAC_REF="${AAC_REF:-v7.1.1}"
+AAC_REF="${AAC_REF:-v7.2.0}"
 
 LC_ALL=C
 case "$AAC_REF" in

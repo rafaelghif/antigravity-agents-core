@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const required = ['package.json', 'README.md', 'bin/cli.mjs', '.agents/hooks.json', '.agents/policy-rules.cjs',
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
-  '.agents/session-start.cjs', '.agents/harness-config.cjs'];
+  '.agents/session-start.cjs', '.agents/harness-config.cjs', '.agents/run-hook.cjs',
+  '.agents/hook-context.cjs', '.agents/codemap-hash.cjs', '.agents/sprint-state.cjs',
+  'bin/install-hooks.mjs', 'bin/legacy-hook-groups.json'];
 
 export function checkInventory(files) {
   const paths = new Set(files);
@@ -19,6 +21,38 @@ export function checkInventory(files) {
       || /(?:^|\/)(?:harness\.json|mcp_config\.json|mcp\.env|\.npmrc|\.env(?:\..+)?|credentials\.json|id_rsa|[^/]+\.(?:key|pem|p12))$/i.test(file)) {
       throw new Error('Forbidden path: ' + file);
     }
+  }
+}
+
+function verifyInstalledLifecycle(source, tmp) {
+  const target = path.join(tmp, 'consumer repository');
+  const hookRoot = path.join(target, '.agents');
+  const context = path.join(target, 'CONTEXT.md');
+  const cliPath = path.join(source, 'bin/cli.mjs');
+  const cli = (command, ...flags) => execFileSync(process.execPath, [cliPath, command, '--target', target, ...flags],
+    { encoding: 'utf8', timeout: 10000 });
+  const version = JSON.parse(fs.readFileSync(path.join(source, 'package.json'))).version;
+  if (cli('--version').trim() !== version) throw new Error('Packed CLI version mismatch');
+  cli('init');
+  fs.writeFileSync(context, '# Consumer project\n');
+  const scanner = path.join(hookRoot, 'skills/index-project/scripts/scan-repo.mjs');
+  execFileSync(process.execPath, [scanner, '--write-codemap'], { cwd: target, timeout: 10000 });
+  const reported = JSON.parse(cli('doctor', '--strict', '--json'));
+  if (reported.ok !== true) throw new Error('Packed install failed strict doctor');
+
+  const hooksPath = path.join(hookRoot, 'hooks.json');
+  const hooks = JSON.parse(fs.readFileSync(hooksPath));
+  const command = hooks['git-destructive-guard'].PreToolUse[0].hooks[0].command;
+  const result = execFileSync(command, [], {
+    shell: true, cwd: hookRoot, encoding: 'utf8', timeout: 10000,
+    input: JSON.stringify({ workspacePaths: [target], cwd: target, toolCall: { args: { CommandLine: 'git status' } } }),
+  });
+  if (JSON.parse(result).decision !== 'allow') throw new Error('Installed hook failed');
+  cli('upgrade');
+  cli('uninstall');
+  if (fs.existsSync(hooksPath) || fs.existsSync(path.join(hookRoot, 'run-hook.cjs'))
+      || fs.readFileSync(context, 'utf8') !== '# Consumer project\n') {
+    throw new Error('Packed uninstall did not preserve project context');
   }
 }
 
@@ -58,7 +92,8 @@ function verifyPackage() {
     const help = execFileSync(process.execPath, [path.join(tmp, 'package/bin/cli.mjs'), '--help'],
       { cwd, encoding: 'utf8', timeout: 10000, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, npm_config_offline: 'true' } });
     if (!help.includes('Usage:') || fs.readdirSync(cwd).length) throw new Error('Packed CLI help failed');
-    process.stdout.write('Verified ' + actual.size + ' package paths and offline CLI help.\n');
+    verifyInstalledLifecycle(path.join(tmp, 'package'), tmp);
+    process.stdout.write('Verified ' + actual.size + ' package paths and the offline CLI lifecycle.\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -67,7 +102,7 @@ function verifyPackage() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { verifyPackage(); }
   catch (error) {
-    process.stderr.write((/^(Missing path|Forbidden path|Unexpected path|Inventory mismatch):|^Packed README does not match/.test(error.message)
+    process.stderr.write((/^(Missing path|Forbidden path|Unexpected path|Inventory mismatch):|^(?:Packed|Installed hook failed)/.test(error.message)
       ? error.message : 'Package verification failed') + '\n');
     process.exitCode = 1;
   }

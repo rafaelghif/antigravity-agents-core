@@ -1,15 +1,14 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { workspaceFor } = require('./hook-context.cjs');
 const { redactText, appendAuditLog, isContainedScratchDir } = require('./policy-rules.cjs');
 
-const MAX_STDIN_BYTES = 4 * 1024 * 1024;
 const MAX_SPILL_BYTES = 512 * 1024;
 const MAX_SIGNAL_LINES = 50;
 const MAX_LINE_CHARS = 240;
 const EXPLORATION_PASSTHROUGH_MAX_BYTES = 16 * 1024;
 const ANSI_RE = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))/g;
-const OVERSIZED_NOTICE = '[AAC Output Filter] Command output exceeded 4 MB guard limit and was suppressed to prevent unredacted secret leaks. Narrow the command output and retry.';
 const EXPLORATION_CMD_RE = /^\s*(?:ls|dir|find|tree|wc|stat|curl|jq|agy|rg|cat|head|tail|git\s+(?:status|log|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--name-only))\b/i;
 const SIGNAL_LINE_RE = /(?:^|\b)(?:fail(?:ed|ure|ing)?|error|err\b|exception|traceback|panic|assert(?:ion)?|expected|received|warn(?:ing)?|fatal|denied|timed out|exit(?:\s+code)?\s+[1-9]\d*|not ok\b|---\s+FAIL|passes?|passed|skipped|ok\s+\S+)|\bat\s+\S+:\d+|\bFile\s+"|:\d+:\d+/i;
 
@@ -17,22 +16,6 @@ function parseBoundedInt(raw, fallback, min, max) {
   const num = Number(raw);
   if (!Number.isInteger(num) || num < min || num > max) return fallback;
   return num;
-}
-
-function resolveRoot(payload) {
-  const roots = Array.isArray(payload?.workspacePaths)
-    ? payload.workspacePaths.filter((r) => typeof r === 'string' && path.isAbsolute(r))
-    : [];
-  const cwd = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : '';
-  if (cwd) {
-    const matched = roots.find((r) => {
-      const rel = path.relative(r, cwd);
-      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-    });
-    if (matched) return matched;
-  }
-  if (roots.length) return roots[0];
-  return cwd || process.cwd();
 }
 
 function stripAnsiAndCr(text) {
@@ -180,12 +163,20 @@ function processPostCommand(payload) {
   const redacted = redactText(rawResult);
   const wasRedacted = redacted !== rawResult;
   const rawBytes = Buffer.byteLength(rawResult, 'utf8');
-  const rawLines = rawResult.split('\n').length;
-  const isLarge = rawBytes > minBytes || rawLines > minLines;
+  let isLarge = rawBytes > minBytes;
+  if (!isLarge && rawResult.length >= minLines) {
+    let offset = -1;
+    for (let line = 0; line < minLines; line++) {
+      offset = rawResult.indexOf('\n', offset + 1);
+      if (offset === -1) break;
+    }
+    isLarge = offset !== -1;
+  }
+  if (!wasRedacted && (!isLarge || disableCompress)) return {};
   const cmdLine = getCommandLine(payload);
   const skipForExploration = rawBytes <= EXPLORATION_PASSTHROUGH_MAX_BYTES && EXPLORATION_CMD_RE.test(cmdLine);
   const skipForJson = isValidJsonResult(redacted, jsonMaxBytes);
-  const rootDir = resolveRoot(payload);
+  const rootDir = workspaceFor(payload);
 
   if (!wasRedacted && (!isLarge || skipForExploration || skipForJson)) {
     return {};
@@ -230,23 +221,5 @@ function processPostCommand(payload) {
   return { overwriteResult: candidate };
 }
 
-if (require.main === module) {
-  let parts = [];
-  let size = 0;
-  const out = (j) => process.stdout.write(JSON.stringify(j) + '\n');
-  process.stdin.on('data', (chunk) => {
-    size += chunk.length;
-    if (size <= MAX_STDIN_BYTES) parts.push(chunk);
-  }).on('end', () => {
-    try {
-      if (size > MAX_STDIN_BYTES) return out({ overwriteResult: OVERSIZED_NOTICE });
-      const payload = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
-      parts = [];
-      out(processPostCommand(payload));
-    } catch {
-      out({});
-    }
-  });
-} else {
-  module.exports = { processPostCommand, compressOutput, spillRedactedLog, stripAnsiAndCr };
-}
+module.exports = { processPostCommand, compressOutput, spillRedactedLog, stripAnsiAndCr };
+if (require.main === module) void require('./run-hook.cjs')('output');

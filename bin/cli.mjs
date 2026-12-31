@@ -6,15 +6,17 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { managedHookStatus, migrateHookGroup } from './install-hooks.mjs';
 
 const require = createRequire(import.meta.url);
 const readBounded = require('../.agents/bounded-file.cjs');
 const policy = require('../.agents/policy-rules.cjs');
-const VERSION = '7.1.1';
+const VERSION = '7.2.0';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_JSON_BYTES = 1024 * 1024;
+const MAX_INSTALL_BYTES = 64 * 1024 * 1024;
 const PROJECT_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 const COMMANDS = new Set(['init', 'upgrade', 'uninstall', 'doctor', 'help']);
 
@@ -182,22 +184,17 @@ const MANAGED_FILES = new Set([
   '.agents/git-guard.cjs', '.agents/stop-quality.cjs', '.agents/bounded-file.cjs',
   '.agents/policy-rules.cjs', '.agents/harness-config.cjs', '.agents/harness.example.json',
   '.agents/post-command.cjs', '.agents/post-edit.cjs', '.agents/session-start.cjs',
+  '.agents/run-hook.cjs', '.agents/hook-context.cjs', '.agents/sprint-state.cjs', '.agents/codemap-hash.cjs',
 ]);
 
 // The manifest is user-writable and therefore untrusted: only AAC-managed paths inside the target
 // repository may be deleted. Anything else (absolute paths, `..` escapes, repo source files) is skipped.
-function resolveManagedPath(rootDir, relPath) {
+function resolveManagedPath(realRoot, relPath) {
   if (typeof relPath !== 'string' || relPath.length === 0 || relPath.includes('\0')) return null;
   const normalized = relPath.replace(/\\/g, '/');
   if (normalized.split('/').some((segment) => segment === '..' || segment === '.')) return null;
   const isManaged = MANAGED_FILES.has(normalized) || MANAGED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
   if (!isManaged) return null;
-  let realRoot;
-  try {
-    realRoot = fs.realpathSync.native(rootDir);
-  } catch {
-    return null;
-  }
   if (hasSymlinkSegment(realRoot, normalized)) return null;
   const resolved = path.resolve(realRoot, normalized);
   if (isRelOutside(realRoot, resolved)) return null;
@@ -215,122 +212,181 @@ function listFilesRecursive(dir, baseDir = dir) {
   return results;
 }
 
-function backupFile(dstPath, relPath, backupRoot, rootDir) {
-  if (dryRun) return;
-  const st = fs.lstatSync(dstPath, { throwIfNoEntry: false });
-  if (!st || !st.isFile() || st.isSymbolicLink()) return;
-  if (rootDir) {
-    const realRoot = fs.realpathSync.native(rootDir);
-    if (!isWithinRealRoot(realRoot, dstPath)) return;
+function resolveInstallRoot(dir) {
+  const stat = fs.statSync(dir, { throwIfNoEntry: false });
+  if (stat) {
+    if (!stat.isDirectory()) throw new Error(`Install root is not a directory: ${escapeControl(dir)}`);
+    return fs.realpathSync.native(dir);
   }
-  const bPath = path.join(backupRoot, relPath);
-  fs.mkdirSync(path.dirname(bPath), { recursive: true });
-  const data = readBounded(dstPath, MAX_JSON_BYTES * 2);
-  atomicWrite(bPath, data, { mode: 0o600, root: rootDir });
+  const parent = path.dirname(dir);
+  if (parent === dir || fs.lstatSync(dir, { throwIfNoEntry: false })) {
+    throw new Error(`Install root is unavailable: ${escapeControl(dir)}`);
+  }
+  return path.join(resolveInstallRoot(parent), path.basename(dir));
 }
 
-function mergeHooks(srcPath, dstPath, backupRoot, rootDir) {
-  const srcRaw = fs.readFileSync(srcPath, 'utf8');
-  const existing = fs.lstatSync(dstPath, { throwIfNoEntry: false });
-  if (!existing) {
-    console.log(`${dryRun ? '[dry-run] ' : ''}✔ Installed .agents/hooks.json`);
-    atomicWrite(dstPath, srcRaw, { root: rootDir });
-    return;
+const sidecarHomeRoot = () => resolveInstallRoot(path.resolve(process.env.HOME || os.homedir()));
+
+function withInstallLocks(run) {
+  if (dryRun) return run();
+  const project = resolveInstallRoot(targetDir);
+  const roots = withSidecar ? [project, sidecarHomeRoot()] : [project];
+  const acquired = [];
+  try {
+    for (const root of new Set(roots.sort())) {
+      const identity = process.platform === 'win32' ? root.toLowerCase() : root;
+      const lock = path.join(os.tmpdir(), `aac-install-${sha256(identity)}.lock`);
+      try {
+        fs.mkdirSync(lock, { mode: 0o700 });
+      } catch (error) {
+        if (error.code === 'EEXIST') {
+          throw new Error(`Another AAC install may be using this target. Check the active process before removing ${escapeControl(lock)}.`);
+        }
+        throw error;
+      }
+      acquired.push(lock);
+    }
+    return run();
+  } finally {
+    for (const lock of acquired.reverse()) fs.rmdirSync(lock);
   }
-  if (existing.isSymbolicLink() || !existing.isFile()) {
-    console.error('❌ Aborting: existing .agents/hooks.json is a symlink or non-regular file.');
-    process.exit(1);
+}
+
+function inspectInstallFile(root, file) {
+  if (file === root || isRelOutside(root, file)) throw new Error(`Unsafe install path: ${escapeControl(file)}`);
+  const segments = path.relative(root, file).split(path.sep);
+  let current = root;
+  for (const [index, segment] of segments.entries()) {
+    current = path.join(current, segment);
+    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return undefined;
+    const atFile = index === segments.length - 1;
+    if (atFile ? !stat.isFile() : !stat.isDirectory()) {
+      throw new Error(`Unsafe install path (symlink or unexpected file type): ${escapeControl(current)}`);
+    }
+    if (atFile) return stat;
+  }
+}
+
+const hooksRel = '.agents/hooks.json';
+const loadPackagedHooks = () => readJsonObjectSafe(path.join(packageRoot, hooksRel));
+
+function planHooks(dstPath, backupRoot, rootDir, planWrite) {
+  const src = loadPackagedHooks();
+  if (!inspectInstallFile(rootDir, dstPath)) {
+    planWrite(rootDir, dstPath, JSON.stringify(src, null, 2) + '\n', '✔ Installed .agents/hooks.json');
+    return;
   }
   let dst;
   try {
     dst = readJsonObjectSafe(dstPath);
-  } catch (err) {
-    backupFile(dstPath, '.agents/hooks.json', backupRoot, rootDir);
-    console.error(`❌ Aborting: existing .agents/hooks.json is malformed (${err.message}). Backed up to ${backupRoot}.`);
-    process.exit(1);
+  } catch {
+    reportMalformedInstallInput(rootDir, dstPath, path.join(backupRoot, '.agents/hooks.json'), '.agents/hooks.json');
   }
-  const src = JSON.parse(srcRaw);
   const merged = { ...dst };
-  for (const [k, v] of Object.entries(src)) {
-    merged[k] = merged[k] && typeof merged[k].enabled === 'boolean' ? { ...v, enabled: merged[k].enabled } : v;
+  const incoming = { ...dst };
+  const conflicts = [];
+  for (const [name, upstream] of Object.entries(src)) {
+    if (!Object.hasOwn(dst, name)) {
+      merged[name] = incoming[name] = upstream;
+      continue;
+    }
+    const status = managedHookStatus(name, dst[name], upstream);
+    incoming[name] = migrateHookGroup(dst[name], upstream);
+    if (status === 'legacy' || force) merged[name] = incoming[name];
+    else if (status !== 'current') conflicts.push(name);
+  }
+  if (conflicts.length) {
+    const pending = JSON.stringify(incoming, null, 2) + '\n';
+    planWrite(rootDir, `${dstPath}.aac-new`, pending, `⚠️ Preserved hook edits (${conflicts.join(', ')}). Review .agents/hooks.json.aac-new.`);
   }
   const nextRaw = JSON.stringify(merged, null, 2) + '\n';
   if (nextRaw === JSON.stringify(dst, null, 2) + '\n') return;
-  backupFile(dstPath, '.agents/hooks.json', backupRoot, rootDir);
-  atomicWrite(dstPath, nextRaw, { root: rootDir });
-  console.log(`${dryRun ? '[dry-run] ' : ''}🔄 Merged .agents/hooks.json (preserved custom hooks & toggles)`);
+  planWrite(rootDir, path.join(backupRoot, '.agents/hooks.json'), readBounded(dstPath, MAX_JSON_BYTES), '', 0o600);
+  planWrite(rootDir, dstPath, nextRaw, '🔄 Merged .agents/hooks.json (preserved custom hooks, toggles and timeouts)');
 }
 
-function configureSidecar() {
+function reportMalformedInstallInput(root, file, backupPath, label) {
+  let note = '';
+  if (!dryRun) {
+    try {
+      inspectInstallFile(root, backupPath);
+      atomicWrite(backupPath, readBounded(file, MAX_JSON_BYTES * 2), { mode: 0o600, root });
+      note = ` Backed up to ${escapeControl(backupPath)}.`;
+    } catch {
+      note = ' Diagnostic backup could not be written.';
+    }
+  }
+  throw new Error(`existing ${label} is malformed.${note}`);
+}
+
+function planSidecar(planWrite) {
   if (!projectId || !projectId.trim()) {
-    console.error('❌ --with-sidecar requires --project-id <id> (or AAC_PROJECT_ID) because Antigravity App sidecars need a projectId in ~/.gemini/config/config.json.');
-    process.exit(1);
+    throw new Error('--with-sidecar requires --project-id <id> (or AAC_PROJECT_ID).');
   }
   projectId = projectId.trim();
   if (!PROJECT_ID_RE.test(projectId)) {
-    console.error('❌ Invalid --project-id: use 1-128 alphanumeric, dot, underscore, or hyphen characters.');
-    process.exit(1);
+    throw new Error('Invalid --project-id: use 1-128 alphanumeric, dot, underscore, or hyphen characters.');
   }
-  const home = process.env.HOME || os.homedir();
+  const home = sidecarHomeRoot();
   const sidecarDst = path.join(home, '.gemini', 'config', 'sidecars', 'repo-health', 'sidecar.json');
   const configPath = path.join(home, '.gemini', 'config', 'config.json');
   const sidecarSrc = fs.readFileSync(path.join(packageRoot, '.agents', 'sidecars', 'repo-health', 'sidecar.json'), 'utf8');
-  atomicWrite(sidecarDst, sidecarSrc, { mode: 0o600 });
-
   let cfg = {};
-  const existingCfg = fs.lstatSync(configPath, { throwIfNoEntry: false });
-  if (existingCfg) {
-    if (existingCfg.isSymbolicLink() || !existingCfg.isFile()) {
-      console.error(`❌ Aborting: ${configPath} is a symlink or non-regular file.`);
-      process.exit(1);
-    }
+  if (inspectInstallFile(home, configPath)) {
     try {
       cfg = readJsonObjectSafe(configPath);
-    } catch (err) {
+    } catch {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const backupPath = `${configPath}.aac-backup-${stamp}`;
-      if (!dryRun) {
-        const raw = readBounded(configPath, MAX_JSON_BYTES);
-        atomicWrite(backupPath, raw, { mode: 0o600 });
-      }
-      console.error(`❌ Aborting: existing ${configPath} is malformed (${err.message}). Backed up to ${backupPath}.`);
-      process.exit(1);
+      reportMalformedInstallInput(home, configPath, `${configPath}.aac-backup-${stamp}`, escapeControl(configPath));
     }
   }
-  cfg.sidecars = cfg.sidecars && typeof cfg.sidecars === 'object' && !Array.isArray(cfg.sidecars) ? cfg.sidecars : {};
-  cfg.sidecars['repo-health'] = { enabled: true, projectId };
-  atomicWrite(configPath, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
-  console.log(`${dryRun ? '[dry-run] ' : ''}✅ Installed & enabled sidecar (projectId: ${projectId}) in ${configPath}`);
+  const sidecars = cfg.sidecars ?? {};
+  const current = sidecars['repo-health'] ?? {};
+  if (typeof sidecars !== 'object' || Array.isArray(sidecars) || typeof current !== 'object' || Array.isArray(current)) {
+    throw new Error('Existing sidecar configuration has an invalid structure.');
+  }
+  cfg.sidecars = { ...sidecars, 'repo-health': { ...current, enabled: true, projectId } };
+  planWrite(home, sidecarDst, sidecarSrc, '', 0o600);
+  planWrite(home, configPath, JSON.stringify(cfg, null, 2) + '\n', `✅ Installed & enabled sidecar (projectId: ${projectId}) in ${configPath}`, 0o600);
 }
 
 function runInstallOrUpgrade() {
-  if (!dryRun) fs.mkdirSync(targetDir, { recursive: true });
-  const realTargetRoot = fs.existsSync(targetDir) ? fs.realpathSync.native(targetDir) : path.resolve(targetDir);
+  const realTargetRoot = resolveInstallRoot(targetDir);
   if (realTargetRoot === fs.realpathSync.native(packageRoot)) {
     console.log('ℹ️ Target directory is the AAC source repository itself.');
     return;
   }
-  if (withSidecar) configureSidecar();
-
+  const operations = [];
+  let plannedBytes = 0;
+  const planWrite = (root, file, bytes, message, mode) => {
+    inspectInstallFile(root, file);
+    plannedBytes += Buffer.byteLength(bytes);
+    if (plannedBytes > MAX_INSTALL_BYTES) throw new Error('Install plan exceeds the 64 MiB write budget.');
+    operations.push(() => {
+      atomicWrite(file, bytes, { root, mode });
+      if (message) console.log(`${dryRun ? '[dry-run] ' : ''}${message}`);
+    });
+  };
+  const planRemove = (file) => {
+    inspectInstallFile(realTargetRoot, file);
+    if (!dryRun) operations.push(() => {
+      inspectInstallFile(realTargetRoot, file);
+      fs.rmSync(file, { force: true });
+    });
+  };
   const manifestPath = path.join(realTargetRoot, '.agents', '.aac-manifest.json');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupRoot = path.join(realTargetRoot, '.scratch', 'backups', stamp);
   let prevManifest = { version: VERSION, files: {} };
-  const existingManifest = fs.lstatSync(manifestPath, { throwIfNoEntry: false });
-  if (existingManifest) {
-    if (existingManifest.isSymbolicLink() || !existingManifest.isFile()) {
-      console.error('❌ Aborting: existing .agents/.aac-manifest.json is a symlink or non-regular file.');
-      process.exit(1);
-    }
+  if (inspectInstallFile(realTargetRoot, manifestPath)) {
     try {
       prevManifest = readJsonObjectSafe(manifestPath);
       if (!prevManifest.files || typeof prevManifest.files !== 'object' || Array.isArray(prevManifest.files)) {
         throw new Error('Expected an object with a files map');
       }
-    } catch (err) {
-      backupFile(manifestPath, '.agents/.aac-manifest.json', backupRoot, realTargetRoot);
-      console.error(`❌ Aborting: existing .agents/.aac-manifest.json is malformed (${err.message}). Backed up to ${backupRoot}.`);
-      process.exit(1);
+    } catch {
+      reportMalformedInstallInput(realTargetRoot, manifestPath, path.join(backupRoot, '.agents/.aac-manifest.json'), '.agents/.aac-manifest.json');
     }
   }
   const nextManifest = { version: VERSION, files: { ...prevManifest.files } };
@@ -347,43 +403,34 @@ function runInstallOrUpgrade() {
     const srcPath = path.join(packageRoot, relPath);
     const dstPath = resolveManagedPath(realTargetRoot, relPath);
     if (!dstPath) {
-      console.error(`❌ Aborting: unsafe symlink or path at ${escapeControl(relPath)}.`);
-      process.exit(1);
+      throw new Error(`Unsafe symlink or path at ${escapeControl(relPath)}.`);
     }
-    const srcBuf = fs.readFileSync(srcPath);
+    const srcBuf = readBounded(srcPath, MAX_JSON_BYTES * 2);
     const srcHash = sha256(srcBuf);
-    const existingDst = fs.lstatSync(dstPath, { throwIfNoEntry: false });
+    const existingDst = inspectInstallFile(realTargetRoot, dstPath);
 
     if (!existingDst) {
-      atomicWrite(dstPath, srcBuf, { root: realTargetRoot });
+      planWrite(realTargetRoot, dstPath, srcBuf, `✔ Installed ${relPath}`);
       nextManifest.files[relPath] = srcHash;
-      console.log(`${dryRun ? '[dry-run] ' : ''}✔ Installed ${relPath}`);
       continue;
-    }
-    if (existingDst.isSymbolicLink() || !existingDst.isFile()) {
-      console.error(`❌ Aborting: ${escapeControl(relPath)} is a symlink or non-regular file.`);
-      process.exit(1);
     }
 
     const dstBuf = readBounded(dstPath, MAX_JSON_BYTES * 2);
     const dstHash = sha256(dstBuf);
     if (dstHash === srcHash) {
       nextManifest.files[relPath] = srcHash;
-      if (force && !dryRun) fs.rmSync(`${dstPath}.aac-new`, { force: true });
+      if (force) planRemove(`${dstPath}.aac-new`);
       continue;
     }
 
     const wasUnmodifiedManaged = prevManifest.files[relPath] && prevManifest.files[relPath] === dstHash;
+    planWrite(realTargetRoot, path.join(backupRoot, relPath), dstBuf, '', 0o600);
     if (wasUnmodifiedManaged || force) {
-      backupFile(dstPath, relPath, backupRoot, realTargetRoot);
-      atomicWrite(dstPath, srcBuf, { root: realTargetRoot });
-      if (force && !dryRun) fs.rmSync(`${dstPath}.aac-new`, { force: true });
+      planWrite(realTargetRoot, dstPath, srcBuf, `✔ Updated ${relPath}`);
+      if (force) planRemove(`${dstPath}.aac-new`);
       nextManifest.files[relPath] = srcHash;
-      console.log(`${dryRun ? '[dry-run] ' : ''}✔ Updated ${relPath}`);
     } else {
-      backupFile(dstPath, relPath, backupRoot, realTargetRoot);
-      atomicWrite(`${dstPath}.aac-new`, srcBuf, { root: realTargetRoot });
-      console.log(`${dryRun ? '[dry-run] ' : ''}⚠️ Preserved user-modified ${relPath} (wrote incoming update to ${relPath}.aac-new)`);
+      planWrite(realTargetRoot, `${dstPath}.aac-new`, srcBuf, `⚠️ Preserved user-modified ${relPath} (incoming update at ${relPath}.aac-new)`);
     }
   }
 
@@ -403,65 +450,61 @@ function runInstallOrUpgrade() {
     }
     if (cmd !== 'upgrade') continue;
     if (!stat.isFile() || stat.isSymbolicLink()) continue;
-    const curHash = sha256(readBounded(obsoletePath, MAX_JSON_BYTES * 2));
+    const obsoleteBytes = readBounded(obsoletePath, MAX_JSON_BYTES * 2);
+    const curHash = sha256(obsoleteBytes);
     if (curHash === prevHash || force) {
-      backupFile(obsoletePath, prevRel, backupRoot, realTargetRoot);
-      if (!dryRun) {
-        fs.rmSync(obsoletePath, { force: true });
-        fs.rmSync(`${obsoletePath}.aac-new`, { force: true });
-      }
+      planWrite(realTargetRoot, path.join(backupRoot, prevRel), obsoleteBytes, '', 0o600);
+      planRemove(obsoletePath);
+      planRemove(`${obsoletePath}.aac-new`);
       delete nextManifest.files[prevRel];
-      console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed deprecated ${prevRel}`);
+      operations.push(() => console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed deprecated ${prevRel}`));
     } else {
       console.log(`⚠️ Kept user-modified deprecated file ${prevRel}`);
     }
   }
 
-  mergeHooks(path.join(packageRoot, '.agents', 'hooks.json'), path.join(realTargetRoot, '.agents', 'hooks.json'), backupRoot, realTargetRoot);
+  planHooks(path.join(realTargetRoot, '.agents', 'hooks.json'), backupRoot, realTargetRoot, planWrite);
 
   const dstContext = path.join(realTargetRoot, 'CONTEXT.md');
   if (!fs.existsSync(dstContext)) {
     const contextTemplatePath = path.join(packageRoot, '.agents', 'skills', 'index-project', 'resources', 'context-template.md');
     if (!fs.existsSync(contextTemplatePath)) {
-      console.error(`❌ Aborting: missing clean CONTEXT.md template at ${contextTemplatePath}. Refusing to copy AAC's own CONTEXT.md into target repository.`);
-      process.exit(1);
+      throw new Error('Missing clean CONTEXT.md template in the AAC package.');
     }
-    atomicWrite(dstContext, fs.readFileSync(contextTemplatePath), { root: realTargetRoot });
-    console.log(`${dryRun ? '[dry-run] ' : ''}✔ Created clean CONTEXT.md template (run /index-project to index this repository)`);
+    planWrite(realTargetRoot, dstContext, fs.readFileSync(contextTemplatePath), '✔ Created clean CONTEXT.md template (run /index-project to index this repository)');
   } else {
     console.log('🔒 Preserved user-defined CONTEXT.md');
   }
 
   const scratchKeep = path.join(realTargetRoot, '.scratch', '.gitkeep');
-  if (!fs.existsSync(scratchKeep)) atomicWrite(scratchKeep, '# Ephemeral scratchpad\n', { root: realTargetRoot });
+  if (!fs.existsSync(scratchKeep)) planWrite(realTargetRoot, scratchKeep, '# Ephemeral scratchpad\n', '');
 
   const gitignore = path.join(realTargetRoot, '.gitignore');
-  const existingIgnore = fs.existsSync(gitignore) ? fs.readFileSync(gitignore, 'utf8') : '';
+  const existingIgnore = inspectInstallFile(realTargetRoot, gitignore) ? readBounded(gitignore, MAX_JSON_BYTES * 2).toString('utf8') : '';
   if (!/^\.scratch\/\*?\r?$/m.test(existingIgnore)) {
     const eol = existingIgnore.includes('\r\n') ? '\r\n' : '\n';
     const block = `${eol}${eol}# Antigravity Ephemeral State & Secrets${eol}.scratch/*${eol}!.scratch/.gitkeep${eol}.agents/mcp_config.json${eol}.agents/mcp.env${eol}`;
-    atomicWrite(gitignore, `${existingIgnore.trimEnd()}${block}`.trimStart(), { root: realTargetRoot });
+    planWrite(realTargetRoot, gitignore, `${existingIgnore.trimEnd()}${block}`.trimStart(), '');
   }
 
-  atomicWrite(manifestPath, JSON.stringify(nextManifest, null, 2) + '\n', { mode: 0o600, root: realTargetRoot });
+  if (withSidecar) planSidecar(planWrite);
+  const manifestContents = JSON.stringify(nextManifest, null, 2) + '\n';
+  if (Buffer.byteLength(manifestContents) > MAX_JSON_BYTES) throw new Error('Install manifest exceeds the 1 MiB limit.');
+  planWrite(realTargetRoot, manifestPath, manifestContents, '', 0o600);
+  if (!dryRun) fs.mkdirSync(realTargetRoot, { recursive: true });
+  for (const apply of operations) apply();
   console.log(`✅ AAC v${VERSION} ${cmd} complete.`);
 }
 
 function runUninstall() {
   if (!fs.existsSync(targetDir)) {
-    console.error('❌ Target directory not found.');
-    process.exit(1);
+    throw new Error('Target directory not found.');
   }
   const realTargetRoot = fs.realpathSync.native(targetDir);
   const manifestPath = path.join(realTargetRoot, '.agents', '.aac-manifest.json');
-  const manifestStat = fs.lstatSync(manifestPath, { throwIfNoEntry: false });
+  const manifestStat = inspectInstallFile(realTargetRoot, manifestPath);
   if (!manifestStat) {
-    console.error('❌ No .agents/.aac-manifest.json found in target directory.');
-    process.exit(1);
-  }
-  if (manifestStat.isSymbolicLink() || !manifestStat.isFile()) {
-    console.error('❌ Aborting: .agents/.aac-manifest.json is a symlink or non-regular file.');
-    process.exit(1);
+    throw new Error('No .agents/.aac-manifest.json found in target directory.');
   }
   let manifest;
   try {
@@ -470,10 +513,33 @@ function runUninstall() {
       throw new Error('Expected an object with a files map');
     }
   } catch (err) {
-    console.error(`❌ Aborting: .agents/.aac-manifest.json is malformed (${err.message}). Fix or restore it before uninstalling.`);
-    process.exit(1);
+    throw new Error(`.agents/.aac-manifest.json is malformed (${err.message}). Fix or restore it before uninstalling.`);
   }
-  for (const [relPath, recordedHash] of Object.entries(manifest.files || {})) {
+  const hooksPath = path.join(realTargetRoot, hooksRel);
+  let hookChange;
+  if (inspectInstallFile(realTargetRoot, hooksPath)) {
+    let current;
+    try {
+      current = readJsonObjectSafe(hooksPath);
+    } catch {
+      throw new Error('Existing .agents/hooks.json is malformed. Restore it before uninstalling.');
+    }
+    const next = { ...current };
+    const conflicts = [];
+    for (const [name, upstream] of Object.entries(loadPackagedHooks())) {
+      if (!Object.hasOwn(current, name)) continue;
+      const status = managedHookStatus(name, current[name], upstream);
+      if (!force && status !== 'current' && status !== 'legacy') conflicts.push(name);
+      else delete next[name];
+    }
+    if (conflicts.length) {
+      throw new Error(`Review customized .agents/hooks.json groups before uninstalling: ${conflicts.join(', ')}. Use --force to remove those groups.`);
+    }
+    if (Object.keys(next).length !== Object.keys(current).length) hookChange = next;
+  }
+
+  const remove = [];
+  for (const [relPath, recordedHash] of Object.entries(manifest.files)) {
     const dstPath = resolveManagedPath(realTargetRoot, relPath);
     if (!dstPath) {
       console.error(`⚠️ Skipped unsafe manifest entry: ${escapeControl(relPath)} (not an AAC-managed path inside the target directory)`);
@@ -487,42 +553,28 @@ function runUninstall() {
     }
     const currentHash = sha256(readBounded(dstPath, MAX_JSON_BYTES * 2));
     if (currentHash === recordedHash || force) {
-      if (!dryRun) {
-        fs.rmSync(dstPath, { force: true });
-        fs.rmSync(`${dstPath}.aac-new`, { force: true });
-      }
-      console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed ${relPath}`);
+      inspectInstallFile(realTargetRoot, `${dstPath}.aac-new`);
+      remove.push([relPath, dstPath]);
     } else {
       console.log(`⚠️ Kept user-modified ${relPath} (use --force to remove)`);
     }
   }
-  // Remove AAC-managed hook entries so uninstall never leaves dangling fail-closed hooks.
-  const hooksPath = path.join(realTargetRoot, '.agents', 'hooks.json');
-  const hooksStat = fs.lstatSync(hooksPath, { throwIfNoEntry: false });
-  if (hooksStat && hooksStat.isFile() && !hooksStat.isSymbolicLink()) {
-    try {
-      const dstHooks = readJsonObjectSafe(hooksPath);
-      const srcHooks = JSON.parse(fs.readFileSync(path.join(packageRoot, '.agents', 'hooks.json'), 'utf8'));
-      const nextHooks = { ...dstHooks };
-      let removedCount = 0;
-      for (const key of Object.keys(srcHooks)) {
-        if (key in nextHooks) {
-          delete nextHooks[key];
-          removedCount++;
-        }
-      }
-      if (removedCount > 0) {
-        if (Object.keys(nextHooks).length === 0) {
-          if (!dryRun) fs.rmSync(hooksPath, { force: true });
-          console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed .agents/hooks.json (${removedCount} AAC hook(s))`);
-        } else {
-          atomicWrite(hooksPath, JSON.stringify(nextHooks, null, 2) + '\n', { root: realTargetRoot });
-          console.log(`${dryRun ? '[dry-run] ' : ''}🔄 Removed ${removedCount} AAC hook(s) from .agents/hooks.json (preserved custom hooks)`);
-        }
-      }
-    } catch (err) {
-      console.error(`⚠️ Could not clean .agents/hooks.json (${err.message}); remove AAC hook entries manually.`);
+  // Disconnect hooks before deleting their runtime. Keep the manifest until cleanup succeeds.
+  if (hookChange) {
+    if (Object.keys(hookChange).length) {
+      atomicWrite(hooksPath, JSON.stringify(hookChange, null, 2) + '\n', { root: realTargetRoot });
+    } else if (!dryRun) {
+      fs.rmSync(hooksPath);
     }
+    console.log(`${dryRun ? '[dry-run] ' : ''}🔄 Removed AAC groups from .agents/hooks.json`);
+  }
+  for (const [relPath, dstPath] of remove) {
+    if (!dryRun) {
+      inspectInstallFile(realTargetRoot, dstPath);
+      fs.rmSync(dstPath, { force: true });
+      fs.rmSync(`${dstPath}.aac-new`, { force: true });
+    }
+    console.log(`${dryRun ? '[dry-run] ' : ''}🗑️ Removed ${relPath}`);
   }
   if (!dryRun) fs.rmSync(manifestPath, { force: true });
   console.log('✅ Uninstall complete (CONTEXT.md, .agents/memory/, and user modifications preserved).');
@@ -836,6 +888,28 @@ function runDoctor() {
     }
   }
 
+  if (manifestLstat || isSelfRepo) {
+    try {
+      const hooksPath = path.join(realTargetRoot, hooksRel);
+      if (!inspectInstallFile(realTargetRoot, hooksPath)) throw new Error('Missing .agents/hooks.json.');
+      const hooks = readJsonObjectSafe(hooksPath);
+      const review = [];
+      for (const [name, upstream] of Object.entries(loadPackagedHooks())) {
+        const status = managedHookStatus(name, hooks[name], upstream);
+        if (status === 'invalid') throw new Error(`Missing or invalid AAC hook group: ${name}.`);
+        if (status !== 'current') review.push(name);
+      }
+      if (!inspectInstallFile(realTargetRoot, path.join(realTargetRoot, '.agents', 'run-hook.cjs'))) {
+        throw new Error('Missing .agents/run-hook.cjs.');
+      }
+      checks.push(review.length
+        ? { id: 'hooks', status: 'warn', message: `Review customized or legacy AAC hook groups: ${review.join(', ')}.`, remediation: 'Run upgrade and review any .agents/hooks.json.aac-new changes.' }
+        : { id: 'hooks', status: 'pass', message: 'AAC hook groups and their entry point are installed.' });
+    } catch (error) {
+      checks.push({ id: 'hooks', status: 'fail', message: redactOutput(error.message), remediation: 'Restore .agents/hooks.json or repair the AAC install and re-run doctor.' });
+    }
+  }
+
   // 2. CONTEXT.md presence / unindexed placeholder check
   const contextPath = path.join(realTargetRoot, 'CONTEXT.md');
   const contextLstat = fs.lstatSync(contextPath, { throwIfNoEntry: false });
@@ -1011,8 +1085,14 @@ function runDoctor() {
   finish(ok ? 0 : 1, { ok, status: overallStatus, targetDir: realTargetRoot, checks });
 }
 
-if (cmd === 'init' || cmd === 'upgrade') runInstallOrUpgrade();
-else if (cmd === 'uninstall') runUninstall();
+if (cmd === 'init' || cmd === 'upgrade' || cmd === 'uninstall') {
+  try {
+    withInstallLocks(cmd === 'uninstall' ? runUninstall : runInstallOrUpgrade);
+  } catch (err) {
+    console.error(`❌ Aborting: ${escapeControl(err.message)}`);
+    process.exitCode = 1;
+  }
+}
 else if (cmd === 'doctor') runDoctor();
 else if (cmd === 'version') console.log(VERSION);
 else {

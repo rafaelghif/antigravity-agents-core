@@ -36,6 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.node == 26 && '0' || '1' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -43,6 +44,13 @@ jobs:
           node-version: ${{ matrix.node }}
           check-latest: true
           package-manager-cache: false
+
+      - name: Audit Committed PR Changes (Ubuntu Node 26)
+        if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.node == 26
+        env:
+          AAC_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          AAC_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node .agents/skills/implement/scripts/audit-diff.mjs --base "$AAC_PR_BASE" --head "$AAC_PR_HEAD"
 
       - name: Check tracked JavaScript syntax
         run: npm run check:syntax

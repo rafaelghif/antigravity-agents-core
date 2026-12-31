@@ -3,6 +3,11 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import readBounded from '../../../bounded-file.cjs';
+import harnessConfig from '../../../harness-config.cjs';
+import hashCodemapFiles from '../../../codemap-hash.cjs';
+
+const writeJson = (value) => process.stdout.write(JSON.stringify(value) + '\n');
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
@@ -74,11 +79,11 @@ const MAX_DEPTH = 5;
 const MAX_WORKSPACES = 100;
 const MAX_DIRS_VISITED = 5000;
 const MAX_MANIFEST_BYTES = 1048576;
-const MAX_HASH_BYTES = 16 * 1024 * 1024;
+const MAX_INDEX_ENTRIES = 100_000;
+const MAX_INDEX_PATH_BYTES = 16 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 262144;
 const MAX_SOURCE_FILES_SCANNED = 300;
 const MAX_SCHEMA_FILES = 128;
-const DEFAULT_CODEMAP_MAX_BYTES = 18000;
 const CODEMAP_REL = '.agents/memory/CODEMAP.md';
 const IGNORE_DIRS = new Set([
   '.git', '.agents', 'node_modules', '.dart_tool', 'build', 'dist', '.next', '.nuxt',
@@ -86,6 +91,8 @@ const IGNORE_DIRS = new Set([
   '.turbo', '.gradle', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox',
 ]);
 const SOURCE_EXT_RE = /\.(?:[cm]?[jt]sx?|dart|go|py|rs)$/i;
+const DOTNET_LEGACY_MANIFEST_RE = /\.(?:csproj|sln)$/i;
+const SLNX_RE = /\.slnx$/i;
 const SCHEMA_FILE_RE = /(?:\.(?:sql|prisma|graphql|gql|proto)$|(?:^|\/)(?:openapi|swagger)\.(?:ya?ml|json)$|(?:^|\/)schema\.(?:ts|js|py|prisma|sql|graphql)$)/i;
 
 function posixCmp(a, b) {
@@ -142,54 +149,72 @@ function isContainedRegularFile(filePath, maxBytes = MAX_SOURCE_BYTES) {
 function readSafe(filePath, maxBytes = MAX_MANIFEST_BYTES) {
   try {
     if (!isContainedRegularFile(filePath, maxBytes)) return null;
-    return fs.readFileSync(filePath, 'utf8');
+    return readBounded(filePath, maxBytes).toString('utf8');
   } catch {
     return null;
   }
 }
 
-function walkTree(dir, depth = 0, state = { dirs: [], files: [], fileCount: 0, truncated: false }) {
-  if (depth > MAX_DEPTH || state.dirs.length >= MAX_DIRS_VISITED) {
-    state.truncated = true;
-    return state;
-  }
-  let entries = [];
-  try {
-    entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => posixCmp(a.name, b.name));
-  } catch {
-    return state;
-  }
-  for (const entry of entries) {
-    if (entry.isSymbolicLink()) continue;
-    if (entry.isDirectory()) {
-      if (IGNORE_DIRS.has(entry.name)) continue;
-      if (state.dirs.length >= MAX_DIRS_VISITED) {
-        state.truncated = true;
+function walkTree() {
+  const directories = [];
+  const files = [];
+  const manifests = new Map();
+  let entriesSeen = 0;
+  let pathBytes = 0;
+  let truncated = false;
+  let budgetExceeded = false;
+
+  function visit(relative, depth) {
+    if (depth > MAX_DEPTH) {
+      truncated = true;
+      return;
+    }
+    const dir = fs.opendirSync(path.join(realRootDir, relative), { bufferSize: 256 });
+    const entries = [];
+    try {
+      for (let entry; (entry = dir.readSync());) {
+        if (++entriesSeen > MAX_INDEX_ENTRIES) {
+          budgetExceeded = truncated = true;
+          break;
+        }
+        if (entry.isSymbolicLink() || (entry.isDirectory() && IGNORE_DIRS.has(entry.name))) continue;
+        if (!entry.isFile() && !entry.isDirectory()) continue;
+        pathBytes += Buffer.byteLength(relative) + Buffer.byteLength(entry.name) + 1;
+        if (pathBytes > MAX_INDEX_PATH_BYTES) {
+          budgetExceeded = truncated = true;
+          break;
+        }
+        entries.push(entry);
+      }
+    } finally {
+      dir.closeSync();
+    }
+    if (budgetExceeded) return;
+    entries.sort((a, b) => posixCmp(a.name, b.name));
+    const regularFiles = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+    const names = new Set(regularFiles);
+    const found = MANIFEST_CANDIDATES.filter((name) => names.has(name));
+    const legacyDotnet = regularFiles.find((name) => DOTNET_LEGACY_MANIFEST_RE.test(name));
+    if (legacyDotnet) found.push(legacyDotnet);
+    found.push(...regularFiles.filter((name) => SLNX_RE.test(name)));
+    if (found.length) manifests.set(relative, found);
+    for (const entry of entries) {
+      if (budgetExceeded) break;
+      const child = relative ? relative + '/' + entry.name : entry.name;
+      if (entry.isFile()) {
+        files.push(child);
+        continue;
+      }
+      if (directories.length >= MAX_DIRS_VISITED) {
+        budgetExceeded = truncated = true;
         break;
       }
-      const full = path.join(dir, entry.name);
-      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
-      state.dirs.push(rel);
-      walkTree(full, depth + 1, state);
-    } else if (entry.isFile()) {
-      state.fileCount += 1;
-      const full = path.join(dir, entry.name);
-      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
-      state.files.push(rel);
+      directories.push(child);
+      visit(child, depth + 1);
     }
   }
-  return state;
-}
-
-function detectManifests(dirPath) {
-  const found = MANIFEST_CANDIDATES.filter((f) => fs.existsSync(path.join(dirPath, f)));
-  try {
-    const dotnet = fs.readdirSync(dirPath).find((name) => /\.(?:csproj|sln)$/i.test(name));
-    if (dotnet) found.push(dotnet);
-  } catch {
-    // Ignore unreadable directories.
-  }
-  return found;
+  visit('', 0);
+  return { dirs: directories, files, manifests, truncated, budgetExceeded };
 }
 
 function detectNodePackageManager(dirPath) {
@@ -281,7 +306,7 @@ function extractCommandsAndStacks(manifests, dirPath) {
     stacks.push('Ruby / Bundler');
     commands.test.push(fs.existsSync(path.join(dirPath, 'spec')) ? 'bundle exec rspec' : 'bundle exec rake test');
   }
-  if (manifests.some((m) => /\.(?:csproj|sln)$/i.test(m))) {
+  if (manifests.some((name) => DOTNET_LEGACY_MANIFEST_RE.test(name) || SLNX_RE.test(name))) {
     stacks.push('.NET');
     commands.test.push('dotnet test');
     commands.build.push('dotnet build');
@@ -308,59 +333,6 @@ function classifyDirs(dirs) {
   return buckets;
 }
 
-function loadCodemapOptions() {
-  const defaults = { maxBytes: DEFAULT_CODEMAP_MAX_BYTES, legacyPaths: [], excludeGlobs: [] };
-  const cfgPath = path.join(rootDir, '.agents', 'harness.json');
-  const st = fs.lstatSync(cfgPath, { throwIfNoEntry: false });
-  if (!st) return defaults;
-  const raw = readSafe(cfgPath, 65536);
-  if (raw === null) {
-    throw new Error('Unable to read .agents/harness.json (unsafe path or exceeds 64 KiB).');
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (err) {
-    throw new Error(`Invalid JSON in .agents/harness.json: ${err.message}`);
-  }
-  const cm = parsed?.codemap;
-  if (cm === undefined) return defaults;
-  if (!cm || typeof cm !== 'object' || Array.isArray(cm)) {
-    throw new Error('.agents/harness.json codemap must be an object.');
-  }
-  const maxBytes = Number.isInteger(cm.maxBytes) && cm.maxBytes >= 4096 && cm.maxBytes <= 65536
-    ? cm.maxBytes
-    : DEFAULT_CODEMAP_MAX_BYTES;
-  const legacyPaths = Array.isArray(cm.legacyPaths)
-    ? cm.legacyPaths.filter((p) => typeof p === 'string' && p.trim() && !p.includes('..') && !p.includes('\0')).slice(0, 64)
-    : [];
-  const excludeGlobs = Array.isArray(cm.excludeGlobs)
-    ? cm.excludeGlobs.filter((g) => typeof g === 'string' && g.trim() && !g.includes('\0')).slice(0, 64)
-    : [];
-  return { maxBytes, legacyPaths, excludeGlobs };
-}
-
-function hashFileList(relPaths) {
-  const hash = crypto.createHash('sha256');
-  const sorted = [...new Set(relPaths)].sort(posixCmp);
-  for (const rel of sorted) {
-    const abs = path.resolve(realRootDir, rel);
-    if (!isContainedRegularFile(abs, MAX_HASH_BYTES)) {
-      hash.update(`${rel}:MISSING\0`);
-      continue;
-    }
-    hash.update(`${rel}:`);
-    const buf = fs.readFileSync(abs);
-    if (!buf.includes(0)) {
-      hash.update(Buffer.from(buf.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
-    } else {
-      hash.update(buf);
-    }
-    hash.update('\0');
-  }
-  return hash.digest('hex').slice(0, 16);
-}
-
 function getIndexedAtCommit() {
   try {
     const out = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
@@ -380,15 +352,11 @@ function isExcludedTestOrFixture(rel) {
   return segs.some((s) => s === '.agents' || s === 'tests' || s === '__tests__' || s === 'test' || s === 'fixtures');
 }
 
-function extractSymbolsAndContracts(files, codemapOpts) {
+function extractSymbolsAndContracts(filteredFiles, schemaFiles, codemapOpts) {
   const exportsList = [];
   const routes = [];
   const models = [];
   const envKeys = new Set();
-  const excludeMatchers = (codemapOpts.excludeGlobs || []).map(compileGlob);
-  const filteredFiles = excludeMatchers.length
-    ? files.filter((f) => !excludeMatchers.some((re) => re.test(f)))
-    : files;
   const legacyHintDirs = new Set(codemapOpts.legacyPaths.map((p) => p.replace(/\\/g, '/').replace(/\/$/, '')));
   const legacyDetected = new Set(legacyHintDirs);
 
@@ -484,10 +452,6 @@ function extractSymbolsAndContracts(files, codemapOpts) {
   }
 
   // Also scan SQL / Prisma schema files for tables/models (excluding tests/fixtures/.agents)
-  const schemaFiles = filteredFiles
-    .filter((f) => SCHEMA_FILE_RE.test(f) && !isExcludedTestOrFixture(f))
-    .sort(posixCmp)
-    .slice(0, MAX_SCHEMA_FILES);
   for (const rel of schemaFiles) {
     const content = readSafe(path.join(rootDir, rel), MAX_SOURCE_BYTES);
     if (!content) continue;
@@ -508,26 +472,33 @@ function extractSymbolsAndContracts(files, codemapOpts) {
     models: [...new Set(models)].slice(0, 80),
     envKeys: [...envKeys].sort().slice(0, 80),
     legacyPaths: [...legacyDetected].sort().slice(0, 40),
-    schemaFiles,
   };
 }
 
-function buildCodemap(allWorkspaces, files, fileCount, codemapOpts) {
-  const manifestPaths = [];
-  for (const ws of allWorkspaces) {
-    for (const m of ws.manifests) {
-      manifestPaths.push(ws.path === '.' ? m : `${ws.path}/${m}`);
-    }
-  }
-  const uniqueManifests = [...new Set(manifestPaths)].sort().slice(0, 128);
-  const extracted = extractSymbolsAndContracts(files, codemapOpts);
-  const manifestHash = hashFileList(uniqueManifests);
-  const schemaHash = hashFileList(extracted.schemaFiles);
-  const indexedAtCommit = getIndexedAtCommit();
+function codemapInputs(files, manifests, options) {
+  const exclude = options.excludeGlobs.map(compileGlob);
+  const filteredFiles = exclude.length ? files.filter((file) => !exclude.some((glob) => glob.test(file))) : files;
+  const schemaFiles = filteredFiles.filter((file) => SCHEMA_FILE_RE.test(file) && !isExcludedTestOrFixture(file)).sort(posixCmp);
+  if (schemaFiles.length > 4096) throw new Error('CODEMAP schema file limit exceeded.');
+  const manifestPaths = [...manifests].flatMap(([dir, names]) => names.map((name) => dir ? dir + '/' + name : name)).sort(posixCmp);
+  return {
+    filteredFiles, schemaFiles, manifestPaths,
+    fileCount: filteredFiles.length,
+    manifestHash: hashCodemapFiles(realRootDir, manifestPaths),
+    schemaHash: hashCodemapFiles(realRootDir, schemaFiles),
+    configHash: crypto.createHash('sha256').update(JSON.stringify(options)).digest('hex').slice(0, 16),
+  };
+}
 
+function buildCodemap(allWorkspaces, inputs, options) {
+  const { filteredFiles, schemaFiles, manifestPaths, manifestHash, schemaHash, configHash, fileCount } = inputs;
+  const extracted = extractSymbolsAndContracts(filteredFiles, schemaFiles.slice(0, MAX_SCHEMA_FILES), options);
+  const indexedAtCommit = getIndexedAtCommit();
+  const manifestList = `<!-- aac-manifests: ${JSON.stringify(manifestPaths)} -->`;
+  const inlineManifestList = manifestPaths.length <= 128 && Buffer.byteLength(manifestList) <= options.maxBytes / 2;
   const headerLines = [
-    `<!-- aac-codemap: indexedAtCommit=${indexedAtCommit} manifestHash=${manifestHash} schemaHash=${schemaHash} fileCount=${fileCount} -->`,
-    `<!-- aac-manifests: ${JSON.stringify(uniqueManifests)} -->`,
+    `<!-- aac-codemap: indexedAtCommit=${indexedAtCommit} manifestHash=${manifestHash} schemaHash=${schemaHash} configHash=${configHash} fileCount=${fileCount} -->`,
+    inlineManifestList ? manifestList : '<!-- aac-manifests omitted: run --check-stale for full coverage -->',
     '',
     `# Codebase Map (${path.basename(rootDir)})`,
     '',
@@ -552,26 +523,19 @@ function buildCodemap(allWorkspaces, files, fileCount, codemapOpts) {
     ...section('Exported Symbols (Sample)', extracted.exportsList),
   ];
 
-  const filteredFileCount = (codemapOpts.excludeGlobs || []).length
-    ? files.filter((f) => !codemapOpts.excludeGlobs.map(compileGlob).some((re) => re.test(f))).length
-    : fileCount;
-  const fullText = [...headerLines, ...bodyLines].join('\n');
-  let markdown = fullText;
-  if (Buffer.byteLength(markdown, 'utf8') > codemapOpts.maxBytes) {
-    const marker = '\n<!-- truncated -->\n';
-    const budget = Math.max(0, codemapOpts.maxBytes - Buffer.byteLength(marker, 'utf8'));
-    const mustKeep = headerLines.slice(0, 2).join('\n');
-    let acc = mustKeep;
-    const restLines = [...headerLines.slice(2), ...bodyLines];
-    for (const line of restLines) {
-      const candidate = `${acc}\n${line}`;
-      if (Buffer.byteLength(candidate, 'utf8') > budget) break;
-      acc = candidate;
-    }
-    markdown = `${acc}${marker}`;
+  const lines = [...headerLines, ...bodyLines];
+  const full = lines.join('\n');
+  if (Buffer.byteLength(full) <= options.maxBytes) return { markdown: full, indexedAtCommit };
+  const marker = '<!-- truncated -->\n';
+  let used = Buffer.byteLength(marker);
+  const kept = [];
+  for (const line of lines) {
+    const bytes = Buffer.byteLength(line) + 1;
+    if (used + bytes > options.maxBytes) break;
+    kept.push(line);
+    used += bytes;
   }
-
-  return { markdown, indexedAtCommit, manifestHash, schemaHash, fileCount: filteredFileCount, manifestPaths: uniqueManifests, schemaFiles: extracted.schemaFiles };
+  return { markdown: kept.join('\n') + '\n' + marker, indexedAtCommit };
 }
 
 function assertSafeCodemapTarget() {
@@ -583,13 +547,13 @@ function assertSafeCodemapTarget() {
   for (const seg of ['.agents', 'memory']) {
     cur = path.join(cur, seg);
     const st = fs.lstatSync(cur, { throwIfNoEntry: false });
-    if (st && st.isSymbolicLink()) {
-      throw new Error(`Unsafe symlink detected in CODEMAP path: ${cur}`);
+    if (st && !st.isDirectory()) {
+      throw new Error(`Unsafe symlink or non-directory in CODEMAP path: ${cur}`);
     }
   }
   const fileSt = fs.lstatSync(codemapAbs, { throwIfNoEntry: false });
-  if (fileSt && fileSt.isSymbolicLink()) {
-    throw new Error('Unsafe symlink detected at .agents/memory/CODEMAP.md');
+  if (fileSt && !fileSt.isFile()) {
+    throw new Error('Unsafe symlink or non-regular file at .agents/memory/CODEMAP.md');
   }
   return codemapAbs;
 }
@@ -618,41 +582,36 @@ function writeCodemapAtomic(markdown) {
 }
 
 const uniq = (arr) => [...new Set(arr)];
-const tree = walkTree(rootDir);
+let tree;
+try {
+  tree = walkTree();
+} catch {
+  if (asJson) writeJson({ fresh: false, error: 'Unable to read workspace inventory.' });
+  else console.error('FAIL: Unable to read workspace inventory.');
+  process.exit(1);
+}
 tree.dirs.sort(posixCmp);
-tree.files.sort(posixCmp);
-const rootManifests = detectManifests(rootDir);
-const rootInfo = extractCommandsAndStacks(rootManifests, rootDir);
-
-const workspaces = [];
-if (rootManifests.length) {
-  workspaces.push({ path: '.', manifests: rootManifests, stacks: rootInfo.stacks, commands: rootInfo.commands });
-}
-for (const relDir of tree.dirs) {
-  if (workspaces.length >= MAX_WORKSPACES) {
-    tree.truncated = true;
-    break;
-  }
-  const absDir = path.join(rootDir, relDir);
-  const subManifests = detectManifests(absDir);
-  if (!subManifests.length) continue;
-  const subInfo = extractCommandsAndStacks(subManifests, absDir);
-  workspaces.push({ path: relDir, manifests: subManifests, stacks: subInfo.stacks, commands: subInfo.commands });
-}
+const rootManifests = tree.manifests.get('') || [];
+const rootInfo = checkStale ? null : extractCommandsAndStacks(rootManifests, rootDir);
+const foundWorkspaces = [...tree.manifests.entries()].sort(([a], [b]) => posixCmp(a, b));
+if (foundWorkspaces.length > MAX_WORKSPACES) tree.truncated = true;
+const workspaces = checkStale ? [] : foundWorkspaces.slice(0, MAX_WORKSPACES).map(([dir, manifests]) => {
+  const info = dir ? extractCommandsAndStacks(manifests, path.join(rootDir, dir)) : rootInfo;
+  return { path: dir || '.', manifests, stacks: info.stacks, commands: info.commands };
+});
 
 if (emitCodemap || writeCodemap || checkStale) {
-  let codemapOpts;
+  let options;
+  let codemap;
   try {
-    codemapOpts = loadCodemapOptions();
+    if (tree.budgetExceeded) throw new Error('CODEMAP inventory budget exceeded. Index a smaller workspace.');
+    options = harnessConfig.loadHarnessConfig(realRootDir).codemap;
+    codemap = codemapInputs(tree.files, tree.manifests, options);
   } catch (err) {
-    if (checkStale && asJson) {
-      console.log(JSON.stringify({ fresh: false, error: err.message }));
-    } else {
-      console.error(`FAIL: ${err.message}`);
-    }
+    if (asJson) writeJson({ fresh: false, error: err.message });
+    else console.error(`FAIL: ${err.message}`);
     process.exit(1);
   }
-  const codemap = buildCodemap(workspaces, tree.files, tree.fileCount, codemapOpts);
   if (checkStale) {
     const remediation = 'node .agents/skills/index-project/scripts/scan-repo.mjs --write-codemap';
     let codemapAbs;
@@ -674,11 +633,21 @@ if (emitCodemap || writeCodemap || checkStale) {
       }
       process.exit(2);
     }
-    const existingHeader = readSafe(codemapAbs, 131072)?.slice(0, 8192) || '';
+    const existing = readSafe(codemapAbs, 131072);
+    if (existing === null) {
+      if (asJson) writeJson({ fresh: false, error: 'Unable to read CODEMAP.md.' });
+      else console.error('FAIL: Unable to read CODEMAP.md.');
+      process.exit(1);
+    }
+    const existingHeader = existing.slice(0, 8192);
     const meta = /<!--\s*aac-codemap:([^>]*)-->/.exec(existingHeader)?.[1] || '';
     const prevManifest = /\bmanifestHash=([a-f0-9]{16})\b/.exec(meta)?.[1] || '';
     const prevSchema = /\bschemaHash=([a-f0-9]{16})\b/.exec(meta)?.[1] || '';
-    if (!meta || prevManifest !== codemap.manifestHash || prevSchema !== codemap.schemaHash) {
+    const prevConfig = /\bconfigHash=([a-f0-9]{16})\b/.exec(meta)?.[1];
+    const defaultConfig = JSON.stringify(options) === JSON.stringify(harnessConfig.defaultHarnessConfig().codemap);
+    const configMatches = prevConfig ? prevConfig === codemap.configHash : defaultConfig;
+    if (!meta || prevManifest !== codemap.manifestHash || prevSchema !== codemap.schemaHash || !configMatches
+        || Buffer.byteLength(existing) > options.maxBytes) {
       if (asJson) {
         console.log(JSON.stringify({ fresh: false, reason: 'drift', prevManifest: prevManifest || null, manifestHash: codemap.manifestHash, prevSchema: prevSchema || null, schemaHash: codemap.schemaHash, remediation }));
       } else {
@@ -687,19 +656,20 @@ if (emitCodemap || writeCodemap || checkStale) {
       process.exit(2);
     }
     if (asJson) {
-      console.log(JSON.stringify({ fresh: true, manifestHash: codemap.manifestHash, schemaHash: codemap.schemaHash, indexedAtCommit: codemap.indexedAtCommit }));
+      writeJson({ fresh: true, manifestHash: codemap.manifestHash, schemaHash: codemap.schemaHash, indexedAtCommit: /\bindexedAtCommit=([a-f0-9]+|none)\b/.exec(meta)?.[1] || 'none' });
     } else {
       console.log(`FRESH: ${CODEMAP_REL} (manifest=${codemap.manifestHash}, schema=${codemap.schemaHash})`);
     }
     process.exit(0);
   }
+  const { markdown, indexedAtCommit } = buildCodemap(workspaces, codemap, options);
   if (writeCodemap) {
     try {
-      writeCodemapAtomic(codemap.markdown);
+      writeCodemapAtomic(markdown);
       if (asJson) {
-        console.log(JSON.stringify({ written: CODEMAP_REL, bytes: Buffer.byteLength(codemap.markdown, 'utf8'), manifestHash: codemap.manifestHash, schemaHash: codemap.schemaHash, indexedAtCommit: codemap.indexedAtCommit, fileCount: codemap.fileCount }));
+        writeJson({ written: CODEMAP_REL, bytes: Buffer.byteLength(markdown, 'utf8'), manifestHash: codemap.manifestHash, schemaHash: codemap.schemaHash, indexedAtCommit, fileCount: codemap.fileCount });
       } else {
-        console.log(`WROTE: ${CODEMAP_REL} (${Buffer.byteLength(codemap.markdown, 'utf8')} bytes, manifest=${codemap.manifestHash}, schema=${codemap.schemaHash})`);
+        process.stdout.write(`WROTE: ${CODEMAP_REL} (${Buffer.byteLength(markdown, 'utf8')} bytes, manifest=${codemap.manifestHash}, schema=${codemap.schemaHash})\n`);
       }
       process.exit(0);
     } catch (err) {
@@ -708,7 +678,7 @@ if (emitCodemap || writeCodemap || checkStale) {
     }
   }
   if (emitCodemap) {
-    process.stdout.write(codemap.markdown);
+    process.stdout.write(markdown);
     process.exit(0);
   }
 }
@@ -721,7 +691,7 @@ const allCommands = {
   build: uniq([...rootInfo.commands.build, ...workspaces.flatMap((w) => w.commands.build)]),
 };
 const buckets = classifyDirs(tree.dirs);
-const layoutMode = workspaces.length > 1 || tree.fileCount > 100 ? 'hub-and-spoke' : 'single-context';
+const layoutMode = workspaces.length > 1 || tree.files.length > 100 ? 'hub-and-spoke' : 'single-context';
 
 const report = {
   rootDir,

@@ -1,0 +1,121 @@
+{
+  "version": 2,
+  "feature": "reliability",
+  "goal": "Validate installs before writes and audit committed PR changes.",
+  "verificationCommand": "npm test && npm run eval:smoke && npm run pack:check",
+  "boardStatus": "DONE",
+  "decisions": [
+    {
+      "id": "DEC-011",
+      "statement": "Plan and validate installer write targets before applying managed changes. Preserve diagnostic backups and existing conflict recovery.",
+      "locked": true,
+      "appliesTo": [
+        "#39"
+      ]
+    },
+    {
+      "id": "DEC-012",
+      "statement": "Audit the committed pull request delta with an explicit base and head. Keep working-tree auditing as the default.",
+      "locked": true,
+      "appliesTo": [
+        "#40"
+      ]
+    }
+  ],
+  "tickets": [
+    {
+      "id": "#39",
+      "file": "tickets/39-installer-preflight.md",
+      "title": "Installer preflight",
+      "status": "done",
+      "type": "bug",
+      "sliceType": "vertical",
+      "wave": "Wave 1",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "touchpoints": [
+        "bin/cli.mjs",
+        "tests/aac.test.mjs",
+        "README.md"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "title": "Reproduce, implement and verify",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN preflight rejects an input, THE installer SHALL leave managed target and sidecar files unchanged.",
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test -> exit 0 (37 tests), npm run eval:smoke -> exit 0, npm run pack:check -> exit 0, aac doctor --strict -> exit 0, audit-diff -> exit 0",
+          "decRefs": [
+            "DEC-011"
+          ]
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN the caller repairs an invalid target, THE installer SHALL complete on retry and preserve existing conflict semantics.",
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test -> exit 0 (37 tests), npm run eval:smoke -> exit 0, npm run pack:check -> exit 0, aac doctor --strict -> exit 0, audit-diff -> exit 0",
+          "decRefs": [
+            "DEC-011"
+          ]
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    },
+    {
+      "id": "#40",
+      "file": "tickets/40-committed-pr-audit.md",
+      "title": "Committed PR diff audit",
+      "status": "done",
+      "type": "bug",
+      "sliceType": "vertical",
+      "wave": "Wave 2",
+      "blockedBy": [],
+      "externalBlocker": null,
+      "touchpoints": [
+        ".agents/skills/implement/scripts/audit-diff.mjs",
+        ".agents/harness-config.cjs",
+        ".github/workflows/publish-package.yml",
+        "tests/aac.test.mjs",
+        "README.md"
+      ],
+      "steps": [
+        {
+          "id": "1",
+          "title": "Reproduce, implement and verify",
+          "done": true
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "AC-01",
+          "ears": "WHEN base and head are supplied, THE audit SHALL scan committed additions from their merge base to head and fail if the range is unavailable.",
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test -> exit 0 (38 tests, including limited-history PR fixture); npm run eval:smoke -> exit 0 (5 cases); npm run pack:check -> exit 0; strict doctor and audit-diff -> exit 0",
+          "decRefs": [
+            "DEC-012"
+          ]
+        },
+        {
+          "id": "AC-02",
+          "ears": "WHEN Verify runs for a pull request, THE Linux audit step SHALL use the event base and head SHAs.",
+          "locked": true,
+          "passes": true,
+          "evidence": "npm test -> exit 0 (38 tests, including limited-history PR fixture); npm run eval:smoke -> exit 0 (5 cases); npm run pack:check -> exit 0; strict doctor and audit-diff -> exit 0",
+          "decRefs": [
+            "DEC-012"
+          ]
+        }
+      ],
+      "reviewVerdict": "APPROVE"
+    }
+  ]
+}

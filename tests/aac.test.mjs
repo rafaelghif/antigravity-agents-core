@@ -18,30 +18,24 @@ function cleanHookEnv(extraEnv = {}) {
   const childEnv = { ...process.env };
   delete childEnv.AAC_QUALITY_GATE_RUNNING;
   delete childEnv.AAC_SKIP_STOP_TEST;
+  delete childEnv.AAC_STOP_CACHE;
+  delete childEnv.AAC_STOP_CACHE_CROSS_SESSION;
+  delete childEnv.AAC_STOP_NO_CACHE;
   return { ...childEnv, ...extraEnv };
 }
 
-function runHook(command, stdinJson, cwd = repoRoot, env = {}) {
-  const res = spawnSync(command, {
-    shell: true,
-    cwd,
-    input: JSON.stringify(stdinJson),
-    encoding: 'utf8',
-    timeout: 5000,
-    env: cleanHookEnv(env),
-  });
-  assert.equal(res.status, 0, `Hook failed: ${res.stderr}`);
-  return JSON.parse(res.stdout.trim());
+function runHook(command, stdinJson, workspace = repoRoot, env = {}) {
+  return runHookRaw(command, JSON.stringify(stdinJson), workspace, env);
 }
 
-function runHookRaw(command, rawInput, cwd = repoRoot) {
+function runHookRaw(command, rawInput, workspace = repoRoot, env = {}) {
   const res = spawnSync(command, {
     shell: true,
-    cwd,
+    cwd: path.join(workspace, '.agents'),
     input: rawInput,
     encoding: 'utf8',
     timeout: 5000,
-    env: cleanHookEnv(),
+    env: cleanHookEnv(env),
   });
   assert.equal(res.status, 0, `Hook failed: ${res.stderr}`);
   return JSON.parse(res.stdout.trim());
@@ -67,6 +61,73 @@ function frontmatterValue(frontmatter, key) {
   const match = frontmatter.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'));
   return match ? match[1].trim().replace(/^"(.*)"$/, '$1') : undefined;
 }
+
+test('SLNX solutions are indexed and trigger CODEMAP notices on edits', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-slnx-index-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const solution = path.join(cwd, 'App.slnx');
+  fs.writeFileSync(solution, '<Solution />\n');
+  const scanScript = path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs');
+  const scan = (...args) => spawnSync(process.execPath, [scanScript, '--root', cwd, ...args], { encoding: 'utf8' });
+
+  const result = scan('--json');
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.manifests, ['App.slnx']);
+  assert.ok(report.stacks.includes('.NET'));
+  assert.deepEqual(report.commands.build, ['dotnet build']);
+  assert.deepEqual(report.commands.test, ['dotnet test']);
+
+  const { buildSessionStart } = require(path.join(repoRoot, '.agents/session-start.cjs'));
+  const sessionStart = () => JSON.stringify(buildSessionStart({ workspacePaths: [cwd] }));
+  assert.match(sessionStart(), /Missing CONTEXT\.md/);
+  assert.equal(scan('--write-codemap').status, 0);
+  assert.equal(scan('--check-stale').status, 0);
+
+  fs.writeFileSync(solution, '<Solution>\n  <Folder Name="/Tests/" />\n</Solution>\n');
+  assert.equal(scan('--check-stale').status, 2);
+  assert.match(sessionStart(), /Stale CODEMAP\.md/);
+  const { processPostEdit } = require(path.join(repoRoot, '.agents/post-edit.cjs'));
+  const edit = processPostEdit({ workspacePaths: [cwd], toolCall: { args: { TargetFile: solution } }, result: 'Edited' });
+  assert.match(edit.overwriteResult, /Stale CODEMAP\.md/);
+
+  fs.writeFileSync(path.join(cwd, 'A.csproj'), '<Project />\n');
+  fs.mkdirSync(path.join(cwd, 'A.slnx'));
+  const mixed = scan('--json');
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.deepEqual(JSON.parse(mixed.stdout).manifests, ['A.csproj', 'App.slnx']);
+  assert.equal(scan('--write-codemap').status, 0);
+  fs.writeFileSync(solution, '<Solution />\n');
+  assert.equal(scan('--check-stale').status, 2, 'The solution remains tracked when a .csproj is present');
+});
+
+test('SLNX workspaces use the configured .NET Stop gate', (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-slnx-stop-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q'], { cwd });
+  fs.mkdirSync(path.join(cwd, '.agents'));
+  fs.writeFileSync(path.join(cwd, '.agents/harness.json'), JSON.stringify({
+    version: 2,
+    gates: {
+      '*.csproj': [{ gate: 'test', command: [process.execPath, '-e', 'process.exit(19)'] }],
+      'Existing.csproj': [{ gate: 'test', command: [process.execPath, '-e', 'process.exit(23)'] }],
+    },
+  }));
+  const app = path.join(cwd, 'apps', 'service');
+  fs.mkdirSync(app, { recursive: true });
+  fs.writeFileSync(path.join(app, 'App.slnx'), '<Solution />\n');
+
+  const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
+  const command = hooks['quality-gate-stop-sensor'].Stop[0].command;
+  const result = runHook(command, { terminationReason: 'NO_TOOL_CALL', workspacePaths: [cwd] });
+  assert.equal(result.decision, 'continue');
+  assert.match(result.reason, /exit(?:ed with)? (?:code )?19/i);
+
+  fs.writeFileSync(path.join(app, 'Existing.csproj'), '<Project />\n');
+  const mixed = runHook(command, { terminationReason: 'NO_TOOL_CALL', workspacePaths: [cwd] });
+  assert.equal(mixed.decision, 'continue');
+  assert.match(mixed.reason, /exit(?:ed with)? (?:code )?23/i, 'Adding SLNX must preserve an existing project-specific gate');
+});
 
 test('Handoff snapshot detects stale verification without reading logs or changing Git state', () => {
   const script = path.join(repoRoot, '.agents/skills/handoff/scripts/checkpoint.mjs');
@@ -131,6 +192,275 @@ test('Handoff snapshot detects stale verification without reading logs or changi
   }
 });
 
+test('Installer preflight rejects invalid inputs before changing managed files and supports retry', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-install-preflight-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const run = (command, target, ...flags) => spawnSync(process.execPath, [cliPath, command, '--target', target, ...flags], { encoding: 'utf8' });
+  const hooks = path.join(root, '.agents', 'hooks.json');
+  fs.mkdirSync(path.dirname(hooks));
+  fs.writeFileSync(hooks, '{ malformed');
+  const rejected = run('init', root);
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /hooks\.json is malformed/);
+  assert.equal(fs.existsSync(path.join(root, 'AGENTS.md')), false);
+  assert.equal(fs.existsSync(path.join(root, '.agents', 'stop-quality.cjs')), false);
+  assert.equal(fs.existsSync(path.join(root, '.agents', '.aac-manifest.json')), false);
+
+  fs.writeFileSync(hooks, '{}');
+  const installed = run('init', root);
+  assert.equal(installed.status, 0, installed.stderr);
+  const agents = path.join(root, 'AGENTS.md');
+  fs.appendFileSync(agents, '\n<!-- user edit -->\n');
+  const current = fs.readFileSync(agents);
+  const manifest = path.join(root, '.agents', '.aac-manifest.json');
+  const manifestBefore = fs.readFileSync(manifest);
+  const blockedDestination = path.join(root, '.agents', 'rules', 'coding-standards.md');
+  fs.renameSync(blockedDestination, `${blockedDestination}.saved`);
+  fs.mkdirSync(blockedDestination);
+
+  const rejectedUpgrade = run('upgrade', root, '--force');
+  assert.equal(rejectedUpgrade.status, 1);
+  assert.match(rejectedUpgrade.stderr, /coding-standards\.md/);
+  assert.deepEqual(fs.readFileSync(agents), current);
+  assert.deepEqual(fs.readFileSync(manifest), manifestBefore);
+
+  fs.rmdirSync(blockedDestination);
+  fs.renameSync(`${blockedDestination}.saved`, blockedDestination);
+  const retry = run('upgrade', root);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.deepEqual(fs.readFileSync(agents), current);
+  assert.ok(fs.existsSync(`${agents}.aac-new`));
+
+  const absentTarget = path.join(root, 'absent', 'target');
+  const preview = run('init', absentTarget, '--dry-run');
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.equal(fs.existsSync(path.join(root, 'absent')), false);
+});
+
+test('Installed hooks preserve local settings and doctor and uninstall detect invalid configuration', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-hook-install-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const run = (cmd, ...flags) => spawnSync(process.execPath, [cliPath, cmd, '--target', root, ...flags], { encoding: 'utf8' });
+  assert.equal(run('init').status, 0);
+  const hooksPath = path.join(root, '.agents/hooks.json');
+  const manifest = path.join(root, '.agents/.aac-manifest.json');
+  const hooks = JSON.parse(fs.readFileSync(hooksPath));
+  const gate = hooks['git-destructive-guard'];
+  gate.enabled = false;
+  gate.PreToolUse[0].hooks[0].timeout = 17;
+  hooks.personal = { enabled: false, Stop: [] };
+  fs.writeFileSync(hooksPath, JSON.stringify(hooks));
+  assert.equal(run('upgrade').status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(hooksPath)), hooks);
+
+  gate.PreToolUse[0].hooks[0].command = 'node ./team-hook.cjs';
+  fs.writeFileSync(hooksPath, JSON.stringify(hooks));
+  assert.equal(run('upgrade').status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(hooksPath)), hooks);
+  assert.match(JSON.parse(fs.readFileSync(`${hooksPath}.aac-new`))['git-destructive-guard'].PreToolUse[0].hooks[0].command, /run-hook/);
+  assert.equal(run('uninstall').status, 1);
+  assert.ok(fs.existsSync(path.join(root, '.agents/run-hook.cjs')));
+
+  fs.writeFileSync(hooksPath, '{ malformed');
+  const doctor = run('doctor', '--strict', '--json');
+  assert.equal(JSON.parse(doctor.stdout).checks.find(({ id }) => id === 'hooks').status, 'fail');
+  assert.equal(run('uninstall', '--force').status, 1);
+  assert.ok(fs.existsSync(manifest));
+  fs.unlinkSync(hooksPath);
+  const missing = run('doctor', '--strict', '--json');
+  assert.equal(JSON.parse(missing.stdout).checks.find(({ id }) => id === 'hooks').status, 'fail');
+  fs.writeFileSync(hooksPath, JSON.stringify(hooks));
+  assert.equal(run('uninstall', '--force').status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(hooksPath)), { personal: hooks.personal });
+});
+
+test('Stop checks fresh evidence after ignored inputs change and reports an unavailable strict index', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-evidence-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file, text) => fs.writeFileSync(path.join(root, file), text);
+  const git = (...args) => execFileSync('git', args, {
+    cwd: root,
+    env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid' },
+  });
+  git('init', '-q');
+  write('.gitignore', 'local-input.txt\n');
+  write('package.json', JSON.stringify({ scripts: { test: 'node check.cjs' } }));
+  write('check.cjs', "if (require('node:fs').readFileSync('local-input.txt', 'utf8') !== 'expected') process.exitCode = 1;\n");
+  git('add', '.');
+  git('commit', '-qm', 'baseline');
+  write('source.js', 'export const feature = true;\n');
+  write('local-input.txt', 'expected');
+  const command = JSON.parse(fs.readFileSync(hooksJsonPath))['quality-gate-stop-sensor'].Stop[0].command;
+  const stop = (extra) => runHook(command, {
+    workspacePaths: [root], fullyIdle: true, terminationReason: 'NO_TOOL_CALL', conversationId: 'stop-evidence', ...extra,
+  });
+  assert.equal(stop().decision, 'allow');
+  write('local-input.txt', 'changed');
+  assert.equal(stop({ fullyIdle: false }).decision, 'continue');
+  assert.match(stop().reason, /test.*failed/);
+
+  fs.mkdirSync(path.join(root, '.agents/memory'), { recursive: true });
+  write('.agents/harness.json', JSON.stringify({ version: 2, enforcement: { staleIndex: 'strict' } }));
+  fs.mkdirSync(path.join(root, '.agents/memory/CODEMAP.md'));
+  const strict = stop();
+  assert.equal(strict.decision, 'continue');
+  assert.match(strict.reason, /Strict CODEMAP verification unavailable/);
+});
+
+test('Board sync and committed PR audits validate locked decisions against earlier evidence', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-board-locks-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const rel = '.agents/memory/sprint/feature/STATE.json';
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const state = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/memory/sprint/STATE.json')));
+  const git = (...args) => execFileSync('git', args, {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid' },
+  }).trim();
+  const record = () => fs.writeFileSync(file, JSON.stringify(state));
+  git('init', '-q');
+  record();
+  git('add', '.');
+  git('commit', '-qm', 'baseline');
+  const base = git('rev-parse', 'HEAD');
+  state.decisions.find((item) => item.locked).statement += ' Revised after approval.';
+  state.boardStatus = 'READY';
+  record();
+  const validator = path.join(repoRoot, '.agents/skills/to-tickets/scripts/validate-board.mjs');
+  const before = fs.readFileSync(file);
+  const sync = spawnSync(process.execPath, [validator, file, '--sync', '--check-locks'], { cwd: root, encoding: 'utf8' });
+  assert.equal(sync.status, 1);
+  assert.match(sync.stderr, /Locked decision/);
+  assert.deepEqual(fs.readFileSync(file), before);
+  git('add', '.');
+  git('commit', '-qm', 'changed');
+  const audit = () => spawnSync(process.execPath, [
+    path.join(repoRoot, '.agents/skills/implement/scripts/audit-diff.mjs'), '--root', root, '--base', base, '--head', 'HEAD',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.match(audit().stderr, /feature\/STATE\.json \[BOARD-LOCK\] Locked decision/);
+  git('rm', rel);
+  git('commit', '-qm', 'removed');
+  assert.match(audit().stderr, /\[BOARD-LOCK\] Locked decision/);
+});
+
+test('CODEMAP validates canonical config and bounds metadata for many manifests', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-codemap-budget-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, '.agents'));
+  const config = path.join(root, '.agents/harness.json');
+  const scan = (...flags) => spawnSync(process.execPath, [
+    path.join(repoRoot, '.agents/skills/index-project/scripts/scan-repo.mjs'), '--root', root, ...flags,
+  ], { encoding: 'utf8' });
+  fs.writeFileSync(config, JSON.stringify({ version: 2, codemap: { maxBytes: 3 } }));
+  assert.equal(scan('--codemap').status, 1);
+  fs.writeFileSync(config, JSON.stringify({ version: 2, codemap: { maxBytes: 4096 } }));
+  for (let index = 0; index < 100; index++) {
+    fs.writeFileSync(path.join(root, `solution-${index}-${'a'.repeat(65)}.slnx`), '<Solution />\n');
+  }
+  const rendered = scan('--codemap');
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.ok(Buffer.byteLength(rendered.stdout) <= 4096);
+  assert.match(rendered.stdout, /aac-manifests omitted/);
+  const written = scan('--write-codemap', '--json');
+  assert.equal(written.status, 0, written.stderr);
+  const metadata = JSON.parse(written.stdout);
+  assert.equal(metadata.written, '.agents/memory/CODEMAP.md');
+  assert.ok(metadata.bytes <= 4096);
+  assert.equal(scan('--check-stale').status, 0);
+  fs.appendFileSync(path.join(root, `solution-99-${'a'.repeat(65)}.slnx`), '<!-- edited -->');
+  assert.equal(scan('--check-stale').status, 2);
+});
+
+test('SessionStart suppresses a recent handoff recorded at a different Git revision', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-handoff-git-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid' },
+  }).trim();
+  git('init', '-qb', 'handoff-fixture');
+  git('commit', '--allow-empty', '-qm', 'First revision');
+  fs.mkdirSync(path.join(root, '.scratch'));
+  fs.writeFileSync(path.join(root, '.scratch/handoff.md'), `# Session Handoff\n\n- **Git Base**: \`handoff-fixture@${git('rev-parse', 'HEAD')}\`\n`);
+  const { buildSessionStart } = require(path.join(repoRoot, '.agents/session-start.cjs'));
+  const bootstrap = () => JSON.stringify(buildSessionStart({ workspacePaths: [root] }));
+  assert.match(bootstrap(), /\.scratch\/handoff\.md/);
+  git('commit', '--allow-empty', '-qm', 'Next revision');
+  assert.doesNotMatch(bootstrap(), /\.scratch\/handoff\.md/);
+});
+
+test('PR audit checks committed additions against merge-base policy from a clean checkout', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-pr-audit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=AAC Test', '-c', 'user.email=aac@example.test', ...args], { cwd: root, encoding: 'utf8' }).trim();
+  const write = (rel, text) => {
+    const file = path.join(root, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  const script = path.join(repoRoot, '.agents/skills/implement/scripts/audit-diff.mjs');
+  const audit = (scope, ...args) => spawnSync(process.execPath, [script, '--root', scope, ...args], { encoding: 'utf8' });
+  git('init', '-q', '-b', 'base');
+  write('.agents/harness.json', JSON.stringify({ version: 2, enforcement: { prodConsole: 'strict' } }));
+  write('src/existing.js', 'console' + '.log("existing");\n');
+  git('add', '.');
+  git('commit', '-qm', 'baseline');
+  git('checkout', '-q', '-b', 'feature');
+  write('src/new file.js', 'console' + '.log("from feature");\n');
+  write('other/noisy.js', 'console' + '.log("outside scope");\n');
+  write('.agents/harness.json', JSON.stringify({ version: 2, enforcement: { prodConsole: 'off' } }));
+  git('add', '.');
+  git('commit', '-qm', 'feature');
+  const head = git('rev-parse', 'HEAD');
+  git('checkout', '-q', 'base');
+  write('src/base-only.js', 'console' + '.log("from base");\n');
+  git('add', '.');
+  git('commit', '-qm', 'base advanced');
+  const base = git('rev-parse', 'HEAD');
+
+  assert.equal(git('status', '--porcelain'), '');
+  assert.match(audit(root).stdout, /Audited 0 modified\/untracked/);
+  const range = audit(root, '--base', base, '--head', head);
+  assert.equal(range.status, 1);
+  assert.match(range.stderr, /src\/new file\.js \[CONSOLE:/);
+  assert.match(range.stderr, /other\/noisy\.js \[CONSOLE:/);
+  assert.doesNotMatch(range.stderr, /existing\.js|base-only\.js|from feature/);
+
+  const scoped = audit(path.join(root, 'src'), `--base=${base}`, `--head=${head}`);
+  assert.equal(scoped.status, 1);
+  assert.match(scoped.stderr, /src\/new file\.js \[CONSOLE:/);
+  assert.doesNotMatch(scoped.stderr, /other\/noisy\.js/);
+
+  const unchanged = audit(root, '--base', base, '--head', base);
+  assert.equal(unchanged.status, 0, unchanged.stderr);
+  assert.match(unchanged.stdout, /Audited 0 committed/);
+  const unavailable = audit(root, '--base', 'missing-base', '--head', head);
+  assert.equal(unavailable.status, 1);
+  assert.match(unavailable.stderr, /resolve the base commit/);
+  assert.doesNotMatch(unavailable.stdout, /PASS/);
+  const incomplete = audit(root, '--head', head);
+  assert.equal(incomplete.status, 1);
+  assert.match(incomplete.stderr, /--base and --head must be provided together/);
+
+  const shallow = path.join(root, 'shallow checkout');
+  git('clone', '-q', '--no-local', '--depth', '1', '--no-single-branch', root, shallow);
+  const shallowAudit = audit(shallow, '--base', base, '--head', head);
+  assert.equal(shallowAudit.status, 1);
+  assert.match(shallowAudit.stderr, /find a merge base/);
+  assert.doesNotMatch(shallowAudit.stdout, /PASS/);
+  git('-C', shallow, 'fetch', '-q', '--unshallow');
+  const fetchedAudit = audit(shallow, '--base', base, '--head', head);
+  assert.equal(fetchedAudit.status, 1);
+  assert.match(fetchedAudit.stderr, /src\/new file\.js \[CONSOLE:/);
+
+  const workflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/verify.yml'), 'utf8');
+  assert.match(workflow, /fetch-depth: \$\{\{ github\.event_name == 'pull_request'.*&& '0' \|\| '1' \}\}/);
+  assert.match(workflow, /AAC_PR_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+  assert.match(workflow, /AAC_PR_HEAD: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(workflow, /audit-diff\.mjs --base "\$AAC_PR_BASE" --head "\$AAC_PR_HEAD"/);
+});
+
 test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict backup, malformed hooks, dry-run, and uninstall', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cli-test-'));
   try {
@@ -148,7 +478,7 @@ test('P0-1 & P2-7: CLI init, idempotency, non-destructive upgrade, conflict back
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'memory')), false, 'init must not copy AAC repo .agents/memory into target repos');
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', '.aac-manifest.json')), true);
     const waveSkill = path.join(tmpDir, '.agents', 'skills', 'wave-execute', 'SKILL.md');
-    assert.match(fs.readFileSync(waveSkill, 'utf8'), /only when the user explicitly invokes/);
+    assert.match(fs.readFileSync(waveSkill, 'utf8'), /requests a legacy wave by name/);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'handoff', 'scripts', 'checkpoint.mjs')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'perf-audit', 'SKILL.md')), true);
     assert.equal(fs.existsSync(path.join(tmpDir, '.agents', 'agents', 'security-auditor.md')), true);
@@ -527,7 +857,7 @@ test('P0-4: Hook contract & full Git + Mock bypass corpus verification', async (
           : args[key].map(chunk => ({ ...chunk, ReplacementContent: snippet }));
       }
       const stdout = await new Promise((resolve, reject) => {
-        const child = exec(mockHookCmd, { cwd: repoRoot, env: cleanHookEnv(), timeout: 5000, windowsHide: true },
+        const child = exec(mockHookCmd, { cwd: path.dirname(hooksJsonPath), env: cleanHookEnv(), timeout: 5000, windowsHide: true },
           (error, output) => error ? reject(error) : resolve(output));
         child.stdin.on('error', reject);
         child.stdin.end(JSON.stringify({ toolCall: { args } }));
@@ -744,16 +1074,17 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
     });
 
     fs.writeFileSync(path.join(tmpCache, 'app.js'), 'export const v = 2;\n');
-    const run1 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot);
+    const cacheEnv = { AAC_STOP_CACHE: '1' };
+    const run1 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot, cacheEnv);
     assert.equal(run1.decision, 'allow', `First Stop run failed: ${run1.reason || ''}`);
     assert.equal(fs.readFileSync(countFile, 'utf8'), '1', 'First Stop run must execute test suite');
 
-    const run2 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot);
+    const run2 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot, cacheEnv);
     assert.equal(run2.decision, 'allow');
     assert.equal(fs.readFileSync(countFile, 'utf8'), '1', 'Second Stop run on unchanged dirty tree must hit fingerprint cache and skip redundant test re-run');
 
     fs.writeFileSync(path.join(tmpCache, 'app.js'), 'export const v = 3;\n');
-    const run3 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot);
+    const run3 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot, cacheEnv);
     assert.equal(run3.decision, 'allow');
     assert.equal(fs.readFileSync(countFile, 'utf8'), '2', 'Any edit must invalidate fingerprint cache and re-run test suite');
 
@@ -764,12 +1095,12 @@ test('P0-7: quality-gate-stop-sensor blocks premature completion on NO_TOOL_CALL
       cwd: tmpCache,
       env: { ...process.env, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@test.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@test.com' },
     });
-    const run4 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot);
+    const run4 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot, cacheEnv);
     assert.equal(run4.decision, 'allow');
     assert.equal(fs.readFileSync(countFile, 'utf8'), '3', 'HEAD SHA change must invalidate fingerprint cache and re-run test suite');
 
     // AAC_STOP_NO_CACHE=1 must bypass cache even when HEAD and dirty tree are unchanged
-    const run5 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot, { AAC_STOP_NO_CACHE: '1' });
+    const run5 = runHook(stopHookCmd, { terminationReason: 'NO_TOOL_CALL', continuationActive: false, workspacePaths: [tmpCache] }, repoRoot, { ...cacheEnv, AAC_STOP_NO_CACHE: '1' });
     assert.equal(run5.decision, 'allow');
     assert.equal(fs.readFileSync(countFile, 'utf8'), '4', 'AAC_STOP_NO_CACHE=1 must bypass fingerprint cache');
   } finally {
@@ -782,13 +1113,11 @@ test('Stop shares its deadline across gates and terminates timed-out descendants
   const hooks = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
   const command = hooks['quality-gate-stop-sensor'].Stop[0].command;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-stop-deadline-'));
-  const cwd = path.join(tmp, 'outside');
   const repo = path.join(tmp, 'workspace');
   let descendantPid;
   try {
-    fs.mkdirSync(cwd);
     fs.mkdirSync(path.join(repo, '.agents'), { recursive: true });
-    for (const name of ['stop-quality.cjs', 'bounded-file.cjs', 'policy-rules.cjs']) {
+    for (const name of ['run-hook.cjs', 'hook-context.cjs', 'stop-quality.cjs', 'bounded-file.cjs', 'policy-rules.cjs', 'sprint-state.cjs']) {
       fs.copyFileSync(path.join(repoRoot, '.agents', name), path.join(repo, '.agents', name));
     }
     execFileSync('git', ['init', '--quiet'], { cwd: repo });
@@ -805,7 +1134,7 @@ test('Stop shares its deadline across gates and terminates timed-out descendants
     ].join('\n'));
     const started = performance.now();
     const result = spawnSync(command, {
-      cwd,
+      cwd: path.join(repo, '.agents'),
       shell: true,
       input: JSON.stringify({ terminationReason: 'NO_TOOL_CALL', workspacePaths: [repo] }),
       encoding: 'utf8',
@@ -1614,12 +1943,14 @@ test('v6.6.2: Workspace-resolved git guard, hunk-only audit-diff, cross-session 
   const mockHookCmd = hookCommand(hooks, 'production-no-mock-guard');
   const auditScript = path.join(repoRoot, '.agents/skills/implement/scripts/audit-diff.mjs');
 
-  // 1. git-destructive-guard resolves from workspacePaths when cwd is outside repo, and fails closed if missing
+  // 1. The transport can run using installed code even when the project has no AAC files.
   const outsideCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-outside-cwd-'));
   try {
-    const resolved = runHook(gitHookCmd, { workspacePaths: [repoRoot], toolCall: { args: { CommandLine: 'git push origin main' } } }, outsideCwd);
+    const resolved = runHook(gitHookCmd, { workspacePaths: [outsideCwd], toolCall: { args: { CommandLine: 'git push origin main' } } });
     assert.equal(resolved.decision, 'force_ask');
-    const missing = runHook(gitHookCmd, { workspacePaths: [outsideCwd], toolCall: { args: { CommandLine: 'git status' } } }, outsideCwd);
+    fs.mkdirSync(path.join(outsideCwd, '.agents'));
+    fs.copyFileSync(path.join(repoRoot, '.agents/run-hook.cjs'), path.join(outsideCwd, '.agents/run-hook.cjs'));
+    const missing = runHook(gitHookCmd, { workspacePaths: [repoRoot], toolCall: { args: { CommandLine: 'git status' } } }, outsideCwd);
     assert.equal(missing.decision, 'deny', 'Missing git-guard.cjs must fail closed with deny');
     assert.match(missing.reason, /fail-closed/i);
 
@@ -2092,21 +2423,24 @@ test('v6.7.0 deep audit regressions: uninstall hook cleanup, CWD shadowing, git-
     fs.rmSync(tmpUninstall, { recursive: true, force: true });
   }
 
-  // 2. Hook loader prefers workspacePaths/.agents/git-guard.cjs over a decoy git-guard.cjs in cwd
+  // 2. Native hook origin, rather than the order of mounts, selects the runtime.
   const tmpShadow = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-cwd-shadow-'));
   try {
     const decoyCwd = path.join(tmpShadow, 'decoy');
     const ws = path.join(tmpShadow, 'ws');
-    fs.mkdirSync(decoyCwd, { recursive: true });
+    fs.mkdirSync(path.join(decoyCwd, '.agents'), { recursive: true });
     fs.mkdirSync(path.join(ws, '.agents'), { recursive: true });
-    fs.writeFileSync(path.join(decoyCwd, 'git-guard.cjs'), "module.exports = () => ({ decision: 'allow', shadowed: true });\n");
+    fs.writeFileSync(path.join(decoyCwd, '.agents/git-guard.cjs'), "module.exports = () => ({ decision: 'allow', shadowed: true });\n");
+    fs.copyFileSync(path.join(repoRoot, '.agents', 'run-hook.cjs'), path.join(ws, '.agents', 'run-hook.cjs'));
     fs.copyFileSync(path.join(repoRoot, '.agents', 'git-guard.cjs'), path.join(ws, '.agents', 'git-guard.cjs'));
     fs.copyFileSync(path.join(repoRoot, '.agents', 'policy-rules.cjs'), path.join(ws, '.agents', 'policy-rules.cjs'));
-    const payload = { workspacePaths: [ws], toolCall: { args: { CommandLine: 'git push origin main' } } };
-    assert.equal(runHook(gitHookCmd, payload, decoyCwd).decision, 'deny', 'A missing policy dependency must deny');
-    fs.copyFileSync(path.join(repoRoot, '.agents', 'bounded-file.cjs'), path.join(ws, '.agents', 'bounded-file.cjs'));
-    const out = runHook(gitHookCmd, payload, decoyCwd);
-    assert.equal(out.decision, 'force_ask', 'hooks.json must load workspacePaths/.agents/git-guard.cjs instead of cwd decoy');
+    const payload = { workspacePaths: [decoyCwd, ws], toolCall: { args: { CommandLine: 'git push origin main' } } };
+    assert.equal(runHook(gitHookCmd, payload, ws).decision, 'deny', 'A missing guard dependency must deny');
+    for (const name of ['bounded-file.cjs', 'hook-context.cjs', 'sprint-state.cjs']) {
+      fs.copyFileSync(path.join(repoRoot, '.agents', name), path.join(ws, '.agents', name));
+    }
+    const out = runHook(gitHookCmd, payload, ws);
+    assert.equal(out.decision, 'force_ask', 'hook must load the runtime beside its configuration');
   } finally {
     fs.rmSync(tmpShadow, { recursive: true, force: true });
   }
@@ -2675,7 +3009,7 @@ test('antigravity-v2-alignment Wave 1 (#15-#19): hooks, force_ask, lossless JSON
       }
     }
   }
-  assert.match(hooks['lifecycle-session-bootstrap'].SessionStart[0].command, /session-start\.cjs/);
+  assert.equal(hooks['lifecycle-session-bootstrap'].SessionStart[0].command, 'node ./run-hook.cjs session');
   const tmpSess = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-sess-malformed-'));
   try {
     fs.mkdirSync(path.join(tmpSess, '.agents', 'memory', 'sprint'), { recursive: true });
@@ -3077,7 +3411,7 @@ test('v7 agents map (#31): AGENTS.md stays strictly < 2,500 B pure router map', 
   }
 });
 
-test('v7 project-init (#32): router skill and 4 non-destructive docs/ enterprise templates', () => {
+test('Project setup routes verified work and the scaffold does not invent contracts', () => {
   const skillDir = path.join(repoRoot, '.agents/skills/project-init');
   const skillMd = path.join(skillDir, 'SKILL.md');
   assert.equal(fs.existsSync(skillMd), true);
@@ -3085,10 +3419,10 @@ test('v7 project-init (#32): router skill and 4 non-destructive docs/ enterprise
   assert.equal(frontmatterValue(fm, 'name'), 'project-init');
   const desc = frontmatterValue(fm, 'description') || '';
   assert.ok(desc.length <= 180, `project-init description (${desc.length}) must be <= 180 chars`);
-  assert.match(desc, /Don't use for/i);
+  assert.match(desc, /only the engineering documents the project needs/i);
 
   const body = fs.readFileSync(skillMd, 'utf8');
-  for (const term of ['Greenfield', 'Brownfield', 'Bugfix', 'docs/PRD.md', 'docs/ARCHITECTURE.md', 'docs/SCHEMA.md', 'docs/openapi.yaml', '--write-codemap', '/ui-ux-design', 'Never overwrite']) {
+  for (const term of ['Greenfield', 'Brownfield', 'Bugfix', 'docs/PRD.md', 'docs/ARCHITECTURE.md', 'docs/SCHEMA.md', 'docs/openapi.yaml', '--write-codemap', '/ui-ux-design', 'preserve existing documents', 'verified operations']) {
     assert.ok(body.includes(term), `project-init SKILL.md missing ${term}`);
   }
 
@@ -3105,9 +3439,11 @@ test('v7 project-init (#32): router skill and 4 non-destructive docs/ enterprise
   }
   const openapi = fs.readFileSync(path.join(skillDir, 'resources/openapi-template.yaml'), 'utf8');
   assert.match(openapi, /openapi:\s*3\.1\.0/);
-  assert.match(openapi, /https:\/\/api\.example\.com\/v1/);
-  assert.match(openapi, /Idempotency-Key/);
-  assert.match(openapi, /application\/problem\+json/);
+  assert.match(openapi, /^paths: \{\}$/m);
+  assert.doesNotMatch(openapi, /^(?:servers|security|components):/m);
+  const schema = fs.readFileSync(path.join(skillDir, 'resources/schema-template.md'), 'utf8');
+  assert.match(schema, /existing records remain compatible/);
+  assert.doesNotMatch(schema, /tenant_id|CREATE TABLE/);
 });
 
 test('v7 warn/strict sensors (#33): SQL guard, prod console, localhost URL, staleIndex strict, and remediation hints', () => {
@@ -3671,9 +4007,7 @@ test('v7 deep pre-release audit regressions: git-guard, policy-rules, cli, scan-
     const hookCfg = JSON.parse(fs.readFileSync(path.join(repoRoot, '.agents/hooks.json'), 'utf8'));
     const pcCmd = hookCfg['post-command-output-filter'].PostToolUse[0].hooks[0].command;
     const bigPayload = JSON.stringify({ result: 'x'.repeat(4200000) });
-    const bigRun = spawnSync(pcCmd, { shell: true, input: bigPayload, encoding: 'utf8' });
-    assert.equal(bigRun.status, 0);
-    assert.match(JSON.parse(bigRun.stdout).overwriteResult || '', /exceeded 4 MB/i);
+    assert.match(runHookRaw(pcCmd, bigPayload).overwriteResult || '', /exceeded the 4 MB/i);
 
     // bin/cli.mjs flag validation: --target --dry-run must NOT create ./--dry-run
     const badFlag = spawnSync(process.execPath, [cliPath, 'init', '--target', '--dry-run'], { cwd: tmp, encoding: 'utf8' });
@@ -3842,17 +4176,14 @@ const samples = require('./fixtures/detector-samples.json');
 
 test('Wave 3 guards deny invalid transport and preserve policy decisions', () => {
   const hooks = require(hooksJsonPath);
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aac-guards-'));
-  try {
-    for (const key of ['git-destructive-guard', 'production-no-mock-guard']) {
-      const cmd = hookCommand(hooks, key);
-      for (const input of ['{private-marker', '', 'null', '[]', JSON.stringify({ value: 'private-marker'.repeat(160000) }), '{}']) {
-        const result = runHookRaw(cmd, input, cwd);
-        assert.equal(result.decision, 'deny');
-        assert.doesNotMatch(JSON.stringify(result), /private-marker/);
-      }
+  for (const key of ['git-destructive-guard', 'production-no-mock-guard']) {
+    const cmd = hookCommand(hooks, key);
+    for (const input of ['{private-marker', '', 'null', '[]', JSON.stringify({ value: 'private-marker'.repeat(160000) }), '{}']) {
+      const result = runHookRaw(cmd, input);
+      assert.equal(result.decision, 'deny');
+      assert.doesNotMatch(JSON.stringify(result), /private-marker/);
     }
-  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+  }
 });
 
 test('Wave 3 Stop invalidates busy evidence and rechecks only once', async () => {
@@ -3876,6 +4207,8 @@ test('Wave 3 Stop invalidates busy evidence and rechecks only once', async () =>
       assert.equal(fs.existsSync(cache), false);
     }
     assert.equal(runHook(cmd, { ...input, fullyIdle: true }).decision, 'allow');
+    assert.equal(fs.existsSync(cache), false, 'Stop caching is opt-in');
+    assert.equal(runHook(cmd, { ...input, fullyIdle: true }, repoRoot, { AAC_STOP_CACHE: '1' }).decision, 'allow');
     assert.ok(fs.existsSync(cache));
     assert.equal(runHook(cmd, { ...input, fullyIdle: undefined }).decision, 'allow');
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
@@ -3918,7 +4251,8 @@ test('Wave 3 detectors protect the main suite across audit, write and Stop', () 
 
 test('Wave 3 packed inventory requires the CLI and README and rejects local state', async () => {
   const { checkInventory } = await import('./check-package.mjs');
-  const files = ['package.json', 'README.md', 'bin/cli.mjs', '.agents/hooks.json',
+  const files = ['package.json', 'README.md', '.agents/hooks.json',
+    ...fs.readdirSync(path.join(repoRoot, 'bin')).map(name => 'bin/' + name),
     ...fs.readdirSync(path.join(repoRoot, '.agents')).filter(name => name.endsWith('.cjs')).map(name => '.agents/' + name)];
   checkInventory(files);
   assert.throws(() => checkInventory(files.filter(file => file !== 'bin/cli.mjs')), { message: 'Missing path: bin/cli.mjs' });
